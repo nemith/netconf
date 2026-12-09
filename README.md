@@ -7,6 +7,10 @@
 
 A performant and complete implementation of the NETCONF network device management protocol in Go.
 
+The [documentation site](website/README.md) includes guides for sessions, RPCs,
+transports, notifications, and pooling. See the
+[Go reference](https://pkg.go.dev/nemith.io/netconf) for the API documentation.
+
 Like Go itself, only the latest two Go versions are tested and supported (Go 1.26 or Go 1.27).
 
 NOTICE: This library has a pretty stable API however pre-1.0.0 means that there may be some minor renames and changes to the API on the road to stabilization. Release notes should include the changes required. Once 1.0.0 gets released the API will only change in major versions.

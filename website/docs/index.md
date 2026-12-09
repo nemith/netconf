@@ -14,7 +14,7 @@ own parser.
 go get nemith.io/netconf
 ```
 
-Start with the [SSH quick start](quick-start.md).
+Start with the [SSH Quick Start](quick-start.md).
 
 ## How the pieces fit
 

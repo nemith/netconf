@@ -1,10 +1,10 @@
 ---
-title: SSH quick start
+title: SSH Quick Start
 description: Establish a NETCONF session over SSH and read the running configuration.
 ---
 
-This example uses an existing `known_hosts` file and reads the running
-configuration without changing the device. Enable NETCONF on the device and
+Use this example to connect over SSH and read the running configuration without
+changing the device. Enable NETCONF on the device and
 provide an account with permission to read its configuration.
 
 ```sh
@@ -12,8 +12,9 @@ go get nemith.io/netconf
 ```
 
 Set `NETCONF_ADDR` to the device's `host:port` (usually port 830),
-`NETCONF_USER`, `NETCONF_PASSWORD`, and `NETCONF_KNOWN_HOSTS` to the path of your
-SSH known-hosts file. The device's trusted host key must already be in that file.
+`NETCONF_USER`, and `NETCONF_PASSWORD`. Host keys are read from
+`~/.ssh/known_hosts` by default; set `NETCONF_KNOWN_HOSTS` to use another file.
+The device's trusted host key must already be in that file.
 
 ```go title="main.go"
 package main
@@ -24,6 +25,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -40,7 +42,15 @@ func main() {
 }
 
 func run() (err error) {
-	hostKey, err := knownhosts.New(os.Getenv("NETCONF_KNOWN_HOSTS"))
+	knownHostsPath := os.Getenv("NETCONF_KNOWN_HOSTS")
+	if knownHostsPath == "" {
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		knownHostsPath = filepath.Join(homeDir, ".ssh", "known_hosts")
+	}
+	hostKey, err := knownhosts.New(knownHostsPath)
 	if err != nil {
 		return err
 	}

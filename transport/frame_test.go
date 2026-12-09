@@ -469,6 +469,41 @@ func TestMarkedReadNextMessage(t *testing.T) {
 	}
 }
 
+func TestFramerCloseDrainsMessage(t *testing.T) {
+	for _, chunked := range []bool{false, true} {
+		for _, prefix := range []int{0, 1, 4095, 8192} {
+			t.Run(fmt.Sprintf("chunked=%t/read=%d", chunked, prefix), func(t *testing.T) {
+				var wire bytes.Buffer
+				f := NewFramer(&wire, &wire)
+				if chunked {
+					f.Upgrade()
+				}
+				for _, payload := range []string{strings.Repeat("x]]y", 4096), "next"} {
+					w, err := f.MsgWriter()
+					be.NilErr(t, err)
+					_, err = io.WriteString(w, payload)
+					be.NilErr(t, err)
+					be.NilErr(t, w.Close())
+				}
+				r, err := f.MsgReader()
+				be.NilErr(t, err)
+				_, err = io.ReadFull(r, make([]byte, prefix))
+				be.NilErr(t, err)
+				be.NilErr(t, r.Close())
+				be.NilErr(t, r.Close())
+				_, err = r.Read(make([]byte, 1))
+				be.True(t, errors.Is(err, ErrInvalidIO))
+				r, err = f.MsgReader()
+				be.NilErr(t, err)
+				got, err := io.ReadAll(r)
+				be.NilErr(t, err)
+				be.Equal(t, "next", string(got))
+				be.NilErr(t, r.Close())
+			})
+		}
+	}
+}
+
 func TestMarkedWriter(t *testing.T) {
 	buf := bytes.Buffer{}
 	w := &markedWriter{w: bufio.NewWriter(&buf)}
@@ -527,6 +562,94 @@ func generateMarkedData(totalSize int) []byte {
 	}
 	buf.Write(endOfMsg)
 	return buf.Bytes()
+}
+
+// These benchmarks reuse the connection buffers but create a fresh message
+// reader/writer each time, just as a long-lived transport does.
+func BenchmarkFramerWrite(b *testing.B) {
+	for _, chunked := range []bool{false, true} {
+		for _, size := range []int{200, 4096, 128 * 1024} {
+			b.Run(fmt.Sprintf("chunked=%t/bytes=%d", chunked, size), func(b *testing.B) {
+				data := bytes.Repeat([]byte("x"), size)
+				f := NewFramer(nil, io.Discard)
+				if chunked {
+					f.Upgrade()
+				}
+				b.ReportAllocs()
+				b.SetBytes(int64(size))
+				b.ResetTimer()
+				for i := 0; i < b.N; i++ {
+					w, err := f.MsgWriter()
+					if err != nil {
+						b.Fatal(err)
+					}
+					if n, err := w.Write(data); err != nil || n != size {
+						b.Fatalf("Write = %d, %v", n, err)
+					}
+					if err := w.Close(); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+		}
+	}
+}
+
+func BenchmarkFramerDrain(b *testing.B) {
+	for _, chunked := range []bool{false, true} {
+		for _, size := range []int{200, 128 * 1024, 10 * 1024 * 1024} {
+			b.Run(fmt.Sprintf("chunked=%t/bytes=%d", chunked, size), func(b *testing.B) {
+				data := generateMarkedData(size)
+				if chunked {
+					data = generateChunkedData(size)
+				}
+				src := bytes.NewReader(data)
+				f := NewFramer(src, io.Discard)
+				if chunked {
+					f.Upgrade()
+				}
+				b.ReportAllocs()
+				b.SetBytes(int64(size))
+				b.ResetTimer()
+				for i := 0; i < b.N; i++ {
+					src.Reset(data)
+					f.br.Reset(src)
+					r, err := f.MsgReader()
+					if err != nil {
+						b.Fatal(err)
+					}
+					if err := r.Close(); err != nil {
+						b.Fatal(err)
+					}
+					if src.Len()+f.br.Buffered() != 0 {
+						b.Fatal("message not fully drained")
+					}
+				}
+			})
+		}
+	}
+}
+
+// Delimiter candidates are common in XML containing lists or CDATA. Keep a
+// separate workload so a fast path for plain text does not hide regressions.
+func BenchmarkMarkedReadCandidates(b *testing.B) {
+	data := bytes.Repeat([]byte("<value>]]x]</value>"), 8192)
+	size := len(data)
+	data = append(data, endOfMsg...)
+	src := bytes.NewReader(data)
+	br := bufio.NewReader(src)
+	r := &markedReader{r: br}
+	b.SetBytes(int64(size))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		src.Reset(data)
+		br.Reset(src)
+		r.eof = false
+		if n, err := io.Copy(io.Discard, r); err != nil || n != int64(size) {
+			b.Fatalf("Copy = %d, %v", n, err)
+		}
+	}
 }
 
 func BenchmarkChunkedRead(b *testing.B) {

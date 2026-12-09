@@ -1,0 +1,11 @@
+name: ${NETCONF_LAB_NAME}
+topology:
+  nodes:
+    dut:
+      kind: juniper_vsrx
+      image: ${NETCONF_DUT_IMAGE}
+      env:
+        QEMU_SMP: "2"
+        QEMU_MEMORY: "4096"
+      ports:
+        - 127.0.0.1:${NETCONF_DUT_SSHPORT}:830/tcp

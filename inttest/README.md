@@ -1,93 +1,133 @@
-# Integration Testing
+# Integration testing
 
-To validate the changes as well as test against different vendor hardware there is some integration testing contained in this directory.   These tests are supposed to be somewhat vendor agnostic and should be able to run against any vendor.
+The integration suite talks to real NETCONF servers over SSH. Containerlab 0.83.0
+replaces the old Docker Compose setup and supplies each vendor's management
+bootstrap configuration. Each run starts one disposable DUT, waits for a complete
+NETCONF hello, tests it, saves diagnostics, and destroys the lab.
 
-> **Note**
-> Currently these are basic tests and no write operations, however this may change and will be controlled with another enviroment variable to do testing.
+## DUTs
 
-To run against an existing device (also known as Device Under Test or DUT) you can specify the following enviroment variables and run the test enviroment:
+| Target | Containerlab kind | Image | KVM | Default credentials |
+| --- | --- | --- | --- | --- |
+| `netopeer2` | `linux` | Built locally: Netopeer2 2.8.21 | No | `netconf` / `netconf` |
+| `srlinux` | `nokia_srlinux` | `ghcr.io/nokia/srlinux:26.7.2-519` | No | `admin` / `NokiaSrl1!` |
+| `ceos` | `arista_ceos` | Set `NETCONF_DUT_IMAGE` to an imported cEOS-lab image | No | `admin` / `admin` |
+| `crpd` | `juniper_crpd` | Set `NETCONF_DUT_IMAGE` to a cRPD image | No | `root` / `clab123` |
+| `vsrx` | `juniper_vsrx` | Set `NETCONF_DUT_IMAGE` to a vrnetlab vSRX image | Yes | `admin` / `admin@123` |
+| `c8000v` | `cisco_c8000v` | Set `NETCONF_DUT_IMAGE` to a vrnetlab C8000v image | Yes | `admin` / `admin` |
 
-| Variable              | Use                                                  |
-| --------------------- | ---------------------------------------------------- |
-| `NETCONF_DUT_SSHHOST` | The hostname to test against                         |
-| `NETCONF_DUT_SSHPORT` | The port number of the ssh server (default to 830)   |
-| `NETCONF_DUT_SSHUSER` | The username for authentication                      |
-| `NETCONF_DUT_SSHPASS` | The password for authentication                      |
-| `NETCONF_DUT_FLAVOR`  | **NOT YET USED** The operating system flavor to be used for advanced testing.  One of `junos`, or `eos` |
+Netopeer2 and SR Linux use publicly available software. The Netopeer2 Dockerfile
+pins the release's matching libyang, libnetconf2, and sysrepo dependencies and
+initializes sysrepo at runtime. Vendor images are supplied by the caller; there
+are no hard-coded private registry tags or old cSRX/ConfD images. Choose explicit
+version tags or digests when configuring those images.
 
-```plain
-$ cd inttest
-$ NETCONF_DUT_SSHHOST=mydut \
-  NETCONF_DUT_SSHPORT=22 \
-  NETCONF_DUT_SSHUSER=root \
-  NETCONF_DUT_SSHPASS=juniper123 \
-  NETCONF_DUT_FLAVOR=junos \
-  go test .
+Containerlab enables NETCONF for cEOS, cRPD, and SR Linux. The C8000v topology adds
+`netconf-yang` to its bootstrap configuration. cRPD supports NETCONF; the old
+README's statement that it did not is obsolete. See the upstream
+[cEOS](https://containerlab.dev/manual/kinds/ceos/),
+[cRPD](https://containerlab.dev/manual/kinds/crpd/),
+[SR Linux](https://containerlab.dev/manual/kinds/srl/),
+[vSRX](https://containerlab.dev/manual/kinds/vr-vsrx/), and
+[C8000v](https://containerlab.dev/manual/kinds/vr-c8000v/) instructions for images.
+Build VM images with [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab) before
+running the tests; the test workflow does not download vendor installation media.
+
+## Run a disposable lab
+
+Use a Linux Docker host with Go from `go.mod`, Containerlab 0.83.0, and sudo access.
+VM targets also require Python 3 and usable `/dev/kvm` on an x86_64 host. The KVM
+preflight creates a VM through the KVM API and fails if acceleration is unavailable.
+The native public DUTs can also run on ARM64 Linux.
+
+```sh
+bash inttest/run.sh netopeer2
+bash inttest/run.sh srlinux
+NETCONF_DUT_IMAGE=ceos:YOUR_VERSION bash inttest/run.sh ceos
+NETCONF_DUT_IMAGE=vrnetlab/vr-vsrx:YOUR_VERSION bash inttest/run.sh vsrx
+NETCONF_DUT_IMAGE=vrnetlab/vr-c8000v:YOUR_VERSION bash inttest/run.sh c8000v
 ```
 
-## Container tests
+`just inttest` runs both public DUTs; `just inttest/vsrx` runs a configured vSRX.
+Additional arguments go to `go test`, for example:
 
-In addition to one off testing there are container tests to run against containerized DUTs.  This allows for continuos integration testing on PRs and pushes to the main branch.  Unfortunatly we still live in a world where vendors hide their container images behind login walls and pay walls which means leagly obtaining these requires jumping through hoops.
-
-### Juniper cSRX
-
-Juniper's cSRX supports very basic netconf support.  It only supports SSH (no TLS), runs on port 22 only and doesn't support any advanced features like call home, etc.   For testing there is a demo image that can be downloaded and used.
-
-> **Note**
-> Juniper also has a cRPD but this image doesn't support netconf at all.
-
-To install the image use the following steps:
-
-1. Download the docker cSRX image from <https://support.juniper.net/support/downloads/?p=csrxeval> (login requiered).  *At the time of writing the latest eval version is 20.2R1*)
-2. Run `docker image load -i junos-csrx-docker-20.3.R1.8.img`  This will add the image `csrx:20.3R1.8` to your local images.
-
-You can now run the csrx integration tests using Docker:
-
-```plain
-cd inttest
-CSRX_IMAGE=csrx:20.3R1.8 just csrx
+```sh
+bash inttest/run.sh netopeer2 -run 'TestSSH/1.1'
 ```
 
-### Arista cEOS-lab
+NETCONF is published on loopback port 1830. Set `NETCONF_DUT_SSHPORT` to use
+another host port (including when running labs concurrently). The runner creates
+a unique lab name and cleans it up on success, failure, or interruption.
+Logs are written to `out/inttest/TARGET/`; override with `NETCONF_ARTIFACTS_DIR`.
+Containerlab requires local Docker access; run the script on the Docker host.
+For macOS, use a Linux VM as described in the
+[Containerlab installation guide](https://containerlab.dev/install/).
 
-Arista provides cEOS-lab images to be used for lab testing.  Don't conuse with cEOS which is similar but made for production hardware enviroments.
+The shipped credentials and disabled Netopeer2 NACM are only for disposable labs.
+SSH host-key verification is disabled in this test harness. Wire capture is opt-in
+with `NETCONF_DUT_DEBUG=1`; it can contain the device's configuration.
 
-Like cSRX the image is locked away behind a login.  You can find all downloades at <https://www.arista.com/en/support/software-download>. *At the time of this writing the latest M release is cEOS64-lab-4.28.3M.  Other versions may or may not work similarly.  Pleae feel free to test!*
+## GitHub Actions
 
-> **Note**
-> You may have to be an Arista customer to be able to download the image?
+The `Integration Tests` workflow always runs Netopeer2 and SR Linux, including on
+fork PRs. Unit tests remain in `Validate`. To expand the matrix, set repository
+variables to images available to the runner:
 
-1. Download desired EOS lab image from <https://www.arista.com/en/support/software-download> (login required).  You can download either the 64bit or non-64bit images.
-2. Run the following command to import the image locally: `docker import --platform linux/am64 cEOS64-lab-4.28.3M.tar.xz ceos64-lab:4.28.3M`
+| Repository variable | Added target |
+| --- | --- |
+| `NETCONF_CEOS_IMAGE` | `ceos` |
+| `NETCONF_CRPD_IMAGE` | `crpd` |
+| `NETCONF_VSRX_IMAGE` | `vsrx` |
+| `NETCONF_C8000V_IMAGE` | `c8000v` |
 
-> Note this will fail with M1 Macs (or non-amd64 systems): See https://github.com/docker/for-mac/issues/6361.
+Configured vendor targets run on pushes to main, same-repository PRs, and manual
+workflow dispatch. Fork PRs use only the public targets. For private GHCR images,
+grant this repository's `GITHUB_TOKEN` read access to the image package. Images
+in other registries must be publicly readable in CI; locally, authenticate with
+`docker login` before running the script.
 
-You can then run the ceos integration tests using Docker:
+Each DUT has a separate `ubuntu-24.04` job with `fail-fast: false`. VM jobs enable
+access to `/dev/kvm` and verify it before deployment. GitHub-hosted Linux runners
+provide [hardware-accelerated virtualization](https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/);
+the preflight catches unavailable KVM instead of booting a slow software-emulated
+VM. vSRX and C8000v use 2 vCPUs and 4 GiB each. XRv9k needs substantially more RAM;
+vJunos-router has an additional nested VM and is not selected for hosted CI.
 
-```plain
-cd inttest
-CEOS_IMAGE=ceos64-lab:4.28.3M just ceos
+The workflow pins Containerlab and verifies its release checksums. It uploads
+logs even when tests or deployment fail. No image publishing is part of this
+workflow. Updating vendor versions only requires changing the repository variable.
+
+## Test an existing device
+
+No lab tooling is needed to run the suite directly:
+
+```sh
+NETCONF_DUT_SSHHOST=mydut \
+NETCONF_DUT_SSHPORT=830 \
+NETCONF_DUT_SSHUSER=netconf \
+NETCONF_DUT_SSHPASS=password \
+NETCONF_DUT_FLAVOR=junos \
+go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest
 ```
 
-### tail-f (Cisco) confD
+| Variable | Meaning |
+| --- | --- |
+| `NETCONF_DUT_SSHHOST` | Required host/address |
+| `NETCONF_DUT_SSHPORT` | Port, defaults to 830 directly or 1830 through the lab runner |
+| `NETCONF_DUT_SSHUSER` | Required username |
+| `NETCONF_DUT_SSHPASS` | Password; supports SSH password and keyboard-interactive authentication |
+| `NETCONF_DUT_SSHKEYFILE` | Unencrypted private key, used when no password is supplied |
+| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test |
+| `NETCONF_DUT_READY_TIMEOUT` | Positive Go duration; default 5m directly, 10m for lab boot |
+| `NETCONF_DUT_RPC_TIMEOUT` | Positive Go duration; default 30s for connection, RPC, and cleanup |
+| `NETCONF_DUT_DEBUG` | `1` logs NETCONF wire traffic |
 
-tail-f confd is a service/framework for adding NETCONF and other protocols to existing systems (like network devices).  There is a basic version available for download with a Cisco CCO loging that can be used for testing.  This is not already in a Docker container so `Dockerfile.confd' is available to create a docker image
-
-1. Download confd from <https://developer.cisco.com/site/confD/> (login reqired).  You will want the linux x86_64 images.  At the time of writing the latest is `confd-basic-7.8.3.linux.x86_64.zip`.  Place this file in the same folder as Dockerfild.confd.
-2. Create the docker image `docker build -f Dockerfile.confd . -t confd-basic:7.8.`
-
-Now the integration tests will work
-
-```plain
-cd inttest
-CONFD_IMAGE=conf-basic:7.8 just ceos
-```
-
-### netopeer2
-
-Netopeer2 is an opensource NETCONF server.  A docker image is automaticall built when running the tests so no additional work is needed.
-
-```plain
-cd inttest
-just netopeer2
-```
+The suite requires the `inttest` build tag. Missing connection settings fail
+explicitly, so an integration job cannot pass by skipping every test. It performs
+read operations only: hello/close, running/candidate/startup `get-config`, empty
+subtree `get`, XPath, with-defaults, invalid-datastore RPC errors followed by a
+successful request, mixed concurrent success/error replies, and Junos `show
+version`. Both NETCONF 1.0 and 1.1 are exercised by advertising one base version
+at a time. Unsupported versions and optional capabilities are explicitly skipped.
+All connections, requests, and cleanup have deadlines. The process timeout is a
+final guard. This suite does not cover TLS, notifications, or configuration writes.

@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+target=${1:?Usage: bash inttest/run.sh TARGET}
+shift
+
+command -v containerlab >/dev/null
+command -v go >/dev/null
+docker info >/dev/null
+
+export NETCONF_DUT_SSHHOST=${NETCONF_DUT_SSHHOST:-127.0.0.1}
+export NETCONF_DUT_SSHPORT=${NETCONF_DUT_SSHPORT:-1830}
+export NETCONF_DUT_READY_TIMEOUT=${NETCONF_DUT_READY_TIMEOUT:-10m}
+export NETCONF_DUT_RPC_TIMEOUT=${NETCONF_DUT_RPC_TIMEOUT:-30s}
+kvm=false
+
+case "$target" in
+    netopeer2)
+        export NETCONF_DUT_IMAGE=${NETCONF_DUT_IMAGE:-netconf-netopeer2:2.8.21}
+        user=netconf password=netconf flavor=netopeer2
+        if [[ "$NETCONF_DUT_IMAGE" == netconf-netopeer2:2.8.21 ]]; then
+            docker build -f inttest/Dockerfile.netopeer2 -t "$NETCONF_DUT_IMAGE" inttest
+        fi
+        ;;
+    srlinux)
+        export NETCONF_DUT_IMAGE=${NETCONF_DUT_IMAGE:-ghcr.io/nokia/srlinux:26.7.2-519}
+        user=admin password=NokiaSrl1! flavor=srlinux
+        ;;
+    ceos)
+        : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to an imported cEOS-lab image}"
+        user=admin password=admin flavor=eos
+        ;;
+    crpd)
+        : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to an imported cRPD image}"
+        user=root password=clab123 flavor=junos
+        ;;
+    vsrx)
+        : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to a vrnetlab vSRX image}"
+        user=admin password=admin@123 flavor=junos kvm=true
+        ;;
+    c8000v)
+        : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to a vrnetlab C8000v image}"
+        user=admin password=admin flavor=iosxe kvm=true
+        ;;
+    *) echo "Unknown DUT: $target (choose netopeer2, srlinux, ceos, crpd, vsrx, c8000v)" >&2; exit 2 ;;
+esac
+export NETCONF_DUT_IMAGE
+export NETCONF_DUT_SSHUSER=${NETCONF_DUT_SSHUSER:-$user}
+export NETCONF_DUT_SSHPASS=${NETCONF_DUT_SSHPASS:-$password}
+export NETCONF_DUT_FLAVOR=$flavor
+
+if "$kvm"; then
+    # Fail before pulling/booting a large VM; never silently fall back to TCG.
+    python3 inttest/check-kvm.py
+fi
+
+clab() {
+    if (( EUID == 0 )); then
+        containerlab "$@"
+    else
+        sudo -E env "DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.docker}" containerlab "$@"
+    fi
+}
+name="netconf-${target}-$$"
+# Put the name in the topology so deploy and destroy resolve the same lab.
+export NETCONF_LAB_NAME=$name
+topology="inttest/topologies/${target}.clab.yml"
+artifacts=${NETCONF_ARTIFACTS_DIR:-"$PWD/out/inttest/$target"}
+mkdir -p "$artifacts"
+
+cleanup() {
+    status=$?
+    trap - EXIT
+    set +e
+    docker logs "clab-${name}-dut" >"$artifacts/dut.log" 2>&1
+    docker inspect "clab-${name}-dut" >"$artifacts/dut.json" 2>&1
+    clab destroy --topo "$topology" --cleanup >"$artifacts/destroy.log" 2>&1
+    cleanup_status=$?
+    if (( cleanup_status != 0 )); then
+        cat "$artifacts/destroy.log" >&2
+        if (( status == 0 )); then status=$cleanup_status; fi
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+clab deploy --topo "$topology" --timeout 15m 2>&1 | tee "$artifacts/deploy.log"
+# TestMain waits for a complete SSH + NETCONF hello, not just an open TCP port.
+go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest "$@" 2>&1 | tee "$artifacts/tests.log"

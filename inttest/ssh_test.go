@@ -3,13 +3,19 @@
 package inttest
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
+	"fmt"
+	"io"
 	"net"
+	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/carlmjohnson/be"
 	"golang.org/x/crypto/ssh"
@@ -18,126 +24,307 @@ import (
 	ncssh "nemith.io/netconf/transport/ssh"
 )
 
-func onlyFlavor(t *testing.T, flavors ...string) {
-	t.Helper()
-	for _, flavor := range flavors {
-		if os.Getenv("NETCONF_DUT_FLAVOR") == flavor {
-			return
-		}
-	}
-	t.Skipf("test only for flavors '%s'.  Skipping", strings.Join(flavors, ","))
+var dut struct {
+	addr         string
+	ssh          *ssh.ClientConfig
+	rpcTimeout   time.Duration
+	readyTimeout time.Duration
+	caps         *netconf.CapabilitySet
 }
 
-func sshAuth(t *testing.T) ssh.AuthMethod {
-	t.Helper()
-
-	switch {
-	case os.Getenv("NETCONF_DUT_SSHPASS") != "":
-		return ssh.Password(os.Getenv("NETCONF_DUT_SSHPASS"))
-	case os.Getenv("NETCONF_DUT_SSHKEYFILE") != "":
-		keyFile := os.Getenv("NETCONF_DUT_SSHKEYFILE")
-		key, err := os.ReadFile(keyFile)
-		be.NilErr(t, err)
-
-		signer, err := ssh.ParsePrivateKey(key)
-		be.NilErr(t, err)
-		return ssh.PublicKeys(signer)
+func envDuration(name string, fallback time.Duration) (time.Duration, error) {
+	value := os.Getenv(name)
+	if value == "" {
+		return fallback, nil
 	}
-	t.Fatal("NETCONF_DUT_SSHADDR tests require NETCONF_DUT_SSHPASS or NETCONF_DUT_SSHKEYFILE")
-	return nil
+	d, err := time.ParseDuration(value)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("%s must be a positive duration, got %q", name, value)
+	}
+	return d, nil
 }
 
-func setupSSH(t *testing.T) *netconf.Session {
-	t.Helper()
-
-	host := os.Getenv("NETCONF_DUT_SSHHOST")
-	if host == "" {
-		t.Skip("NETCONF_DUT_SSHHOST not set, skipping test")
+func configureDUT() error {
+	host, user := os.Getenv("NETCONF_DUT_SSHHOST"), os.Getenv("NETCONF_DUT_SSHUSER")
+	if host == "" || user == "" {
+		return errors.New("integration tests require NETCONF_DUT_SSHHOST and NETCONF_DUT_SSHUSER")
 	}
-
 	port := os.Getenv("NETCONF_DUT_SSHPORT")
 	if port == "" {
 		port = "830"
 	}
-
-	user := os.Getenv("NETCONF_DUT_SSHUSER")
-	if user == "" {
-		t.Fatal("NETCONF_DUT_SSHADDR set but NETCONF_DUT_SSHUSER is not set")
+	dut.addr = net.JoinHostPort(host, port)
+	dut.ssh = &ssh.ClientConfig{User: user, HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+	if password := os.Getenv("NETCONF_DUT_SSHPASS"); password != "" {
+		dut.ssh.Auth = []ssh.AuthMethod{
+			ssh.Password(password),
+			ssh.KeyboardInteractive(func(_ string, _ string, questions []string, _ []bool) ([]string, error) {
+				answers := make([]string, len(questions))
+				for i := range answers {
+					answers[i] = password
+				}
+				return answers, nil
+			}),
+		}
+	} else if path := os.Getenv("NETCONF_DUT_SSHKEYFILE"); path != "" {
+		key, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		signer, err := ssh.ParsePrivateKey(key)
+		if err != nil {
+			return err
+		}
+		dut.ssh.Auth = []ssh.AuthMethod{ssh.PublicKeys(signer)}
+	} else {
+		return errors.New("integration tests require NETCONF_DUT_SSHPASS or NETCONF_DUT_SSHKEYFILE")
 	}
-
-	config := &ssh.ClientConfig{
-		User:            user,
-		Auth:            []ssh.AuthMethod{sshAuth(t)},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+	var err error
+	dut.rpcTimeout, err = envDuration("NETCONF_DUT_RPC_TIMEOUT", 30*time.Second)
+	if err != nil {
+		return err
 	}
+	dut.readyTimeout, err = envDuration("NETCONF_DUT_READY_TIMEOUT", 5*time.Minute)
+	return err
+}
 
-	addr := net.JoinHostPort(host, port)
-	t.Logf("connecting to %s", addr)
+// Keep the raw transport so a deadline can interrupt both hello and cleanup,
+// including a peer that stops reading or sends an incomplete reply.
+func connect(ctx context.Context, input, output io.Writer, opts ...netconf.SessionOption) (*netconf.Session, *ncssh.Transport, error) {
+	tr, err := ncssh.Dial(ctx, "tcp", dut.addr, dut.ssh)
+	if err != nil {
+		return nil, nil, err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = tr.Close() })
+	defer stop()
+	tr.DebugCapture(input, output)
+	opts = append(opts, netconf.WithHelloTimeout(dut.rpcTimeout))
+	session, err := netconf.NewSession(tr, opts...)
+	if err != nil {
+		return nil, nil, err // NewSession closes the transport on failure.
+	}
+	return session, tr, nil
+}
 
-	ctx := context.Background()
-	tr, err := ncssh.Dial(ctx, "tcp", addr, config)
+func closeSession(session *netconf.Session, tr *ncssh.Transport) error {
+	ctx, cancel := context.WithTimeout(context.Background(), dut.rpcTimeout)
+	defer cancel()
+	stop := context.AfterFunc(ctx, func() { _ = tr.Close() })
+	defer stop()
+	err := session.Close(ctx)
+	return errors.Join(err, ctx.Err())
+}
+
+func waitForDUT() error {
+	ctx, cancel := context.WithTimeout(context.Background(), dut.readyTimeout)
+	defer cancel()
+	var lastErr error
+	for {
+		attempt, done := context.WithTimeout(ctx, dut.rpcTimeout)
+		session, tr, err := connect(attempt, nil, nil)
+		done()
+		if err == nil {
+			dut.caps = session.ServerCaps()
+			if session.SessionID() == 0 || dut.caps.Len() == 0 {
+				_ = tr.Close()
+				return errors.New("DUT sent an invalid NETCONF hello")
+			}
+			return closeSession(session, tr)
+		}
+		lastErr = err
+		fmt.Fprintf(os.Stderr, "waiting for NETCONF on %s: %v\n", dut.addr, err)
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("NETCONF readiness deadline: %w (last attempt: %v)", ctx.Err(), lastErr)
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
+func TestMain(m *testing.M) {
+	if err := configureDUT(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := waitForDUT(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
+
+func rpcContext(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), dut.rpcTimeout)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func setupSSH(t *testing.T, capability string) *netconf.Session {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), dut.rpcTimeout)
+	defer cancel()
+	var input, output io.Writer
+	if os.Getenv("NETCONF_DUT_DEBUG") == "1" {
+		input, output = newLogWriter("S:", t), newLogWriter("C:", t)
+	}
+	session, tr, err := connect(ctx, input, output, netconf.WithCapability(capability))
 	be.NilErr(t, err)
-
-	// capture the framed communication
-	inCap := newLogWriter("S: ", t)
-	outCap := newLogWriter("C: ", t)
-
-	tr.DebugCapture(inCap, outCap)
-
-	session, err := netconf.NewSession(tr)
-	be.NilErr(t, err)
+	t.Cleanup(func() {
+		if err := closeSession(session, tr); err != nil {
+			t.Errorf("close session: %v", err)
+		}
+	})
+	be.Nonzero(t, session.SessionID())
+	be.True(t, session.ServerCaps().Has(capability))
 	return session
 }
 
-func TestSSHDial(t *testing.T) {
-	session := setupSSH(t)
-	be.Nonzero(t, session.SessionID())
-	be.Nonzero(t, session.ServerCaps().Len())
-	err := session.Close(context.Background())
-	be.NilErr(t, err)
-}
-
-func TestSSHGetConfig(t *testing.T) {
-	session := setupSSH(t)
-
-	ctx := context.Background()
-	config, err := rpc.GetConfig{Source: rpc.Running}.Exec(ctx, session)
-	be.NilErr(t, err)
-	t.Logf("configuration: %s", config)
-
-	_ = session.Close(ctx)
-	// TODO: investigate why this fails on some devices
-	//be.NilErr(t, err)
-}
-
-func TestBadGetConfig(t *testing.T) {
-	session := setupSSH(t)
-
-	ctx := context.Background()
-	cfg, err := rpc.GetConfig{Source: "non-exist"}.Exec(ctx, session)
-	be.Zero(t, cfg)
-	var rpcErr netconf.RPCError
-	be.True(t, errors.As(err, &rpcErr))
-}
-
-func TestJunosCommand(t *testing.T) {
-	onlyFlavor(t, "junos")
-	session := setupSSH(t)
-
-	cmd := struct {
-		XMLName xml.Name `xml:"command"`
-		Command string   `xml:",innerxml"`
-	}{
-		Command: "show version",
+func hasCapability(caps *netconf.CapabilitySet, capability string) bool {
+	for value := range caps.All() {
+		base, _, _ := strings.Cut(value, "?")
+		if base == netconf.ExpandCapability(capability) {
+			return true
+		}
 	}
+	return false
+}
 
-	var reply struct {
-		netconf.RPCReply
-		Result string `xml:"command-output>result"`
+func checkXML(t *testing.T, data []byte) {
+	t.Helper()
+	// NETCONF data is an XML fragment, potentially with multiple root elements.
+	d := xml.NewDecoder(bytes.NewReader(data))
+	for {
+		_, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			return
+		}
+		be.NilErr(t, err)
 	}
+}
 
-	ctx := context.Background()
-	err := session.Exec(ctx, &cmd, &reply)
-	be.NilErr(t, err)
-	be.Equal(t, 0, len(reply.RPCErrors))
+func TestSSH(t *testing.T) {
+	for _, version := range []struct{ name, capability string }{
+		{"1.0", netconf.CapNetConf10},
+		{"1.1", netconf.CapNetConf11},
+	} {
+		t.Run(version.name, func(t *testing.T) {
+			if !dut.caps.Has(version.capability) {
+				t.Skipf("DUT does not advertise NETCONF %s", version.name)
+			}
+			t.Run("Hello", func(t *testing.T) {
+				s := setupSSH(t, version.capability)
+				for capability := range s.ServerCaps().All() {
+					t.Log(capability)
+				}
+			})
+			t.Run("GetConfig", func(t *testing.T) {
+				s := setupSSH(t, version.capability)
+				for _, store := range []rpc.Datastore{rpc.Running, rpc.Candidate, rpc.Startup} {
+					t.Run(string(store), func(t *testing.T) {
+						if store != rpc.Running && !hasCapability(s.ServerCaps(), ":"+string(store)+":1.0") {
+							t.Skipf("DUT does not advertise %s", store)
+						}
+						config, err := (rpc.GetConfig{Source: store}).Exec(rpcContext(t), s)
+						be.NilErr(t, err)
+						checkXML(t, config)
+					})
+				}
+			})
+			t.Run("EmptySubtree", func(t *testing.T) {
+				s := setupSSH(t, version.capability)
+				// RFC 6241 section 6.4.2: an empty subtree filter selects nothing.
+				op := &rpc.Get{Filter: rpc.SubtreeFilter("")}
+				data, err := op.Exec(rpcContext(t), s)
+				be.NilErr(t, err)
+				be.Equal(t, "", strings.TrimSpace(string(data)))
+			})
+			t.Run("XPath", func(t *testing.T) {
+				s := setupSSH(t, version.capability)
+				if !hasCapability(s.ServerCaps(), ":xpath:1.0") {
+					t.Skip("DUT does not advertise XPath")
+				}
+				op := rpc.GetConfig{Source: rpc.Running, Filter: rpc.XPathFilter("/*[false()]", nil)}
+				data, err := op.Exec(rpcContext(t), s)
+				be.NilErr(t, err)
+				be.Equal(t, "", strings.TrimSpace(string(data)))
+			})
+			t.Run("WithDefaults", func(t *testing.T) {
+				s := setupSSH(t, version.capability)
+				for capability := range s.ServerCaps().All() {
+					base, query, _ := strings.Cut(capability, "?")
+					if base != netconf.ExpandCapability(":with-defaults:1.0") {
+						continue
+					}
+					params, err := url.ParseQuery(query)
+					be.NilErr(t, err)
+					mode := params.Get("basic-mode")
+					be.Nonzero(t, mode)
+					op := rpc.GetConfig{Source: rpc.Running, WithDefaults: rpc.WithDefaultsMode(mode)}
+					data, err := op.Exec(rpcContext(t), s)
+					be.NilErr(t, err)
+					checkXML(t, data)
+					return
+				}
+				t.Skip("DUT does not advertise with-defaults")
+			})
+			t.Run("RPCError", func(t *testing.T) {
+				s := setupSSH(t, version.capability)
+				data, err := (rpc.GetConfig{Source: "non-exist"}).Exec(rpcContext(t), s)
+				be.Zero(t, data)
+				var rpcErr netconf.RPCError
+				be.True(t, errors.As(err, &rpcErr))
+				be.Nonzero(t, rpcErr.Tag)
+				// An RPC error must not poison the next request on the session.
+				_, err = (rpc.GetConfig{Source: rpc.Running}).Exec(rpcContext(t), s)
+				be.NilErr(t, err)
+			})
+			t.Run("ConcurrentRPCs", func(t *testing.T) {
+				s := setupSSH(t, version.capability)
+				ctx := rpcContext(t)
+				var wg sync.WaitGroup
+				results := make(chan error, 8)
+				for i := range 8 {
+					wg.Go(func() {
+						// Mix success and error replies to exercise message-id routing.
+						source := rpc.Running
+						if i%2 == 1 {
+							source = "non-exist"
+						}
+						_, err := (rpc.GetConfig{Source: source}).Exec(ctx, s)
+						if i%2 == 1 {
+							var rpcErr netconf.RPCError
+							if !errors.As(err, &rpcErr) {
+								err = fmt.Errorf("request %d: expected RPC error, got %v", i, err)
+							} else {
+								err = nil
+							}
+						}
+						results <- err
+					})
+				}
+				wg.Wait()
+				close(results)
+				for err := range results {
+					be.NilErr(t, err)
+				}
+			})
+			t.Run("JunosCommand", func(t *testing.T) {
+				if os.Getenv("NETCONF_DUT_FLAVOR") != "junos" {
+					t.Skip("Junos only")
+				}
+				s := setupSSH(t, version.capability)
+				cmd := struct {
+					XMLName xml.Name `xml:"command"`
+					Command string   `xml:",chardata"`
+				}{Command: "show version"}
+				var reply struct {
+					netconf.RPCReply
+					Output string `xml:",innerxml"`
+				}
+				be.NilErr(t, s.Exec(rpcContext(t), &cmd, &reply))
+				be.Nonzero(t, reply.Output)
+			})
+		})
+	}
 }

@@ -62,7 +62,7 @@ func (rpc *CreateSubscription) Exec(ctx context.Context, session *netconf.Sessio
 	}
 
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 

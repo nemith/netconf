@@ -28,7 +28,7 @@ func (rpc *KillSession) MarshalXML(e *xml.Encoder, start xml.StartElement) error
 
 func (rpc *KillSession) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 

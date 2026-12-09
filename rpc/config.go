@@ -87,7 +87,7 @@ func (op GetConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 
 func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
 	var reply GetConfigReply
-	if err := session.Exec(ctx, rpc, &reply); err != nil {
+	if err := session.Call(ctx, rpc, &reply); err != nil {
 		return nil, err
 	}
 
@@ -218,7 +218,7 @@ func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 
 func (rpc EditConfig) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -263,7 +263,7 @@ func (rpc CopyConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 
 func (rpc CopyConfig) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -295,7 +295,7 @@ func (rpc DeleteConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error
 
 func (rpc DeleteConfig) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -327,7 +327,7 @@ func (rpc Lock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 
 func (rpc Lock) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -355,7 +355,7 @@ func (rpc Unlock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 
 func (rpc Unlock) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -407,7 +407,7 @@ type PartialLockReply struct {
 
 func (rpc PartialLock) Exec(ctx context.Context, session *netconf.Session) (*PartialLockReply, error) {
 	var resp PartialLockReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err
 	}
 
@@ -436,7 +436,7 @@ func (rpc PartialUnlock) MarshalXML(e *xml.Encoder, start xml.StartElement) erro
 
 func (rpc PartialUnlock) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -464,7 +464,7 @@ func (rpc Validate) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 
 func (rpc Validate) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -528,7 +528,7 @@ func (rpc Commit) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 
 func (rpc Commit) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -554,7 +554,7 @@ func (rpc CancelCommit) MarshalXML(e *xml.Encoder, start xml.StartElement) error
 
 func (rpc CancelCommit) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -585,7 +585,7 @@ func (rpc DiscardChanges) MarshalXML(e *xml.Encoder, start xml.StartElement) err
 
 func (rpc DiscardChanges) Exec(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 

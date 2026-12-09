@@ -322,7 +322,7 @@ func TestSSH(t *testing.T) {
 					netconf.RPCReply
 					Output string `xml:",innerxml"`
 				}
-				be.NilErr(t, s.Exec(rpcContext(t), &cmd, &reply))
+				be.NilErr(t, s.Call(rpcContext(t), &cmd, &reply))
 				be.Nonzero(t, reply.Output)
 			})
 		})

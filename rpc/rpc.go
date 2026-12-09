@@ -63,7 +63,7 @@ type GetReply struct {
 
 func (rpc *Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
 	var resp GetReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err
 	}
 

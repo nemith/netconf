@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/carlmjohnson/be"
@@ -79,7 +80,7 @@ func TestHello(t *testing.T) {
 			tr := testutil.NewTransport(func(req string) []string {
 				return []string{tc.serverHello}
 			})
-			sess := &Session{tr: tr}
+			sess := newSession(tr)
 
 			err := sess.handshake(context.Background())
 			if !tc.shouldError {
@@ -495,6 +496,65 @@ func TestCloseSuccess(t *testing.T) {
 	err = session.Close(context.Background())
 	be.NilErr(t, err)
 	be.True(t, tt.Closed())
+}
+
+// closeCountingTransport exposes duplicate closes hidden by testutil.Transport's
+// idempotent Close, as an externally supplied transport may not be idempotent.
+type closeCountingTransport struct {
+	*testutil.Transport
+	closes   atomic.Int32
+	closeErr error
+}
+
+func (tr *closeCountingTransport) Close() error {
+	tr.closes.Add(1)
+	return errors.Join(tr.Transport.Close(), tr.closeErr)
+}
+
+func TestCloseTransportOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr := &closeCountingTransport{Transport: testutil.NewTransport(echoHandler)}
+		session, err := NewSession(tr)
+		be.NilErr(t, err)
+
+		be.NilErr(t, session.Close(context.Background()))
+		// Let recvLoop finish its cleanup as well as Session.Close.
+		synctest.Wait()
+		be.Equal(t, int32(1), tr.closes.Load())
+	})
+}
+
+func TestHelloTimeoutClosesTransportOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr := &closeCountingTransport{Transport: testutil.NewTransport(nil)}
+		session, err := NewSession(tr, WithHelloTimeout(time.Second))
+		be.True(t, errors.Is(err, context.DeadlineExceeded))
+		be.Zero(t, session)
+
+		// Include both the timeout callback and NewSession's error cleanup.
+		synctest.Wait()
+		be.Equal(t, int32(1), tr.closes.Load())
+	})
+}
+
+func TestClosePreservesReceiveCleanupError(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		closeErr := errors.New("transport cleanup failed")
+		tr := &closeCountingTransport{
+			Transport: testutil.NewTransport(echoHandler),
+			closeErr:  closeErr,
+		}
+		session, err := NewSession(tr)
+		be.NilErr(t, err)
+
+		// Simulate the peer disconnecting and let recvLoop perform cleanup
+		// before the caller explicitly closes the session.
+		be.NilErr(t, tr.Transport.Close())
+		synctest.Wait()
+
+		be.True(t, errors.Is(session.Close(context.Background()), closeErr))
+		be.Equal(t, int32(1), tr.closes.Load())
+	})
 }
 
 func TestCloseWithPendingRequests(t *testing.T) {

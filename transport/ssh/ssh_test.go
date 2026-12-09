@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -290,4 +291,153 @@ func TestTransport_MultipleMessages(t *testing.T) {
 	be.NilErr(t, srv.Wait(t))
 
 	be.Equal(t, "msg1]]>]]>msg2]]>]]>", string(serverSeen))
+}
+
+// newDrainingTransport keeps the peer reading until the client shuts down.
+func newDrainingTransport(t *testing.T) *Transport {
+	t.Helper()
+	srv := newTestServer(t)
+	srv.Serve(func(ch ssh.Channel) error {
+		_, err := io.Copy(io.Discard, ch)
+		return err
+	})
+
+	config := &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+	tr, err := Dial(t.Context(), "tcp", srv.Addr(), config)
+	be.NilErr(t, err)
+	t.Cleanup(func() {
+		// Close the connection directly so cleanup does not add another call
+		// to the transport method under test.
+		_ = tr.c.Close()
+		be.NilErr(t, srv.Wait(t))
+	})
+	return tr
+}
+
+func TestTransport_ConcurrentClose(t *testing.T) {
+	tr := newDrainingTransport(t)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() {
+			<-start
+			// A peer may already have disconnected; the regression is the
+			// unsynchronized SSH CloseWrite calls, detected by go test -race.
+			_ = tr.Close()
+		})
+	}
+	close(start)
+	wg.Wait()
+}
+
+func TestTransport_CloseDuringFlush(t *testing.T) {
+	for _, framing := range []string{"marked", "chunked"} {
+		t.Run(framing, func(t *testing.T) {
+			tr := newDrainingTransport(t)
+			if framing == "chunked" {
+				tr.Upgrade()
+			}
+			w, err := tr.MsgWriter()
+			be.NilErr(t, err)
+			// Keep the message buffered so writer.Close performs the SSH write.
+			_, err = io.WriteString(w, "<get/>")
+			be.NilErr(t, err)
+
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			wg.Go(func() {
+				<-start
+				_ = w.Close()
+			})
+			wg.Go(func() {
+				<-start
+				_ = tr.Close()
+			})
+			close(start)
+			wg.Wait()
+			// Either operation may observe a closed connection. Regardless of
+			// that outcome, flushing and closing must be free of data races.
+		})
+	}
+}
+
+func TestTransport_CloseDuringBlockedWrite(t *testing.T) {
+	for _, ownership := range []string{"managed", "shared"} {
+		t.Run(ownership, func(t *testing.T) {
+			srv := newTestServer(t)
+			started := make(chan struct{})
+			release := make(chan struct{})
+			srv.Serve(func(ch ssh.Channel) error {
+				var first [1]byte
+				if _, err := io.ReadFull(ch, first[:]); err != nil {
+					return err
+				}
+				close(started)
+				// Stop reading so the write exceeds the SSH receive window.
+				<-release
+				return nil
+			})
+
+			config := &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+			var tr *Transport
+			var err error
+			if ownership == "managed" {
+				tr, err = Dial(t.Context(), "tcp", srv.Addr(), config)
+				be.NilErr(t, err)
+			} else {
+				client, err := ssh.Dial("tcp", srv.Addr(), config)
+				be.NilErr(t, err)
+				t.Cleanup(func() { _ = client.Close() })
+				tr, err = NewTransport(client)
+				be.NilErr(t, err)
+			}
+			t.Cleanup(func() {
+				_ = tr.c.Close()
+				close(release)
+				be.NilErr(t, srv.Wait(t))
+			})
+
+			w, err := tr.MsgWriter()
+			be.NilErr(t, err)
+			writeDone := make(chan error, 1)
+			go func() {
+				// x/crypto/ssh advertises a 2 MiB receive window.
+				_, err := w.Write(make([]byte, 4<<20))
+				writeDone <- errors.Join(err, w.Close())
+			}()
+			select {
+			case <-started:
+			case <-time.After(5 * time.Second):
+				t.Fatal("peer did not receive the start of the message")
+			}
+			select {
+			case err := <-writeDone:
+				t.Fatalf("write finished before transport close: %v", err)
+			default:
+			}
+
+			closeDone := make(chan error, 1)
+			go func() { closeDone <- tr.Close() }()
+			select {
+			case err := <-closeDone:
+				be.NilErr(t, err)
+			case <-time.After(5 * time.Second):
+				t.Fatal("transport close blocked behind the write")
+			}
+			select {
+			case err := <-writeDone:
+				be.Nonzero(t, err)
+			case <-time.After(5 * time.Second):
+				t.Fatal("transport close did not unblock the write")
+			}
+
+			if ownership == "shared" {
+				// The server rejects global requests, but a successful exchange
+				// proves closing the channel preserved the caller's connection.
+				ok, _, err := tr.c.SendRequest("keepalive@netconf.test", true, nil)
+				be.NilErr(t, err)
+				be.False(t, ok)
+			}
+		})
+	}
 }

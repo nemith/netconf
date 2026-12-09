@@ -149,6 +149,10 @@ type Session struct {
 	// closeOnce ensures Close() logic only runs once
 	closeOnce sync.Once
 
+	// closeTransport closes the transport once and caches its error across all
+	// cleanup paths, independently of the graceful close exchange.
+	closeTransport func() error
+
 	notifHandler NotifHandler
 	notifCtx     context.Context
 	notifCancel  context.CancelFunc
@@ -170,17 +174,18 @@ func newSession(transport transport.Transport, opts ...SessionOption) *Session {
 	notifCtx, notifCancel := context.WithCancel(context.Background())
 
 	s := &Session{
-		tr:           transport,
-		clientCaps:   NewCapabilitySet(cfg.clientCaps...),
-		reqs:         make(map[string]*pendingResp),
-		outQ:         make(chan *writeReq),
-		closing:      make(chan struct{}),
-		sendDone:     make(chan struct{}),
-		notifHandler: cfg.notifHandler,
-		notifCtx:     notifCtx,
-		notifCancel:  notifCancel,
-		logger:       cfg.logger,
-		helloTimeout: cfg.helloTimeout,
+		tr:             transport,
+		closeTransport: sync.OnceValue(transport.Close),
+		clientCaps:     NewCapabilitySet(cfg.clientCaps...),
+		reqs:           make(map[string]*pendingResp),
+		outQ:           make(chan *writeReq),
+		closing:        make(chan struct{}),
+		sendDone:       make(chan struct{}),
+		notifHandler:   cfg.notifHandler,
+		notifCtx:       notifCtx,
+		notifCancel:    notifCancel,
+		logger:         cfg.logger,
+		helloTimeout:   cfg.helloTimeout,
 	}
 	return s
 }
@@ -198,7 +203,7 @@ func NewSession(transport transport.Transport, opts ...SessionOption) (*Session,
 	}
 
 	if err := s.handshake(ctx); err != nil {
-		if closeErr := s.tr.Close(); closeErr != nil {
+		if closeErr := s.closeTransport(); closeErr != nil {
 			s.logger.Warn("failed to close transport after handshake error", "error", closeErr)
 		}
 		return nil, err
@@ -214,7 +219,7 @@ func (s *Session) handshake(ctx context.Context) error {
 	// If context times out or is cancelled, close the transport to unblock
 	// any pending read/write operations.
 	stop := context.AfterFunc(ctx, func() {
-		_ = s.tr.Close()
+		_ = s.closeTransport()
 	})
 	defer stop()
 
@@ -445,7 +450,7 @@ func (s *Session) recvLoop() {
 	}
 	s.mu.Unlock()
 
-	_ = s.tr.Close()
+	_ = s.closeTransport()
 
 	select {
 	case <-s.closing:
@@ -705,7 +710,7 @@ func (s *Session) Close(ctx context.Context) error {
 		}
 
 		// Close the connection and ignore errors if the remote side hung up first.
-		if err := s.tr.Close(); err != nil &&
+		if err := s.closeTransport(); err != nil &&
 			!errors.Is(err, net.ErrClosed) &&
 			!errors.Is(err, io.EOF) &&
 			!errors.Is(err, syscall.EPIPE) {

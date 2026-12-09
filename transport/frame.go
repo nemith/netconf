@@ -196,8 +196,8 @@ func (r *chunkedReader) readHeader() (uint32, error) {
 	// Cut off the '\n' from the end for parsing
 	digits := line[:len(line)-1]
 
-	// If the line was just "\n", digits is empty (chunks must have size)
-	if len(digits) == 0 {
+	// RFC 6242 requires a size beginning with a nonzero digit.
+	if len(digits) == 0 || digits[0] == '0' {
 		return 0, ErrMalformedChunk
 	}
 
@@ -230,6 +230,12 @@ func (r *chunkedReader) Read(p []byte) (int, error) {
 	if r.r == nil {
 		return 0, ErrInvalidIO
 	}
+	if r.eof {
+		return 0, io.EOF
+	}
+	if len(p) == 0 {
+		return 0, nil
+	}
 
 	if len(p) > maxChunkSize {
 		p = p[:maxChunkSize]
@@ -253,6 +259,9 @@ func (r *chunkedReader) Read(p []byte) (int, error) {
 	toRead := min(uint32(len(p)), r.chunkLeft)
 	n, err := r.r.Read(p[:toRead])
 	r.chunkLeft -= uint32(n)
+	if errors.Is(err, io.EOF) {
+		return n, io.ErrUnexpectedEOF
+	}
 
 	return n, err
 }
@@ -260,6 +269,9 @@ func (r *chunkedReader) Read(p []byte) (int, error) {
 func (r *chunkedReader) ReadByte() (byte, error) {
 	if r.r == nil {
 		return 0, ErrInvalidIO
+	}
+	if r.eof {
+		return 0, io.EOF
 	}
 
 	// done with existing chunk so grab the next one
@@ -277,6 +289,9 @@ func (r *chunkedReader) ReadByte() (byte, error) {
 
 	b, err := r.r.ReadByte()
 	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return 0, io.ErrUnexpectedEOF
+		}
 		return 0, err
 	}
 	r.chunkLeft--
@@ -323,6 +338,9 @@ func (r *chunkedReader) Close() error {
 			n, err := r.r.Discard(toDiscard)
 			r.chunkLeft -= uint32(n)
 			if err != nil {
+				if errors.Is(err, io.EOF) {
+					return io.ErrUnexpectedEOF
+				}
 				return err
 			}
 		}

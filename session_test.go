@@ -337,7 +337,9 @@ func TestCanceledDoDoesNotStrandReply(t *testing.T) {
 					// Also clean up if testing an implementation that strands a reply.
 					select {
 					case msg := <-pending.msg:
-						_ = msg.Close()
+						if msg != nil {
+							_ = msg.Close()
+						}
 					default:
 					}
 				}()
@@ -809,6 +811,36 @@ func TestRecvMsgUnexpectedReply(t *testing.T) {
 
 	// Give recvLoop time to process
 	time.Sleep(50 * time.Millisecond)
+}
+
+func TestRecvMsgShutdownAfterWrite(t *testing.T) {
+	tr := testutil.NewTransport(nil)
+	s := newSession(tr, WithLogger(nil))
+	defer s.notifCancel()
+	req := &pendingResp{msg: make(chan *Message), ctx: context.Background()}
+	s.reqs["42"] = req
+
+	writeDone := make(chan error, 1)
+	go func() {
+		writeDone <- s.queueSend(context.Background(), func(io.Writer) error { return nil })
+	}()
+	write := <-s.outQ
+	write.done <- nil
+	be.NilErr(t, <-writeDone)
+
+	// Model shutdown after a successful write, before Do enters its response
+	// wait. Without a receiver yet, delivery must take the shutdown branch.
+	tr.Push(testutil.OKReply("42"))
+	s.shutdown()
+	be.Equal(t, ErrClosed, s.recvMsg(make([]byte, 4096)))
+	be.Zero(t, len(s.reqs))
+	select {
+	case msg, ok := <-req.msg:
+		be.False(t, ok)
+		be.Zero(t, msg)
+	default:
+		t.Fatal("reply channel left open after shutdown abandoned delivery")
+	}
 }
 
 func TestRecvMsgUnknownMessageType(t *testing.T) {

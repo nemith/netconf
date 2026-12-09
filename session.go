@@ -622,6 +622,7 @@ func (s *Session) recvMsg(buf []byte) error {
 		case <-req.ctx.Done():
 			return nil
 		case <-s.closing:
+			close(req.msg)
 			return ErrClosed
 		}
 

@@ -26,15 +26,9 @@ func Example_pool() {
 		Auth:            []ssh.AuthMethod{ssh.Password("secret")},
 		HostKeyCallback: hostKeyCallback,
 	}
-	p, err := pool.New(pool.Config{
-		MaxSessions: 2,
-		NewTransport: func(ctx context.Context) (transport.Transport, error) {
-			return ncssh.Dial(ctx, "tcp", sshAddr, config)
-		},
-	})
-	if err != nil {
-		panic(err)
-	}
+	p := pool.New(func(ctx context.Context) (transport.Transport, error) {
+		return ncssh.Dial(ctx, "tcp", sshAddr, config)
+	}, pool.WithMaxSessions(2))
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

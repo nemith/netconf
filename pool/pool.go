@@ -17,22 +17,50 @@ var (
 	ErrReleased = errors.New("netconf pool: session released")
 )
 
-// Config controls session creation. NewTransport must honor context
-// cancellation and return a new transport on every successful call. Ownership
-// of that transport passes to the pool, including when the hello exchange fails.
-type Config struct {
-	NewTransport   func(context.Context) (transport.Transport, error)
-	MaxSessions    int
-	SessionOptions []netconf.SessionOption
+type config struct {
+	maxSessions    int
+	sessionOptions []netconf.SessionOption
+}
+
+// Option configures a pool.
+type Option interface {
+	apply(*config)
+}
+
+type maxSessionsOpt int
+
+func (o maxSessionsOpt) apply(cfg *config) {
+	cfg.maxSessions = int(o)
+}
+
+// WithMaxSessions limits the number of sessions. The default is one.
+// It panics if n is less than one.
+func WithMaxSessions(n int) Option {
+	if n < 1 {
+		panic("netconf pool: MaxSessions must be positive")
+	}
+	return maxSessionsOpt(n)
+}
+
+type sessionOptionsOpt []netconf.SessionOption
+
+func (o sessionOptionsOpt) apply(cfg *config) {
+	cfg.sessionOptions = append(cfg.sessionOptions, o...)
+}
+
+// WithSessionOptions appends options used when constructing each NETCONF session.
+func WithSessionOptions(opts ...netconf.SessionOption) Option {
+	return sessionOptionsOpt(slices.Clone(opts))
 }
 
 // Pool holds sessions for one device and authentication context. It opens
 // connections lazily and never retries an RPC. The zero value is not usable.
 type Pool struct {
-	cfg    Config
-	ctx    context.Context
-	cancel context.CancelFunc
-	slots  chan struct{}
+	cfg          config
+	newTransport func(context.Context) (transport.Transport, error)
+	ctx          context.Context
+	cancel       context.CancelFunc
+	slots        chan struct{}
 
 	mu       sync.Mutex
 	idle     []*pooledSession
@@ -92,24 +120,30 @@ func (t *ownedTransport) Upgrade() {
 	}
 }
 
-// New validates cfg without opening a connection. MaxSessions defaults to one.
-func New(cfg Config) (*Pool, error) {
-	if cfg.NewTransport == nil {
-		return nil, errors.New("netconf pool: NewTransport is required")
+// New creates a pool without opening a connection. It panics if newTransport
+// is nil. The factory must honor context cancellation and return a fresh
+// transport on each successful call. The pool owns the returned transport,
+// including when the hello exchange fails.
+func New(newTransport func(context.Context) (transport.Transport, error), opts ...Option) *Pool {
+	if newTransport == nil {
+		panic("netconf pool: nil transport factory")
 	}
-	if cfg.MaxSessions < 0 {
-		return nil, errors.New("netconf pool: MaxSessions must not be negative")
+	cfg := config{
+		maxSessions: 1,
 	}
-	if cfg.MaxSessions == 0 {
-		cfg.MaxSessions = 1
+	for _, opt := range opts {
+		opt.apply(&cfg)
 	}
-	cfg.SessionOptions = slices.Clone(cfg.SessionOptions)
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Pool{
-		cfg: cfg, ctx: ctx, cancel: cancel,
-		slots:    make(chan struct{}, cfg.MaxSessions),
-		sessions: make(map[*pooledSession]struct{}), closeDone: make(chan struct{}),
-	}, nil
+		cfg:          cfg,
+		newTransport: newTransport,
+		ctx:          ctx,
+		cancel:       cancel,
+		slots:        make(chan struct{}, cfg.maxSessions),
+		sessions:     make(map[*pooledSession]struct{}),
+		closeDone:    make(chan struct{}),
+	}
 }
 
 // Acquire reserves one session exclusively until Release or Close. It waits
@@ -129,7 +163,10 @@ func (p *Pool) Acquire(ctx context.Context) (*Session, error) {
 		<-p.slots
 		return nil, err
 	}
-	return &Session{p: p, e: e}, nil
+	return &Session{
+		p: p,
+		e: e,
+	}, nil
 }
 
 func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
@@ -168,19 +205,23 @@ func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
 	defer stop()
 	defer cancel()
 
-	tr, err := p.cfg.NewTransport(ctx)
+	tr, err := p.newTransport(ctx)
 	if err != nil {
 		return nil, p.openError(ctx, err)
 	}
 	if tr == nil {
-		return nil, errors.New("netconf pool: NewTransport returned a nil transport")
+		return nil, errors.New("netconf pool: transport factory returned a nil transport")
 	}
 	owned := &ownedTransport{Transport: tr}
-	s, err := netconf.NewSessionContext(ctx, owned, p.cfg.SessionOptions...)
+	s, err := netconf.NewSessionContext(ctx, owned, p.cfg.sessionOptions...)
 	if err != nil {
 		return nil, p.openError(ctx, err)
 	}
-	e := &pooledSession{s: s, tr: owned, closeDone: make(chan struct{})}
+	e := &pooledSession{
+		s:         s,
+		tr:        owned,
+		closeDone: make(chan struct{}),
+	}
 	p.mu.Lock()
 	if p.closed || ctx.Err() != nil {
 		p.mu.Unlock()
@@ -240,8 +281,8 @@ func (p *Pool) Call(ctx context.Context, op, reply any) error {
 
 // Close stops acquisition and cancels pending connection attempts. It closes
 // all sessions, including acquired sessions, using ctx for graceful shutdown.
-// If ctx expires, their transports are closed immediately. NewTransport must
-// honor cancellation; a late transport is closed rather than handed out.
+// If ctx expires, their transports are closed immediately. The transport factory
+// must honor cancellation; a late transport is closed rather than handed out.
 func (p *Pool) Close(ctx context.Context) error {
 	p.closeOnce.Do(func() {
 		p.mu.Lock()

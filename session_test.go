@@ -307,47 +307,73 @@ func TestDoDuplicateMessageID(t *testing.T) {
 }
 
 func TestCanceledDoDoesNotStrandReply(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		tr := testutil.NewTransport(nil)
-		s := newSession(tr, WithLogger(nil))
-		defer s.notifCancel()
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		doDone := make(chan error, 1)
-		go func() {
-			_, err := s.Do(ctx, &RPC{MessageID: "42", Operation: RawXML("<get/>")})
-			doDone <- err
-		}()
-
-		// Take the queued write but withhold its completion. A real peer can
-		// reply before the send goroutine has reported a successful flush.
-		<-s.outQ
-		pending := s.reqs["42"]
-		defer func() {
-			// Also clean up if testing an implementation that strands a reply.
-			select {
-			case msg := <-pending.msg:
-				_ = msg.Close()
-			default:
-			}
-		}()
-		tr.Push(testutil.OKReply("42"))
-		recvDone := make(chan error, 1)
-		go func() { recvDone <- s.recvMsg(make([]byte, 4096)) }()
-		synctest.Wait()
-		cancel()
-		err := <-doDone
-		be.True(t, errors.Is(err, context.Canceled))
-		synctest.Wait()
-		released := false
-		select {
-		case err := <-recvDone:
-			be.NilErr(t, err)
-			released = true
-		default:
+	for _, shutdown := range []bool{false, true} {
+		name := "context canceled"
+		if shutdown {
+			name = "session shutdown"
 		}
-		be.True(t, released)
-	})
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				tr := testutil.NewTransport(nil)
+				s := newSession(tr, WithLogger(nil))
+				defer s.notifCancel()
+				ctx := context.Background()
+				cancel := func() {}
+				if !shutdown {
+					ctx, cancel = context.WithCancel(ctx)
+				}
+				defer cancel()
+				doDone := make(chan error, 1)
+				go func() {
+					_, err := s.Do(ctx, &RPC{MessageID: "42", Operation: RawXML("<get/>")})
+					doDone <- err
+				}()
+
+				// Take the queued write but withhold its completion. A real peer can
+				// reply before the send goroutine has reported a successful flush.
+				<-s.outQ
+				pending := s.reqs["42"]
+				defer func() {
+					// Also clean up if testing an implementation that strands a reply.
+					select {
+					case msg := <-pending.msg:
+						if msg != nil {
+							_ = msg.Close()
+						}
+					default:
+					}
+				}()
+				tr.Push(testutil.OKReply("42"))
+				recvDone := make(chan error, 1)
+				go func() { recvDone <- s.recvMsg(make([]byte, 4096)) }()
+				synctest.Wait()
+
+				wantErr := context.Canceled
+				var wantRecvErr error
+				if shutdown {
+					closeCtx, cancelClose := context.WithTimeout(context.Background(), time.Second)
+					defer cancelClose()
+					be.True(t, errors.Is(s.Close(closeCtx), context.DeadlineExceeded))
+					be.NilErr(t, ctx.Err())
+					be.True(t, tr.Closed())
+					wantErr = ErrClosed
+					wantRecvErr = ErrClosed
+				} else {
+					cancel()
+				}
+				be.True(t, errors.Is(<-doDone, wantErr))
+				synctest.Wait()
+				released := false
+				select {
+				case err := <-recvDone:
+					be.True(t, errors.Is(err, wantRecvErr))
+					released = true
+				default:
+				}
+				be.True(t, released)
+			})
+		})
+	}
 }
 
 func TestDoContextCanceled(t *testing.T) {
@@ -787,6 +813,36 @@ func TestRecvMsgUnexpectedReply(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 }
 
+func TestRecvMsgShutdownAfterWrite(t *testing.T) {
+	tr := testutil.NewTransport(nil)
+	s := newSession(tr, WithLogger(nil))
+	defer s.notifCancel()
+	req := &pendingResp{msg: make(chan *Message), ctx: context.Background()}
+	s.reqs["42"] = req
+
+	writeDone := make(chan error, 1)
+	go func() {
+		writeDone <- s.queueSend(context.Background(), func(io.Writer) error { return nil })
+	}()
+	write := <-s.outQ
+	write.done <- nil
+	be.NilErr(t, <-writeDone)
+
+	// Model shutdown after a successful write, before Do enters its response
+	// wait. Without a receiver yet, delivery must take the shutdown branch.
+	tr.Push(testutil.OKReply("42"))
+	s.shutdown()
+	be.Equal(t, ErrClosed, s.recvMsg(make([]byte, 4096)))
+	be.Zero(t, len(s.reqs))
+	select {
+	case msg, ok := <-req.msg:
+		be.False(t, ok)
+		be.Zero(t, msg)
+	default:
+		t.Fatal("reply channel left open after shutdown abandoned delivery")
+	}
+}
+
 func TestRecvMsgUnknownMessageType(t *testing.T) {
 	tt := testutil.NewTransport(echoHandler)
 
@@ -829,7 +885,7 @@ func TestReceiveShutdownLogging(t *testing.T) {
 					// Wait until the receiver is blocked waiting for the next frame.
 					synctest.Wait()
 					if closing {
-						close(s.closing)
+						s.shutdown()
 					}
 					be.NilErr(t, peer.Close())
 					synctest.Wait()
@@ -900,13 +956,101 @@ func TestCloseInvalidReply(t *testing.T) {
 }
 
 func TestCloseAfterDisconnect(t *testing.T) {
-	tr := testutil.NewTransport(echoHandler)
-	session, err := NewSession(tr)
-	be.NilErr(t, err)
-	be.NilErr(t, tr.Close())
+	synctest.Test(t, func(t *testing.T) {
+		tr := testutil.NewTransport(echoHandler)
+		session, err := NewSession(tr)
+		be.NilErr(t, err)
+		be.NilErr(t, tr.Close())
+		synctest.Wait()
 
-	err = session.Close(context.Background())
-	be.True(t, errors.Is(err, io.EOF))
+		be.Equal(t, ErrClosed, session.Close(context.Background()))
+	})
+}
+
+func TestReceiveFailureStopsSession(t *testing.T) {
+	for _, failure := range []string{"disconnect", "invalid envelope"} {
+		t.Run(failure, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				tr := testutil.NewTransport(nil)
+				notifDone := make(chan struct{})
+				session := newSession(tr, WithLogger(nil), WithNotifHandlerFunc(func(ctx context.Context, msg *Message) {
+					be.NilErr(t, msg.Close())
+					<-ctx.Done()
+					close(notifDone)
+				}))
+				defer func() { _ = session.Close(context.Background()) }()
+				go session.sendLoop()
+				go session.recvLoop()
+				tr.Push(`<notification xmlns="` + NotificationNamespace + `"/>`)
+
+				pending := make(chan error, 1)
+				go func() {
+					_, err := session.Do(context.Background(), NewRPC("test-op"))
+					pending <- err
+				}()
+				synctest.Wait()
+				if failure == "disconnect" {
+					be.NilErr(t, tr.Close())
+				} else {
+					tr.Push(`<invalid/>`)
+				}
+				synctest.Wait()
+
+				be.Equal(t, ErrClosed, <-pending)
+				be.Equal(t, context.Canceled, session.notifCtx.Err())
+				select {
+				case <-notifDone:
+				default:
+					t.Error("notification handler was not canceled")
+				}
+				select {
+				case <-session.sendDone:
+				default:
+					t.Error("send loop did not stop")
+				}
+				msg, err := session.Do(context.Background(), NewRPC("after-disconnect"))
+				be.Zero(t, msg)
+				be.Equal(t, ErrClosed, err)
+			})
+		})
+	}
+}
+
+func TestReceiveFailureUnblocksSenders(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		tr := testutil.NewTransport(func(string) []string {
+			<-release
+			return nil
+		})
+		session := newSession(tr, WithLogger(nil))
+		defer func() {
+			close(release)
+			_ = session.Close(context.Background())
+		}()
+		go session.sendLoop()
+		go session.recvLoop()
+
+		done := make(chan error, 2)
+		for range 2 {
+			go func() {
+				_, err := session.Do(context.Background(), NewRPC("test-op"))
+				done <- err
+			}()
+		}
+		synctest.Wait()
+		be.NilErr(t, tr.Close())
+		synctest.Wait()
+
+		for range 2 {
+			select {
+			case err := <-done:
+				be.Equal(t, ErrClosed, err)
+			default:
+				t.Fatal("request remained blocked after receive failure")
+			}
+		}
+	})
 }
 
 type pipeTransport struct {

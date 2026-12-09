@@ -140,8 +140,9 @@ type Session struct {
 	// closing signals both senders and the send loop to stop.
 	outQ chan *writeReq
 
-	// closing is closed when Close() is called, signaling session shutdown
-	closing chan struct{}
+	// closing is closed when the session stops accepting requests.
+	closing  chan struct{}
+	shutdown func()
 
 	// sendDone is closed when sendLoop exits
 	sendDone chan struct{}
@@ -187,6 +188,10 @@ func newSession(transport transport.Transport, opts ...SessionOption) *Session {
 		logger:         cfg.logger,
 		helloTimeout:   cfg.helloTimeout,
 	}
+	s.shutdown = sync.OnceFunc(func() {
+		close(s.closing)
+		s.notifCancel()
+	})
 	return s
 }
 
@@ -376,6 +381,8 @@ func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) 
 		select {
 		case err := <-done:
 			return err
+		case <-s.closing:
+			return ErrClosed
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -454,6 +461,13 @@ func (s *Session) recvLoop() {
 		}
 	}
 
+	select {
+	case <-s.closing:
+	default:
+		s.logger.Warn("connection closed unexpectedly")
+	}
+	s.shutdown()
+
 	// Final cleanup when the loop exits
 	s.mu.Lock()
 	for _, req := range s.reqs {
@@ -462,13 +476,6 @@ func (s *Session) recvLoop() {
 	s.mu.Unlock()
 
 	_ = s.closeTransport()
-
-	select {
-	case <-s.closing:
-		// Graceful shutdown
-	default:
-		s.logger.Warn("connection closed unexpectedly")
-	}
 }
 
 func getMessageID(attrs []xml.Attr) string {
@@ -614,6 +621,9 @@ func (s *Session) recvMsg(buf []byte) error {
 
 		case <-req.ctx.Done():
 			return nil
+		case <-s.closing:
+			close(req.msg)
+			return ErrClosed
 		}
 
 	case xml.Name{Space: NotificationNamespace, Local: "notification"}:
@@ -781,7 +791,7 @@ func (s *Session) Close(ctx context.Context) error {
 
 		// Stop senders and the send loop without closing outQ, which may
 		// still have concurrent senders in queueSend's select.
-		close(s.closing)
+		s.shutdown()
 
 		// Wait for sendLoop to exit
 		select {

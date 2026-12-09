@@ -392,16 +392,13 @@ func generateChunkedData(totalSize int) []byte {
 	current := 0
 	for current < totalSize {
 		// Determine size for this specific chunk
-		size := benchChunkSize
-		if totalSize-current < size {
-			size = totalSize - current
-		}
+		size := min(totalSize-current, benchChunkSize)
 
 		// Write header: \n#<len>\n
 		fmt.Fprintf(&buf, "\n#%d\n", size)
 
 		// Write payload repeating the pattern
-		for i := 0; i < size; i++ {
+		for i := range size {
 			buf.WriteByte(payload[i%len(payload)])
 		}
 		current += size
@@ -418,7 +415,7 @@ func generateMarkedData(totalSize int) []byte {
 	buf := bytes.Buffer{}
 	payload := []byte("0123456789abcdef")
 
-	for i := 0; i < totalSize; i++ {
+	for i := range totalSize {
 		buf.WriteByte(payload[i%len(payload)])
 	}
 	buf.Write(endOfMsg)

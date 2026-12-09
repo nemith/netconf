@@ -64,7 +64,7 @@ func main() {
 	defer session.Close(context.Background())
 
 	// Get the running configuration
-	cfg, err := rpc.GetConfig{Source: rpc.Running}.Exec(ctx, session)
+	cfg, err := rpc.GetConfig{Source: rpc.Running}.Call(ctx, session)
 	if err != nil {
 		log.Fatalf("get-config failed: %v", err)
 	}
@@ -125,7 +125,7 @@ func main() {
 	defer session.Close(ctx)
 
 	// Subscribe to notifications
-	if err := rpc.CreateSubscription{}.Exec(ctx, session); err != nil {
+	if err := (&rpc.CreateSubscription{}).Call(ctx, session); err != nil {
 		log.Fatalf("failed to subscribe: %v", err)
 	}
 

@@ -61,7 +61,17 @@ type GetReply struct {
 	} `xml:"data"`
 }
 
+// Exec calls [Get.Call].
+//
+// Deprecated: Use [Get.Call] instead.
+//
+//go:fix inline
 func (rpc *Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
+	return rpc.Call(ctx, session)
+}
+
+// Call retrieves device configuration and state as XML.
+func (rpc *Get) Call(ctx context.Context, session *netconf.Session) ([]byte, error) {
 	var resp GetReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err

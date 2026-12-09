@@ -94,13 +94,13 @@ func TestGet_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestGet_Exec(t *testing.T) {
+func TestGet_Call(t *testing.T) {
 	const rpcReplyData = `<data><interfaces><interface><name>eth0</name></interface></interfaces></data>`
 
 	sess, _ := mockSession(t, rpcReplyData)
 
 	getOp := &Get{}
-	data, err := getOp.Exec(context.Background(), sess)
+	data, err := getOp.Call(context.Background(), sess)
 	be.NilErr(t, err)
 
 	expectedData := `<interfaces><interface><name>eth0</name></interface></interfaces>`

@@ -26,7 +26,17 @@ func (rpc *KillSession) MarshalXML(e *xml.Encoder, start xml.StartElement) error
 	return e.EncodeElement(&req, start)
 }
 
+// Exec calls [KillSession.Call].
+//
+// Deprecated: Use [KillSession.Call] instead.
+//
+//go:fix inline
 func (rpc *KillSession) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call terminates the specified NETCONF session.
+func (rpc *KillSession) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err

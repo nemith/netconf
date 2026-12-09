@@ -1230,26 +1230,33 @@ func TestConcurrentDoAndClose(t *testing.T) {
 
 	session, err := NewSession(tt)
 	be.NilErr(t, err)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 
-	const numRequests = 5
-	var wg sync.WaitGroup
+	const numRequests = 100
+	var ready, wg sync.WaitGroup
+	ready.Add(numRequests)
 	wg.Add(numRequests)
 
 	// Start concurrent Do() calls
 	for range numRequests {
 		go func() {
 			defer wg.Done()
-			rpc := NewRPC("test-op")
-			msg, _ := session.Do(context.Background(), rpc)
-			if msg != nil {
+			ready.Done()
+			for {
+				msg, err := session.Do(ctx, NewRPC("test-op"))
+				if err != nil {
+					be.True(t, errors.Is(err, ErrClosed) || errors.Is(err, io.EOF))
+					return
+				}
 				_ = msg.Close()
 			}
 		}()
 	}
 
 	// Close while Do() calls are in flight
-	time.Sleep(10 * time.Millisecond)
-	err = session.Close(context.Background())
+	ready.Wait()
+	err = session.Close(ctx)
 	be.NilErr(t, err)
 
 	// Should not panic or deadlock

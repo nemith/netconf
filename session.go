@@ -137,7 +137,8 @@ type Session struct {
 	reqs map[string]*pendingResp
 
 	// outQ serializes outbound messages since the transport
-	// only allows one active writer at a time
+	// only allows one active writer at a time. It is never closed;
+	// closing signals both senders and the send loop to stop.
 	outQ chan *writeReq
 
 	// closing is closed when Close() is called, signaling session shutdown
@@ -408,9 +409,20 @@ func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) {
 func (s *Session) sendLoop() {
 	defer close(s.sendDone)
 
-	for outMsg := range s.outQ {
-		// Check if context was cancelled while queued
+	for {
+		var outMsg *writeReq
 		select {
+		case <-s.closing:
+			return
+		case outMsg = <-s.outQ:
+		}
+
+		// Shutdown and a queued send can both be ready. Reject the request
+		// if shutdown won the race before starting the write.
+		select {
+		case <-s.closing:
+			outMsg.done <- ErrClosed
+			return
 		case <-outMsg.ctx.Done():
 			outMsg.done <- outMsg.ctx.Err()
 			continue
@@ -700,11 +712,9 @@ func (s *Session) Close(ctx context.Context) error {
 		// Attempt graceful shutdown before closing the underlying transport.
 		closeErr = s.Exec(ctx, &closeSession{}, nil)
 
-		// Signal session is closing - this stops new sends from being queued
+		// Stop senders and the send loop without closing outQ, which may
+		// still have concurrent senders in queueSend's select.
 		close(s.closing)
-
-		// Now safe to close outQ since no new sends can reach it
-		close(s.outQ)
 
 		// Wait for sendLoop to exit
 		select {

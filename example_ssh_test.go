@@ -28,7 +28,7 @@ func Example_pool() {
 	}
 	p, err := pool.New(pool.Config{
 		MaxSessions: 2,
-		OpenTransport: func(ctx context.Context) (transport.Transport, error) {
+		NewTransport: func(ctx context.Context) (transport.Transport, error) {
 			return ncssh.Dial(ctx, "tcp", sshAddr, config)
 		},
 	})

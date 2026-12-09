@@ -17,11 +17,11 @@ var (
 	ErrReleased = errors.New("netconf pool: session released")
 )
 
-// Config controls session creation. OpenTransport must honor context
+// Config controls session creation. NewTransport must honor context
 // cancellation and return a new transport on every successful call. Ownership
 // of that transport passes to the pool, including when the hello exchange fails.
 type Config struct {
-	OpenTransport  func(context.Context) (transport.Transport, error)
+	NewTransport   func(context.Context) (transport.Transport, error)
 	MaxSessions    int
 	SessionOptions []netconf.SessionOption
 }
@@ -94,8 +94,8 @@ func (t *ownedTransport) Upgrade() {
 
 // New validates cfg without opening a connection. MaxSessions defaults to one.
 func New(cfg Config) (*Pool, error) {
-	if cfg.OpenTransport == nil {
-		return nil, errors.New("netconf pool: OpenTransport is required")
+	if cfg.NewTransport == nil {
+		return nil, errors.New("netconf pool: NewTransport is required")
 	}
 	if cfg.MaxSessions < 0 {
 		return nil, errors.New("netconf pool: MaxSessions must not be negative")
@@ -168,12 +168,12 @@ func (p *Pool) acquire(ctx context.Context) (*entry, error) {
 	defer stop()
 	defer cancel()
 
-	tr, err := p.cfg.OpenTransport(ctx)
+	tr, err := p.cfg.NewTransport(ctx)
 	if err != nil {
 		return nil, p.openError(ctx, err)
 	}
 	if tr == nil {
-		return nil, errors.New("netconf pool: OpenTransport returned a nil transport")
+		return nil, errors.New("netconf pool: NewTransport returned a nil transport")
 	}
 	owned := &ownedTransport{Transport: tr}
 	s, err := netconf.NewSessionContext(ctx, owned, p.cfg.SessionOptions...)
@@ -240,7 +240,7 @@ func (p *Pool) Call(ctx context.Context, op, reply any) error {
 
 // Close stops acquisition and cancels pending connection attempts. It closes
 // all sessions, including acquired sessions, using ctx for graceful shutdown.
-// If ctx expires, their transports are closed immediately. OpenTransport must
+// If ctx expires, their transports are closed immediately. NewTransport must
 // honor cancellation; a late transport is closed rather than handed out.
 func (p *Pool) Close(ctx context.Context) error {
 	p.closeOnce.Do(func() {

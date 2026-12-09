@@ -48,7 +48,7 @@ func testPool(t *testing.T, cfg pool.Config) *pool.Pool {
 
 func TestPoolReuse(t *testing.T) {
 	var opened atomic.Int64
-	p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+	p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 		opened.Add(1)
 		return poolTransport(func(req string) []string {
 			return []string{testutil.Reply(testutil.ExtractMessageID(req), "<data><value>42</value></data>")}
@@ -80,7 +80,7 @@ func TestPoolReuse(t *testing.T) {
 func TestPoolCapacity(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var opened atomic.Int64
-		p := testPool(t, pool.Config{MaxSessions: 2, OpenTransport: func(context.Context) (transport.Transport, error) {
+		p := testPool(t, pool.Config{MaxSessions: 2, NewTransport: func(context.Context) (transport.Transport, error) {
 			opened.Add(1)
 			return poolTransport(nil), nil
 		}})
@@ -112,7 +112,7 @@ func TestPoolCapacity(t *testing.T) {
 func TestPoolReleaseDuringCall(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		continueReply := make(chan struct{})
-		p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+		p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 			return poolTransport(func(req string) []string {
 				if !strings.Contains(req, "close-session") {
 					<-continueReply
@@ -141,7 +141,7 @@ func TestPoolReleaseDuringCall(t *testing.T) {
 }
 
 func TestPoolRawReply(t *testing.T) {
-	p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+	p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 		return poolTransport(nil), nil
 	}})
 	s, err := p.Acquire(t.Context())
@@ -162,7 +162,7 @@ func TestPoolReplaceSession(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var opened atomic.Int64
 				var tr *testutil.Transport
-				p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+				p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 					opened.Add(1)
 					tr = poolTransport(func(req string) []string {
 						body := "<ok/>"
@@ -208,7 +208,7 @@ func TestPoolReplaceSession(t *testing.T) {
 func TestPoolDoesNotRetryRPC(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var writes atomic.Int64
-		p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+		p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 			var tr *testutil.Transport
 			tr = poolTransport(func(string) []string {
 				writes.Add(1)
@@ -228,7 +228,7 @@ func TestPoolCanceledSetup(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var tr *testutil.Transport
 				var opened atomic.Int64
-				p := testPool(t, pool.Config{OpenTransport: func(ctx context.Context) (transport.Transport, error) {
+				p := testPool(t, pool.Config{NewTransport: func(ctx context.Context) (transport.Transport, error) {
 					if opened.Add(1) == 1 {
 						if stage == "dial" {
 							<-ctx.Done()
@@ -262,7 +262,7 @@ func TestPoolCanceledSetup(t *testing.T) {
 func TestPoolClose(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		tr := poolTransport(nil)
-		p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+		p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 			return tr, nil
 		}})
 		s, err := p.Acquire(t.Context())
@@ -289,7 +289,7 @@ func TestPoolClosePendingSetup(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var tr *testutil.Transport
 				finishDial := make(chan struct{})
-				p := testPool(t, pool.Config{OpenTransport: func(ctx context.Context) (transport.Transport, error) {
+				p := testPool(t, pool.Config{NewTransport: func(ctx context.Context) (transport.Transport, error) {
 					switch stage {
 					case "dial":
 						<-ctx.Done()
@@ -328,7 +328,7 @@ func TestPoolClosePendingSetup(t *testing.T) {
 func TestPoolCloseDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		tr := poolTransport(func(string) []string { return nil })
-		p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+		p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 			return tr, nil
 		}})
 		s, err := p.Acquire(t.Context())
@@ -365,7 +365,7 @@ func TestPoolFramingUpgrade(t *testing.T) {
 		}
 		return []string{testutil.OKReply(testutil.ExtractMessageID(req))}
 	})}
-	p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+	p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 		return tr, nil
 	}})
 	be.NilErr(t, p.Call(t.Context(), "<get/>", nil))
@@ -375,7 +375,7 @@ func TestPoolFramingUpgrade(t *testing.T) {
 func TestPoolOpenFailure(t *testing.T) {
 	var attempts atomic.Int64
 	want := errors.New("dial failed")
-	p := testPool(t, pool.Config{OpenTransport: func(context.Context) (transport.Transport, error) {
+	p := testPool(t, pool.Config{NewTransport: func(context.Context) (transport.Transport, error) {
 		if attempts.Add(1) == 1 {
 			return nil, want
 		}

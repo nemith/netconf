@@ -1,14 +1,20 @@
 ---
 title: Notifications
-description: Register a notification handler and subscribe on a dedicated NETCONF session.
+description: Subscribe to NETCONF events with RFC 5277 and understand dynamic subscriptions and YANG Push.
 ---
 
-Use notifications to receive device events without polling. Register a handler
-when constructing a session, then create a subscription on that same session.
+Use notifications to receive device events or datastore updates without polling.
+Choose the subscription mechanism supported by your device:
 
-## Function handlers
+| Mechanism | Use it for | Library support |
+| --- | --- | --- |
+| RFC 5277 | Event streams and historical replay | `rpc.CreateSubscription` |
+| RFC 8639 / RFC 8640 | Multiple independently managed subscriptions over NETCONF | Custom RPCs; no typed subscription API |
+| RFC 8641 | Periodic or on-change datastore updates (YANG Push) | Custom RPCs and payload decoding; no typed YANG Push API |
 
-Use `WithNotifHandlerFunc` for a callback that processes incoming notifications:
+## Receiving notifications
+
+Register a handler before subscribing so it can consume incoming events:
 
 ```go
 s, err := netconf.NewSessionContext(ctx, tr,
@@ -26,127 +32,129 @@ if err != nil {
 }
 ```
 
-`Message.Decode` decodes the XML and closes the message, including on failure.
+`netconf.Notification` decodes the envelope timestamp. Embed it in your own type
+to decode event-specific fields. `Message.Decode` closes the message; custom
+parsers must call `Message.Close` after reading. Consume messages promptly so
+subsequent notifications and RPC replies can be processed.
 
-## Handler types
+For a reusable handler type, implement
+`HandleNotification(context.Context, *netconf.Message)` and register it with
+`WithNotifHandler`. `NotifHandlerFunc` adapts a function to that interface.
 
-Use `WithNotifHandler` when notification processing belongs to a reusable type
-with its own dependencies or state. Implement `netconf.NotifHandler`:
+## RFC 5277 — NETCONF Event Notifications
 
-```go
-type NotifHandler interface {
-	HandleNotification(context.Context, *netconf.Message)
-}
-```
+Use classic subscriptions for device event streams, with optional replay of
+retained events. [RFC 5277](https://www.rfc-editor.org/rfc/rfc5277.html) defines
+`create-subscription`, exposed as `rpc.CreateSubscription`.
 
-For example, a handler with an application-provided `*slog.Logger`:
+### Live events
 
-```go
-type notificationLogger struct {
-	logger *slog.Logger
-}
-
-func (h *notificationLogger) HandleNotification(ctx context.Context, msg *netconf.Message) {
-	var notification netconf.Notification
-	if err := msg.Decode(&notification); err != nil {
-		h.logger.ErrorContext(ctx, "decode notification", "error", err)
-		return
-	}
-	h.logger.InfoContext(ctx, "notification", "event_time", notification.EventTime)
-}
-```
-
-Register it when creating the session:
+Subscribe without a start time to receive new events from the default `NETCONF`
+stream:
 
 ```go
-handler := &notificationLogger{
-	logger: slog.Default(),
-}
-s, err := netconf.NewSessionContext(ctx, tr, netconf.WithNotifHandler(handler))
-if err != nil {
-	return err
-}
-```
-
-## Adapting an existing function
-
-Use `netconf.NotifHandlerFunc` to pass an existing function where a
-`netconf.NotifHandler` interface is required. For a function named
-`handleNotification` with signature `func(context.Context, *netconf.Message)`:
-
-```go
-handler := netconf.NotifHandlerFunc(handleNotification)
-s, err := netconf.NewSessionContext(ctx, tr, netconf.WithNotifHandler(handler))
-if err != nil {
-	return err
-}
-```
-
-`WithNotifHandlerFunc(handleNotification)` performs the same adaptation for
-session configuration.
-
-## Reading event content
-
-Decode into your own type to read the event payload as well as its timestamp:
-
-```go
-var notification struct {
-	netconf.Notification
-	LinkDown *struct {
-		Interface string `xml:"interface"`
-	} `xml:"urn:example:events link-down"`
-}
-if err := msg.Decode(&notification); err != nil {
-	log.Printf("decode notification: %v", err)
-	return
-}
-if notification.LinkDown == nil {
-	return
-}
-log.Printf("interface %s went down at %s",
-	notification.LinkDown.Interface, notification.EventTime)
-```
-
-Replace the example namespace and fields with those defined by your device's
-event model. For custom XML parsing, `Message` implements `io.ReadCloser`: read
-it directly and call `Close` when finished. Decoding only `netconf.Notification`
-extracts the envelope timestamp and ignores event-specific fields.
-
-## Creating a subscription
-
-Use `rpc.CreateSubscription.Call` to ask the device to send events to your
-registered handler:
-
-```go
-ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-defer cancel()
 if err := (&rpc.CreateSubscription{}).Call(ctx, s); err != nil {
 	return err
 }
 ```
 
-`CreateSubscription` supports:
+Set `Stream` to select another advertised stream and `Filter` to select events
+within it. This model permits one subscription per session. Other RPCs during
+the subscription require the server's `:interleave` capability.
 
-- `Stream`: choose an event stream; empty selects the default NETCONF stream.
-- `Filter`: select which events to receive.
-- `StartTime`: request historical replay when the server supports it.
-- `StopTime`: end the subscription at a specified time; requires `StartTime` and
-  cannot precede it.
+### Historical replay
 
-Keep the session open while receiving events and close it when finished.
+Set `StartTime` to recover retained events before continuing with live events:
 
-## Handler execution
+```go
+start := time.Now().Add(-time.Hour)
+subscription := &rpc.CreateSubscription{
+	StartTime: &start,
+}
+if err := subscription.Call(ctx, s); err != nil {
+	return err
+}
+```
 
-Consume or close each message promptly so the session can process subsequent
-notifications and RPC replies. Handlers run in their own goroutines; after a
-message is closed, the next handler may run while the previous one continues
-application work. Synchronize shared mutable state.
+Replay requires support from the selected stream. `replayComplete` marks the
+end of replay; without `StopTime`, live delivery continues. Set `StopTime` to
+bound delivery; it requires a start time and must be later than it.
+`notificationComplete` signals completion. Decode these event payloads in your
+handler if you need to track progress.
 
-The handler's context is canceled when the session shuts down. Handlers do not
-return errors: log or otherwise handle decoding and processing failures within
-the handler. If a handler returns without closing its message, the session
-closes it, but explicitly decoding or closing it releases the input stream sooner.
+RFC 5277 has no modify or delete subscription RPC. Closing the session ends its
+subscription.
 
-Use a dedicated session for subscriptions. The experimental pool does not manage
-subscription restoration, notification replay, or reconnecting consumers. Do not
-return a subscribed session to a pool for unrelated callers to reuse.
+## RFC 8639 / RFC 8640 — Dynamic subscriptions
+
+Use dynamic subscriptions when you need multiple subscriptions on one session
+or want to modify and terminate them individually.
+
+[RFC 8639 — Subscription to YANG Notifications](https://www.rfc-editor.org/rfc/rfc8639.html)
+introduces subscription IDs and four RPCs:
+
+- `establish-subscription`: create a subscription and receive its ID.
+- `modify-subscription`: change an existing subscription's selection or delivery parameters.
+- `delete-subscription`: end a subscription belonging to the subscriber's session.
+- `kill-subscription`: administratively terminate a dynamic subscription, including one on another session.
+
+RFC 8639 also defines **configured subscriptions**, created through device
+configuration instead of these RPCs. Their lifetime follows the configuration,
+and they can persist across disconnections or reboots. The library does not
+manage them.
+
+[RFC 8640 — Dynamic Subscription to YANG Events and Datastores over NETCONF](https://www.rfc-editor.org/rfc/rfc8640.html)
+binds dynamic subscriptions to NETCONF. Notifications arrive on the establishing
+session, and its dynamic subscriptions end when that session ends. Do not mix
+RFC 5277 `create-subscription` and RFC 8640 dynamic subscriptions on the same
+NETCONF session.
+
+### Sending a custom subscription RPC
+
+Use `Session.Call` with your own XML when the server supports dynamic
+subscriptions. There are no typed helpers or automatic subscription-state
+tracking for these RFCs:
+
+```go
+op := `<establish-subscription xmlns="urn:ietf:params:xml:ns:yang:ietf-subscribed-notifications">
+  <stream>NETCONF</stream>
+</establish-subscription>`
+var reply struct {
+	netconf.RPCReply
+	ID uint32 `xml:"urn:ietf:params:xml:ns:yang:ietf-subscribed-notifications id"`
+}
+if err := s.Call(ctx, op, &reply); err != nil {
+	return err
+}
+log.Printf("subscription %d", reply.ID)
+```
+
+Use a separate session from the RFC 5277 examples. Register a handler before
+calling, retain the returned ID, and decode subscription-state notifications
+in your application. This example illustrates the generic RPC path; it does not
+represent tested interoperability with these newer subscription RFCs.
+
+## RFC 8641 — YANG Push
+
+Use YANG Push to receive datastore values and changes, rather than an event
+stream. [RFC 8641 — Subscription to YANG Notifications for Datastore Updates](https://www.rfc-editor.org/rfc/rfc8641.html)
+extends the RFC 8639 subscription RPCs with datastore selection and update triggers:
+
+- **Periodic:** receive selected data at a requested interval, such as interface counters every few seconds.
+- **On-change:** receive changes when selected data changes, with optional dampening to combine rapid updates.
+
+`push-update` carries a complete selected data snapshot. `push-change-update`
+carries changes for an on-change subscription. `resync-subscription` requests a
+fresh snapshot for an active on-change subscription.
+
+The library has no typed YANG Push operations, update models, or local datastore
+synchronization. On a supporting server, use custom RPCs through `Call` and decode
+the payloads in your notification handler. Your application must handle snapshots,
+patches, and resynchronization. This path has not been validated by the DUT suite.
+
+## Session ownership
+
+Keep subscription sessions dedicated so unrelated callers do not inherit active
+subscriptions. The experimental pool does not restore subscriptions, replay
+missed events, or manage notification consumers. Close the session when finished;
+do not release a subscribed session back into the pool.

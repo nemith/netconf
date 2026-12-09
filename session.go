@@ -727,9 +727,20 @@ func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	}
 }
 
-// Exec issues a rpc message with `op` as the body and decodes the response into
-// a pointer at `reply`. The Reply must include the full <rpc-reply> structure.
+// Exec calls [Session.Call].
+//
+// Deprecated: Use [Session.Call] instead.
+//
+//go:fix inline
 func (s *Session) Exec(ctx context.Context, op any, reply any) error {
+	return s.Call(ctx, op, reply)
+}
+
+// Call sends an RPC with op as its body, checks the reply for NETCONF errors,
+// and decodes it into reply. A non-nil reply must be a pointer representing the
+// full <rpc-reply> structure. If reply is nil, Call still checks for errors.
+// Call consumes and closes the reply before returning.
+func (s *Session) Call(ctx context.Context, op any, reply any) error {
 	rpc := NewRPC(op)
 	msg, err := s.Do(ctx, rpc)
 	if err != nil {
@@ -748,10 +759,8 @@ func (s *Session) Exec(ctx context.Context, op any, reply any) error {
 	if err := xml.Unmarshal(raw, &rpcReply); err != nil {
 		return fmt.Errorf("failed to parse rpc-reply: %w", err)
 	}
-	// filter out warnings
-	rpcErrors := rpcReply.RPCErrors.Filter(SevError)
-	if len(rpcErrors) > 0 {
-		return rpcErrors
+	if err := rpcReply.Err(); err != nil {
+		return err
 	}
 
 	if reply != nil {
@@ -787,7 +796,7 @@ func (s *Session) Close(ctx context.Context) error {
 		}
 
 		// Attempt graceful shutdown before closing the underlying transport.
-		closeErr = s.Exec(ctx, &closeSession{}, nil)
+		closeErr = s.Call(ctx, &closeSession{}, nil)
 
 		// Stop senders and the send loop without closing outQ, which may
 		// still have concurrent senders in queueSend's select.

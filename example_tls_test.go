@@ -68,7 +68,7 @@ func Example_tls() {
 	ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	cfg, err := rpc.GetConfig{Source: rpc.Running}.Exec(ctx, session)
+	cfg, err := rpc.GetConfig{Source: rpc.Running}.Call(ctx, session)
 	if err != nil {
 		panic(err)
 	}

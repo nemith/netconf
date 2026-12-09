@@ -85,9 +85,19 @@ func (op GetConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(&req)
 }
 
+// Exec calls [GetConfig.Call].
+//
+// Deprecated: Use [GetConfig.Call] instead.
+//
+//go:fix inline
 func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
+	return rpc.Call(ctx, session)
+}
+
+// Call retrieves configuration from the source datastore as XML.
+func (rpc GetConfig) Call(ctx context.Context, session *netconf.Session) ([]byte, error) {
 	var reply GetConfigReply
-	if err := session.Exec(ctx, rpc, &reply); err != nil {
+	if err := session.Call(ctx, rpc, &reply); err != nil {
 		return nil, err
 	}
 
@@ -216,9 +226,19 @@ func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(&req)
 }
 
+// Exec calls [EditConfig.Call].
+//
+// Deprecated: Use [EditConfig.Call] instead.
+//
+//go:fix inline
 func (rpc EditConfig) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call edits the target datastore configuration.
+func (rpc EditConfig) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -261,9 +281,19 @@ func (rpc CopyConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(&req)
 }
 
+// Exec calls [CopyConfig.Call].
+//
+// Deprecated: Use [CopyConfig.Call] instead.
+//
+//go:fix inline
 func (rpc CopyConfig) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call replaces the target configuration with the source configuration.
+func (rpc CopyConfig) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -293,9 +323,19 @@ func (rpc DeleteConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error
 	return e.Encode(&req)
 }
 
+// Exec calls [DeleteConfig.Call].
+//
+// Deprecated: Use [DeleteConfig.Call] instead.
+//
+//go:fix inline
 func (rpc DeleteConfig) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call deletes the target configuration.
+func (rpc DeleteConfig) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -325,9 +365,19 @@ func (rpc Lock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(&req)
 }
 
+// Exec calls [Lock.Call].
+//
+// Deprecated: Use [Lock.Call] instead.
+//
+//go:fix inline
 func (rpc Lock) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call locks the target datastore.
+func (rpc Lock) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -353,9 +403,19 @@ func (rpc Unlock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(&req)
 }
 
+// Exec calls [Unlock.Call].
+//
+// Deprecated: Use [Unlock.Call] instead.
+//
+//go:fix inline
 func (rpc Unlock) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call unlocks the target datastore.
+func (rpc Unlock) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -405,9 +465,19 @@ type PartialLockReply struct {
 	RunningErrors []string `xml:"running>error,omitempty"`
 }
 
+// Exec calls [PartialLock.Call].
+//
+// Deprecated: Use [PartialLock.Call] instead.
+//
+//go:fix inline
 func (rpc PartialLock) Exec(ctx context.Context, session *netconf.Session) (*PartialLockReply, error) {
+	return rpc.Call(ctx, session)
+}
+
+// Call requests a partial lock and returns the lock details.
+func (rpc PartialLock) Call(ctx context.Context, session *netconf.Session) (*PartialLockReply, error) {
 	var resp PartialLockReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err
 	}
 
@@ -434,9 +504,19 @@ func (rpc PartialUnlock) MarshalXML(e *xml.Encoder, start xml.StartElement) erro
 	return e.Encode(&req)
 }
 
+// Exec calls [PartialUnlock.Call].
+//
+// Deprecated: Use [PartialUnlock.Call] instead.
+//
+//go:fix inline
 func (rpc PartialUnlock) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call releases the partial lock.
+func (rpc PartialUnlock) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -462,9 +542,19 @@ func (rpc Validate) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(&req)
 }
 
+// Exec calls [Validate.Call].
+//
+// Deprecated: Use [Validate.Call] instead.
+//
+//go:fix inline
 func (rpc Validate) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call validates the source configuration.
+func (rpc Validate) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -526,9 +616,19 @@ func (rpc Commit) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(&req)
 }
 
+// Exec calls [Commit.Call].
+//
+// Deprecated: Use [Commit.Call] instead.
+//
+//go:fix inline
 func (rpc Commit) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call commits the candidate configuration.
+func (rpc Commit) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -552,9 +652,19 @@ func (rpc CancelCommit) MarshalXML(e *xml.Encoder, start xml.StartElement) error
 	return e.Encode(&req)
 }
 
+// Exec calls [CancelCommit.Call].
+//
+// Deprecated: Use [CancelCommit.Call] instead.
+//
+//go:fix inline
 func (rpc CancelCommit) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call cancels a pending confirmed commit.
+func (rpc CancelCommit) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 
@@ -583,9 +693,19 @@ func (rpc DiscardChanges) MarshalXML(e *xml.Encoder, start xml.StartElement) err
 	return e.Encode(&req)
 }
 
+// Exec calls [DiscardChanges.Call].
+//
+// Deprecated: Use [DiscardChanges.Call] instead.
+//
+//go:fix inline
 func (rpc DiscardChanges) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call discards uncommitted changes to the candidate configuration.
+func (rpc DiscardChanges) Call(ctx context.Context, session *netconf.Session) error {
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 

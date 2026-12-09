@@ -414,7 +414,7 @@ func TestDoSessionClosed(t *testing.T) {
 	be.Zero(t, msg)
 }
 
-func TestExecSuccess(t *testing.T) {
+func TestCallSuccess(t *testing.T) {
 	tt := testutil.NewTransport(func(req string) []string {
 		if strings.Contains(req, "<hello") {
 			return []string{helloGood}
@@ -435,12 +435,12 @@ func TestExecSuccess(t *testing.T) {
 	}
 
 	var reply TestReply
-	err = session.Exec(context.Background(), "test-op", &reply)
+	err = session.Call(context.Background(), "test-op", &reply)
 	be.NilErr(t, err)
 	be.Equal(t, "success", reply.Data.Result)
 }
 
-func TestExecWithRPCError(t *testing.T) {
+func TestCallWithRPCError(t *testing.T) {
 	tt := testutil.NewTransport(func(req string) []string {
 		if strings.Contains(req, "<hello") {
 			return []string{helloGood}
@@ -458,7 +458,7 @@ func TestExecWithRPCError(t *testing.T) {
 	be.NilErr(t, err)
 	defer func() { _ = tt.Close() }()
 
-	err = session.Exec(context.Background(), "test-op", nil)
+	err = session.Call(context.Background(), "test-op", nil)
 	be.Nonzero(t, err)
 
 	var rpcErrors RPCErrors
@@ -467,7 +467,7 @@ func TestExecWithRPCError(t *testing.T) {
 	be.Equal(t, "Test error", rpcErrors[0].Message)
 }
 
-func TestExecWithRPCWarning(t *testing.T) {
+func TestCallWithRPCWarning(t *testing.T) {
 	tt := testutil.NewTransport(func(req string) []string {
 		if strings.Contains(req, "<hello") {
 			return []string{helloGood}
@@ -486,11 +486,11 @@ func TestExecWithRPCWarning(t *testing.T) {
 	be.NilErr(t, err)
 	defer func() { _ = tt.Close() }()
 
-	err = session.Exec(context.Background(), "test-op", nil)
+	err = session.Call(context.Background(), "test-op", nil)
 	be.NilErr(t, err)
 }
 
-func TestExecNilReply(t *testing.T) {
+func TestCallNilReply(t *testing.T) {
 	tt := testutil.NewTransport(echoHandler)
 
 	session, err := NewSession(tt)
@@ -498,11 +498,11 @@ func TestExecNilReply(t *testing.T) {
 	defer func() { _ = tt.Close() }()
 
 	// Should not panic with nil reply
-	err = session.Exec(context.Background(), "test-op", nil)
+	err = session.Call(context.Background(), "test-op", nil)
 	be.NilErr(t, err)
 }
 
-func TestExecContextCanceled(t *testing.T) {
+func TestCallContextCanceled(t *testing.T) {
 	tt := testutil.NewTransport(echoHandler)
 
 	session, err := NewSession(tt)
@@ -512,7 +512,7 @@ func TestExecContextCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err = session.Exec(ctx, "test-op", nil)
+	err = session.Call(ctx, "test-op", nil)
 	be.Nonzero(t, err)
 	be.Equal(t, context.Canceled, err)
 }

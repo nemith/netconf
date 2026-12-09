@@ -75,6 +75,16 @@ type RPCReply struct {
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
 }
 
+// Err returns the reply's severity-error entries as RPCErrors, or nil if there
+// are none. It leaves RPCErrors unchanged, including any warnings.
+func (r *RPCReply) Err() error {
+	errs := r.RPCErrors.Filter(SevError)
+	if len(errs) == 0 {
+		return nil
+	}
+	return errs
+}
+
 // Error types, severities, and tags as defined in RFC6241 sec 6.4.1
 type ErrSeverity string
 

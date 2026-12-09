@@ -225,7 +225,7 @@ func TestSSH(t *testing.T) {
 						if store != rpc.Running && !hasCapability(s.ServerCaps(), ":"+string(store)+":1.0") {
 							t.Skipf("DUT does not advertise %s", store)
 						}
-						config, err := (rpc.GetConfig{Source: store}).Exec(rpcContext(t), s)
+						config, err := (rpc.GetConfig{Source: store}).Call(rpcContext(t), s)
 						be.NilErr(t, err)
 						checkXML(t, config)
 					})
@@ -235,7 +235,7 @@ func TestSSH(t *testing.T) {
 				s := setupSSH(t, version.capability)
 				// RFC 6241 section 6.4.2: an empty subtree filter selects nothing.
 				op := &rpc.Get{Filter: rpc.SubtreeFilter("")}
-				data, err := op.Exec(rpcContext(t), s)
+				data, err := op.Call(rpcContext(t), s)
 				be.NilErr(t, err)
 				be.Equal(t, "", strings.TrimSpace(string(data)))
 			})
@@ -245,7 +245,7 @@ func TestSSH(t *testing.T) {
 					t.Skip("DUT does not advertise XPath")
 				}
 				op := rpc.GetConfig{Source: rpc.Running, Filter: rpc.XPathFilter("/*[false()]", nil)}
-				data, err := op.Exec(rpcContext(t), s)
+				data, err := op.Call(rpcContext(t), s)
 				be.NilErr(t, err)
 				be.Equal(t, "", strings.TrimSpace(string(data)))
 			})
@@ -261,7 +261,7 @@ func TestSSH(t *testing.T) {
 					mode := params.Get("basic-mode")
 					be.Nonzero(t, mode)
 					op := rpc.GetConfig{Source: rpc.Running, WithDefaults: rpc.WithDefaultsMode(mode)}
-					data, err := op.Exec(rpcContext(t), s)
+					data, err := op.Call(rpcContext(t), s)
 					be.NilErr(t, err)
 					checkXML(t, data)
 					return
@@ -270,13 +270,13 @@ func TestSSH(t *testing.T) {
 			})
 			t.Run("RPCError", func(t *testing.T) {
 				s := setupSSH(t, version.capability)
-				data, err := (rpc.GetConfig{Source: "non-exist"}).Exec(rpcContext(t), s)
+				data, err := (rpc.GetConfig{Source: "non-exist"}).Call(rpcContext(t), s)
 				be.Zero(t, data)
 				var rpcErr netconf.RPCError
 				be.True(t, errors.As(err, &rpcErr))
 				be.Nonzero(t, rpcErr.Tag)
 				// An RPC error must not poison the next request on the session.
-				_, err = (rpc.GetConfig{Source: rpc.Running}).Exec(rpcContext(t), s)
+				_, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
 				be.NilErr(t, err)
 			})
 			t.Run("ConcurrentRPCs", func(t *testing.T) {
@@ -291,7 +291,7 @@ func TestSSH(t *testing.T) {
 						if i%2 == 1 {
 							source = "non-exist"
 						}
-						_, err := (rpc.GetConfig{Source: source}).Exec(ctx, s)
+						_, err := (rpc.GetConfig{Source: source}).Call(ctx, s)
 						if i%2 == 1 {
 							var rpcErr netconf.RPCError
 							if !errors.As(err, &rpcErr) {
@@ -322,7 +322,7 @@ func TestSSH(t *testing.T) {
 					netconf.RPCReply
 					Output string `xml:",innerxml"`
 				}
-				be.NilErr(t, s.Exec(rpcContext(t), &cmd, &reply))
+				be.NilErr(t, s.Call(rpcContext(t), &cmd, &reply))
 				be.Nonzero(t, reply.Output)
 			})
 		})

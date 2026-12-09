@@ -79,7 +79,7 @@ func TestCreateSubscriptionMarshalXML(t *testing.T) {
 	}
 }
 
-func TestCreateSubscriptionExec(t *testing.T) {
+func TestCreateSubscriptionCall(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          CreateSubscription
@@ -137,7 +137,7 @@ func TestCreateSubscriptionExec(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			session, _ := mockSession(t, tc.serverReply)
 
-			err := tc.op.Exec(context.Background(), session)
+			err := tc.op.Call(context.Background(), session)
 			if tc.shouldErr {
 				be.Nonzero(t, err)
 			} else {

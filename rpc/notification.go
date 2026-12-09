@@ -51,7 +51,17 @@ func (rpc *CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement
 	return e.Encode(createSub)
 }
 
+// Exec calls [CreateSubscription.Call].
+//
+// Deprecated: Use [CreateSubscription.Call] instead.
+//
+//go:fix inline
 func (rpc *CreateSubscription) Exec(ctx context.Context, session *netconf.Session) error {
+	return rpc.Call(ctx, session)
+}
+
+// Call creates a notification subscription.
+func (rpc *CreateSubscription) Call(ctx context.Context, session *netconf.Session) error {
 	if rpc.StopTime != nil {
 		if rpc.StartTime == nil {
 			return fmt.Errorf("create-subscription: StopTime specified without StartTime")
@@ -62,7 +72,7 @@ func (rpc *CreateSubscription) Exec(ctx context.Context, session *netconf.Sessio
 	}
 
 	var resp OkReply
-	if err := session.Exec(ctx, rpc, &resp); err != nil {
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
 

@@ -2,6 +2,8 @@ package netconf
 
 import (
 	"encoding/xml"
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/carlmjohnson/be"
@@ -215,6 +217,39 @@ var replyJunosGetConfigError = []byte(`
 </rpc-error>
 </rpc-reply>
 `)
+
+func TestRPCReplyErr(t *testing.T) {
+	warning := RPCError{Severity: SevWarning, Message: "warning"}
+	first := RPCError{Severity: SevError, Tag: ErrOperationFailed, Message: "first"}
+	second := RPCError{Severity: SevError, Tag: ErrInvalidValue, Message: "second"}
+	for _, tc := range []struct {
+		name string
+		errs RPCErrors
+		want RPCErrors
+	}{
+		{name: "zero value"},
+		{name: "empty", errs: RPCErrors{}},
+		{name: "warning", errs: RPCErrors{warning}},
+		{name: "error", errs: RPCErrors{first}, want: RPCErrors{first}},
+		{name: "mixed", errs: RPCErrors{warning, first, warning, second}, want: RPCErrors{first, second}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reply := RPCReply{RPCErrors: slices.Clone(tc.errs)}
+			err := reply.Err()
+			if len(tc.want) == 0 {
+				be.NilErr(t, err)
+			} else {
+				var got RPCErrors
+				be.True(t, errors.As(err, &got))
+				be.DeepEqual(t, tc.want, got)
+				var firstError RPCError
+				be.True(t, errors.As(err, &firstError))
+				be.DeepEqual(t, tc.want[0], firstError)
+			}
+			be.DeepEqual(t, tc.errs, reply.RPCErrors)
+		})
+	}
+}
 
 func TestUnmarshalRPCReply(t *testing.T) {
 	tt := []struct {

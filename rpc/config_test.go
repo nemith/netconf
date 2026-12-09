@@ -77,7 +77,7 @@ func TestGetConfig_MarshalXML(t *testing.T) {
 		})
 	}
 }
-func TestGetConfig_Exec(t *testing.T) {
+func TestGetConfig_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          GetConfig
@@ -98,7 +98,7 @@ func TestGetConfig_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		got, err := tc.op.Exec(t.Context(), session)
+		got, err := tc.op.Call(t.Context(), session)
 		be.NilErr(t, err)
 		expected := `<top xmlns="http://example.com/schema/1.2/config"><users><user><name>root</name></user></users></top>`
 		be.Equal(t, expected, string(got))
@@ -164,7 +164,7 @@ func TestEditConfig_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestEditConfig_Exec(t *testing.T) {
+func TestEditConfig_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          EditConfig
@@ -184,7 +184,7 @@ func TestEditConfig_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -227,7 +227,7 @@ func TestCopyConfig_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestCopyConfig_Exec(t *testing.T) {
+func TestCopyConfig_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          CopyConfig
@@ -247,7 +247,7 @@ func TestCopyConfig_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -281,7 +281,7 @@ func TestDeleteConfig_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestDeleteConfig_Exec(t *testing.T) {
+func TestDeleteConfig_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          DeleteConfig
@@ -299,7 +299,7 @@ func TestDeleteConfig_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -333,7 +333,7 @@ func TestLock_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestLock_Exec(t *testing.T) {
+func TestLock_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          Lock
@@ -352,7 +352,7 @@ func TestLock_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -386,7 +386,7 @@ func TestUnlock_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestUnlock_Exec(t *testing.T) {
+func TestUnlock_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          Unlock
@@ -405,7 +405,7 @@ func TestUnlock_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -447,7 +447,7 @@ func TestPartialLock_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestPartialLock_Exec(t *testing.T) {
+func TestPartialLock_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          PartialLock
@@ -469,7 +469,7 @@ func TestPartialLock_Exec(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			session, _ := mockSession(t, tc.serverReply)
-			reply, err := tc.op.Exec(t.Context(), session)
+			reply, err := tc.op.Call(t.Context(), session)
 			if tc.shouldError {
 				be.Nonzero(t, err)
 			} else {
@@ -503,7 +503,7 @@ func TestPartialUnlock_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestPartialUnlock_Exec(t *testing.T) {
+func TestPartialUnlock_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          PartialUnlock
@@ -522,7 +522,7 @@ func TestPartialUnlock_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -556,7 +556,7 @@ func TestValidate_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestValidate_Exec(t *testing.T) {
+func TestValidate_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          Validate
@@ -575,7 +575,7 @@ func TestValidate_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -630,7 +630,7 @@ func TestCommit_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestCommit_Exec(t *testing.T) {
+func TestCommit_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          Commit
@@ -650,7 +650,7 @@ func TestCommit_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -689,7 +689,7 @@ func TestCancelCommit_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestCancelCommit_Exec(t *testing.T) {
+func TestCancelCommit_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          CancelCommit
@@ -706,7 +706,7 @@ func TestCancelCommit_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {
@@ -738,7 +738,7 @@ func TestDiscardChanges_MarshalXML(t *testing.T) {
 	}
 }
 
-func TestDiscardChanges_Exec(t *testing.T) {
+func TestDiscardChanges_Call(t *testing.T) {
 	tests := []struct {
 		name        string
 		op          DiscardChanges
@@ -755,7 +755,7 @@ func TestDiscardChanges_Exec(t *testing.T) {
 
 	for _, tc := range tests {
 		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Exec(t.Context(), session)
+		err := tc.op.Call(t.Context(), session)
 		if tc.shouldError {
 			be.Nonzero(t, err)
 		} else {

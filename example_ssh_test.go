@@ -28,7 +28,13 @@ func Example_pool() {
 	}
 	p := pool.New(func(ctx context.Context) (transport.Transport, error) {
 		return ncssh.Dial(ctx, "tcp", sshAddr, config)
-	}, pool.WithMaxSessions(2))
+	},
+		pool.WithMaxSessions(2),
+		pool.WithIdleTimeout(5*time.Minute),
+		pool.WithAcquireRetry(func(attempt int, err error) (time.Duration, bool) {
+			return time.Duration(attempt) * time.Second, attempt < 3
+		}),
+	)
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

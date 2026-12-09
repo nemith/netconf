@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"nemith.io/netconf"
 	"nemith.io/netconf/transport"
@@ -19,6 +20,8 @@ var (
 
 type config struct {
 	maxSessions    int
+	acquireRetry   func(int, error) (time.Duration, bool)
+	idleTimeout    time.Duration
 	sessionOptions []netconf.SessionOption
 }
 
@@ -40,6 +43,42 @@ func WithMaxSessions(n int) Option {
 		panic("netconf pool: MaxSessions must be positive")
 	}
 	return maxSessionsOpt(n)
+}
+
+type acquireRetryOpt func(int, error) (time.Duration, bool)
+
+func (o acquireRetryOpt) apply(cfg *config) {
+	cfg.acquireRetry = o
+}
+
+// WithAcquireRetry sets the policy for retrying transport creation and hello
+// failures. attempt counts failed attempts starting at one. Return false to
+// stop, or true with a nonnegative delay before the next attempt. Without this
+// option, acquisition failures are returned immediately. The policy may be
+// called concurrently by different acquisitions and must return promptly.
+// Cancellation and pool shutdown bypass the policy. RPCs are never retried.
+// WithAcquireRetry panics if policy is nil; a negative retry delay also panics.
+func WithAcquireRetry(policy func(attempt int, err error) (delay time.Duration, retry bool)) Option {
+	if policy == nil {
+		panic("netconf pool: nil acquisition retry policy")
+	}
+	return acquireRetryOpt(policy)
+}
+
+type idleTimeoutOpt time.Duration
+
+func (o idleTimeoutOpt) apply(cfg *config) {
+	cfg.idleTimeout = time.Duration(o)
+}
+
+// WithIdleTimeout closes sessions that remain unused for d after Release.
+// Acquired sessions are never expired. Zero, the default, disables idle expiry.
+// It panics if d is negative.
+func WithIdleTimeout(d time.Duration) Option {
+	if d < 0 {
+		panic("netconf pool: negative idle timeout")
+	}
+	return idleTimeoutOpt(d)
 }
 
 type sessionOptionsOpt []netconf.SessionOption
@@ -74,6 +113,11 @@ type Pool struct {
 type pooledSession struct {
 	s        *netconf.Session
 	shutdown func() *shutdown
+
+	// Protected by Pool.mu.
+	idleAt      time.Time
+	idleTimer   *time.Timer
+	idleVersion uint64
 }
 
 type shutdown struct {
@@ -142,9 +186,9 @@ func New(newTransport func(context.Context) (transport.Transport, error), opts .
 }
 
 // Acquire reserves one session exclusively until Release or Close. It waits
-// for capacity when the pool is full. ctx bounds waiting, dialing, and hello;
+// for capacity when the pool is full. ctx bounds waiting, dialing, hello, and
+// retry delays. WithAcquireRetry controls retries of connection failures;
 // canceling it after Acquire returns does not close the acquired session.
-// Failed connection attempts are returned to the caller without retrying.
 func (p *Pool) Acquire(ctx context.Context) (*Session, error) {
 	select {
 	case p.slots <- struct{}{}:
@@ -153,15 +197,56 @@ func (p *Pool) Acquire(ctx context.Context) (*Session, error) {
 	case <-p.ctx.Done():
 		return nil, ErrClosed
 	}
-	e, err := p.acquire(ctx)
+	acquired := false
+	defer func() {
+		if !acquired {
+			<-p.slots
+		}
+	}()
+	e, err := p.acquireWithRetry(ctx)
 	if err != nil {
-		<-p.slots
 		return nil, err
 	}
+	acquired = true
 	return &Session{
 		p: p,
 		e: e,
 	}, nil
+}
+
+func (p *Pool) acquireWithRetry(ctx context.Context) (*pooledSession, error) {
+	for attempt := 1; ; attempt++ {
+		e, err := p.acquire(ctx)
+		if err == nil {
+			return e, nil
+		}
+		if p.ctx.Err() != nil {
+			return nil, ErrClosed
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if p.cfg.acquireRetry == nil {
+			return nil, err
+		}
+		delay, retry := p.cfg.acquireRetry(attempt, err)
+		if !retry {
+			return nil, err
+		}
+		if delay < 0 {
+			panic("netconf pool: negative acquisition retry delay")
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-p.ctx.Done():
+			timer.Stop()
+			return nil, ErrClosed
+		}
+	}
 }
 
 func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
@@ -179,15 +264,23 @@ func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
 			e := p.idle[n-1]
 			p.idle[n-1] = nil
 			p.idle = p.idle[:n-1]
+			if e.idleTimer != nil {
+				e.idleTimer.Stop()
+				e.idleTimer = nil
+			}
+			expired := p.cfg.idleTimeout > 0 && time.Since(e.idleAt) >= p.cfg.idleTimeout
 			p.mu.Unlock()
 			select {
 			case <-e.s.Done():
-				p.remove(e)
-				e.abort()
-				continue
+				expired = true
 			default:
-				return e, nil
 			}
+			if expired {
+				e.abort()
+				p.remove(e)
+				continue
+			}
+			return e, nil
 		}
 		p.opening.Add(1)
 		p.mu.Unlock()
@@ -252,14 +345,43 @@ func (p *Pool) put(e *pooledSession, discard bool) {
 	default:
 	}
 	if discard || p.closed {
-		delete(p.sessions, e)
 		p.mu.Unlock()
 		e.abort()
+		p.remove(e)
 	} else {
+		e.idleAt = time.Now()
+		if p.cfg.idleTimeout > 0 {
+			e.idleVersion++
+			version := e.idleVersion
+			e.idleTimer = time.AfterFunc(p.cfg.idleTimeout, func() {
+				p.expire(e, version)
+			})
+		}
 		p.idle = append(p.idle, e)
 		p.mu.Unlock()
 	}
 	<-p.slots
+}
+
+func (p *Pool) expire(e *pooledSession, version uint64) {
+	// Reserve capacity until the expired session has actually closed.
+	select {
+	case p.slots <- struct{}{}:
+	case <-p.ctx.Done():
+		return
+	}
+	defer func() { <-p.slots }()
+	p.mu.Lock()
+	if p.closed || e.idleTimer == nil || e.idleVersion != version {
+		p.mu.Unlock()
+		return
+	}
+	e.idleTimer = nil
+	i := slices.Index(p.idle, e)
+	p.idle = slices.Delete(p.idle, i, i+1)
+	p.mu.Unlock()
+	e.abort()
+	p.remove(e)
 }
 
 // Call acquires a session, performs one RPC, and releases the session after
@@ -305,6 +427,10 @@ func (p *Pool) startShutdown() *shutdown {
 	sessions := make([]*pooledSession, 0, len(p.sessions))
 	for e := range p.sessions {
 		sessions = append(sessions, e)
+		if e.idleTimer != nil {
+			e.idleTimer.Stop()
+			e.idleTimer = nil
+		}
 	}
 	p.idle = nil
 	p.mu.Unlock()

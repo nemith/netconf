@@ -628,6 +628,120 @@ func BenchmarkDo(b *testing.B) {
 	}
 }
 
+func BenchmarkInterfaces(b *testing.B) {
+	for _, chunked := range []bool{false, true} {
+		for _, decode := range []bool{false, true} {
+			for _, count := range []int{1, 256} {
+				b.Run(fmt.Sprintf("chunked=%t/decode=%t/interfaces=%d", chunked, decode, count), func(b *testing.B) {
+					var body strings.Builder
+					body.WriteString(`<data><interfaces xmlns="urn:ietf:params:xml:ns:yang:ietf-interfaces">`)
+					for i := range count {
+						fmt.Fprintf(&body, `<interface>
+<name>eth%d</name><description>Uplink &amp; transit</description>
+<type xmlns:ianaift="urn:ietf:params:xml:ns:yang:iana-if-type">ianaift:ethernetCsmacd</type>
+<enabled>true</enabled><oper-status>up</oper-status>
+<ipv4 xmlns="urn:ietf:params:xml:ns:yang:ietf-ip"><mtu>1500</mtu>
+<address><ip>192.0.2.1</ip><prefix-length>24</prefix-length></address></ipv4>
+<statistics><in-octets>123456789</in-octets><out-octets>987654321</out-octets></statistics>
+</interface>`, i)
+					}
+					body.WriteString(`</interfaces></data>`)
+					payload := []byte(testutil.Reply("1", body.String()))
+					type interfaceReply struct {
+						Interfaces []struct {
+							Name        string `xml:"name"`
+							Description string `xml:"description"`
+							Type        string `xml:"type"`
+							Enabled     bool   `xml:"enabled"`
+							OperStatus  string `xml:"oper-status"`
+							IPv4        struct {
+								MTU       int `xml:"mtu"`
+								Addresses []struct {
+									IP           string `xml:"ip"`
+									PrefixLength int    `xml:"prefix-length"`
+								} `xml:"address"`
+							} `xml:"ipv4"`
+							Statistics struct {
+								InOctets  uint64 `xml:"in-octets"`
+								OutOctets uint64 `xml:"out-octets"`
+							} `xml:"statistics"`
+						} `xml:"data>interfaces>interface"`
+					}
+					check := func(b *testing.B, response *interfaceReply) {
+						b.Helper()
+						if !decode {
+							return
+						}
+						be.Equal(b, count, len(response.Interfaces))
+						for i, iface := range response.Interfaces {
+							be.Equal(b, fmt.Sprintf("eth%d", i), iface.Name)
+							be.Equal(b, "Uplink & transit", iface.Description)
+							be.Equal(b, "ianaift:ethernetCsmacd", iface.Type)
+							be.True(b, iface.Enabled)
+							be.Equal(b, "up", iface.OperStatus)
+							be.Equal(b, 1500, iface.IPv4.MTU)
+							be.Equal(b, 1, len(iface.IPv4.Addresses))
+							be.Equal(b, "192.0.2.1", iface.IPv4.Addresses[0].IP)
+							be.Equal(b, 24, iface.IPv4.Addresses[0].PrefixLength)
+							be.Equal(b, uint64(123456789), iface.Statistics.InOctets)
+							be.Equal(b, uint64(987654321), iface.Statistics.OutOctets)
+						}
+					}
+					b.Run("Call", func(b *testing.B) {
+						s := benchmarkSession(b, payload, chunked)
+						var response interfaceReply
+						var reply any
+						if decode {
+							reply = &response
+						}
+						b.ReportAllocs()
+						b.SetBytes(int64(len(payload)))
+						b.ResetTimer()
+						for i := 0; i < b.N; i++ {
+							s.seq.Store(0)
+							response.Interfaces = nil
+							if err := s.Call(b.Context(), "<get/>", reply); err != nil {
+								b.Fatal(err)
+							}
+						}
+						b.StopTimer()
+						check(b, &response)
+					})
+					b.Run("Do", func(b *testing.B) {
+						s := benchmarkSession(b, payload, chunked)
+						var response interfaceReply
+						rpc := NewRPC("<get/>")
+						b.ReportAllocs()
+						b.SetBytes(int64(len(payload)))
+						b.ResetTimer()
+						for i := 0; i < b.N; i++ {
+							s.seq.Store(0)
+							response.Interfaces = nil
+							msg, err := s.Do(b.Context(), rpc)
+							if err != nil {
+								b.Fatal(err)
+							}
+							if decode {
+								if err := msg.Decode(&response); err != nil {
+									b.Fatal(err)
+								}
+							} else {
+								n, err := io.Copy(io.Discard, msg)
+								closeErr := msg.Close()
+								if err != nil || closeErr != nil || n != int64(len(payload)) {
+									b.Fatalf("Read = %d, %v; Close = %v", n, err, closeErr)
+								}
+							}
+						}
+						b.StopTimer()
+						check(b, &response)
+					})
+				})
+			}
+		}
+	}
+}
+
 func TestCallContextCanceled(t *testing.T) {
 	tt := testutil.NewTransport(echoHandler)
 

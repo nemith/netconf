@@ -14,13 +14,16 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/carlmjohnson/be"
 	"golang.org/x/crypto/ssh"
 	"nemith.io/netconf"
+	"nemith.io/netconf/pool"
 	"nemith.io/netconf/rpc"
+	"nemith.io/netconf/transport"
 	ncssh "nemith.io/netconf/transport/ssh"
 )
 
@@ -217,6 +220,54 @@ func TestSSH(t *testing.T) {
 				for capability := range s.ServerCaps().All() {
 					t.Log(capability)
 				}
+			})
+			t.Run("Pool", func(t *testing.T) {
+				var opened atomic.Int64
+				p := pool.New(func(ctx context.Context) (transport.Transport, error) {
+					tr, err := ncssh.Dial(ctx, "tcp", dut.addr, dut.ssh)
+					if err != nil {
+						return nil, err
+					}
+					if os.Getenv("NETCONF_DUT_DEBUG") == "1" {
+						tr.DebugCapture(newLogWriter("S:", t), newLogWriter("C:", t))
+					}
+					opened.Add(1)
+					return tr, nil
+				}, pool.WithSessionOptions(
+					netconf.WithCapability(version.capability),
+					netconf.WithHelloTimeout(dut.rpcTimeout),
+				))
+				t.Cleanup(func() {
+					ctx, cancel := context.WithTimeout(context.Background(), dut.rpcTimeout)
+					defer cancel()
+					if err := p.Close(ctx); err != nil {
+						t.Errorf("close pool: %v", err)
+					}
+				})
+
+				s, err := p.Acquire(rpcContext(t))
+				be.NilErr(t, err)
+				data, err := (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
+				be.NilErr(t, err)
+				checkXML(t, data)
+				be.Equal(t, int64(1), opened.Load())
+				s.Release()
+
+				s, err = p.Acquire(rpcContext(t))
+				be.NilErr(t, err)
+				data, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
+				be.NilErr(t, err)
+				checkXML(t, data)
+				be.Equal(t, int64(1), opened.Load())
+				be.NilErr(t, s.Close(rpcContext(t)))
+
+				s, err = p.Acquire(rpcContext(t))
+				be.NilErr(t, err)
+				data, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
+				be.NilErr(t, err)
+				checkXML(t, data)
+				be.Equal(t, int64(2), opened.Load())
+				s.Release()
 			})
 			t.Run("GetConfig", func(t *testing.T) {
 				s := setupSSH(t, version.capability)

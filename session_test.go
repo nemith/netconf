@@ -16,6 +16,7 @@ import (
 
 	"github.com/carlmjohnson/be"
 	"nemith.io/netconf/testutil"
+	"nemith.io/netconf/transport"
 )
 
 const (
@@ -485,6 +486,50 @@ func TestRecvMsgUnknownMessageType(t *testing.T) {
 
 	// Transport should be closed
 	be.True(t, tt.Closed())
+}
+
+func TestReceiveShutdownLogging(t *testing.T) {
+	for _, version := range []string{"1.0", "1.1"} {
+		for _, closing := range []bool{false, true} {
+			name := "unexpected disconnect"
+			if closing {
+				name = "session shutdown"
+			}
+			t.Run(version+"/"+name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					input, peer := io.Pipe()
+					defer func() { _ = input.Close() }()
+					defer func() { _ = peer.Close() }()
+					tr := struct {
+						*transport.Framer
+						io.Closer
+					}{transport.NewFramer(input, io.Discard), input}
+					if version == "1.1" {
+						tr.Upgrade()
+					}
+					var logs bytes.Buffer
+					s := newSession(tr, WithLogger(slog.New(slog.NewTextHandler(&logs, nil))))
+					defer s.notifCancel()
+					go s.recvLoop()
+					// Wait until the receiver is blocked waiting for the next frame.
+					synctest.Wait()
+					if closing {
+						close(s.closing)
+					}
+					be.NilErr(t, peer.Close())
+					synctest.Wait()
+
+					if closing {
+						be.Equal(t, "", logs.String())
+					} else {
+						be.True(t, strings.Contains(logs.String(), "failed to close message reader"))
+						be.True(t, strings.Contains(logs.String(), "unexpected EOF"))
+						be.True(t, strings.Contains(logs.String(), "connection closed unexpectedly"))
+					}
+				})
+			})
+		}
+	}
 }
 
 func TestCloseSuccess(t *testing.T) {

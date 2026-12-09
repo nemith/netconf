@@ -675,11 +675,20 @@ func (s *Session) Exec(ctx context.Context, op any, reply any) error {
 }
 
 // Close will gracefully close the sessions first by sending a `close-session`
-// operation to the remote and then closing the underlying transport
+// operation to the remote and then closing the underlying transport.
+// Cancellation of ctx interrupts the graceful close exchange by closing the
+// transport and is reported in the returned error.
 func (s *Session) Close(ctx context.Context) error {
 	var closeErr error
 
 	s.closeOnce.Do(func() {
+		// Draining the close reply can block on transport I/O. Close the
+		// transport on cancellation so the context also bounds that drain.
+		stop := context.AfterFunc(ctx, func() {
+			_ = s.closeTransport()
+		})
+		defer stop()
+
 		// Cancel notification context to signal handlers to stop
 		s.notifCancel()
 
@@ -687,7 +696,7 @@ func (s *Session) Close(ctx context.Context) error {
 			XMLName xml.Name `xml:"close-session"`
 		}
 
-		// This may fail so save the error but still close the underlying transport.
+		// Attempt graceful shutdown before closing the underlying transport.
 		req := NewRPC(&closeSession{})
 		resp, _ := s.Do(ctx, req)
 		if resp != nil {
@@ -715,6 +724,9 @@ func (s *Session) Close(ctx context.Context) error {
 			!errors.Is(err, io.EOF) &&
 			!errors.Is(err, syscall.EPIPE) {
 			closeErr = err
+		}
+		if err := ctx.Err(); err != nil {
+			closeErr = errors.Join(err, closeErr)
 		}
 	})
 

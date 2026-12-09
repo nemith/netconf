@@ -12,15 +12,7 @@ own parser.
 go get nemith.io/netconf
 ```
 
-Start with the [SSH quick start](quick-start.md), then choose the level of control
-you need:
-
-| API | Use it for |
-| --- | --- |
-| `rpc.GetConfig{…}.Call(ctx, s)` | Typed operations with NETCONF error checking |
-| `s.Call(ctx, op, &reply)` | Custom operations and Go XML types |
-| `s.Do(ctx, netconf.NewRPC(op))` | Streaming replies and your own XML parser |
-| `pool.New(newTransport, …)` | Reusing sessions to one device; experimental |
+Start with the [SSH quick start](quick-start.md).
 
 ## How the pieces fit
 
@@ -32,26 +24,18 @@ of the session's `Call` API.
 The [experimental pool](pool.md) manages session acquisition and reuse. Stateful
 operations stay on one acquired session, and RPCs are never automatically replayed.
 
-## Guides
-
-- [Quick start](quick-start.md): connect and read the running configuration.
-- [RPCs and XML](rpcs.md): typed calls, custom operations, raw replies, and errors.
-- [Session lifecycle](lifecycle.md): establishment, deadlines, ownership, and shutdown.
-- [Transports](transports.md): SSH connections, shared SSH clients, TLS, and custom transports.
-- [Notifications](notifications.md): subscribe and consume event messages.
-- [Session pooling](pool.md): acquisition, retries, idle expiry, and release.
-- [Development](development.md): tests, benchmarks, and DUT integration.
-
 ## Compatibility
 
-The latest two Go versions are supported; this checkout requires Go 1.26 or later.
-The library is pre-1.0, so API changes may occur before stabilization. The `pool`
-package is explicitly experimental and may change incompatibly.
+| Standard | Support |
+| --- | --- |
+| [RFC 6241 — NETCONF](https://www.rfc-editor.org/rfc/rfc6241.html) | Base operations, capability exchange, filtering, and RPC errors |
+| [RFC 6242 — NETCONF over SSH](https://www.rfc-editor.org/rfc/rfc6242.html) | SSH transport with NETCONF 1.0 end-marker and 1.1 chunked framing |
+| [RFC 7589 — NETCONF over TLS](https://www.rfc-editor.org/rfc/rfc7589.html) | TLS transport |
+| [RFC 5277 — Event notifications](https://www.rfc-editor.org/rfc/rfc5277.html) | Subscriptions, notification handling, and replay request parameters |
+| [RFC 5717 — Partial locking](https://www.rfc-editor.org/rfc/rfc5717.html) | Partial lock and unlock operations |
+| [RFC 6243 — With-defaults](https://www.rfc-editor.org/rfc/rfc6243.html) | With-defaults retrieval modes |
+| [RFC 8071 — Call Home](https://www.rfc-editor.org/rfc/rfc8071.html) | Planned |
 
-These guides follow the source in this branch. New APIs may require an unreleased
-revision until the next tagged release. See the
-[Go reference](https://pkg.go.dev/nemith.io/netconf) for published package documentation
-and [releases](https://github.com/nemith/netconf/releases) for version history.
-
-NETCONF over SSH and TLS, event notifications, and with-defaults are implemented.
-Call Home is planned.
+Optional operations and capabilities depend on the device. Inspect the server's
+advertised capabilities before using features such as candidate configuration,
+confirmed commits, XPath filtering, or notification replay.

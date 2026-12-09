@@ -501,6 +501,57 @@ func TestCloseSuccess(t *testing.T) {
 	be.True(t, tt.Closed())
 }
 
+func TestCloseRPCError(t *testing.T) {
+	tr := testutil.NewTransport(func(req string) []string {
+		if strings.Contains(req, "<hello") {
+			return []string{helloGood}
+		}
+		return []string{testutil.Reply(testutil.ExtractMessageID(req), `<rpc-error>
+			<error-type>protocol</error-type>
+			<error-tag>operation-failed</error-tag>
+			<error-severity>error</error-severity>
+			<error-message>Close rejected</error-message>
+		</rpc-error>`)}
+	})
+	cleanupErr := errors.New("transport cleanup failed")
+	session, err := NewSession(&errorTransport{Transport: tr, closeErr: cleanupErr})
+	be.NilErr(t, err)
+
+	err = session.Close(context.Background())
+	var rpcErrors RPCErrors
+	be.True(t, errors.As(err, &rpcErrors))
+	be.Equal(t, 1, len(rpcErrors))
+	be.Equal(t, "Close rejected", rpcErrors[0].Message)
+	be.True(t, errors.Is(err, cleanupErr))
+	be.True(t, tr.Closed())
+}
+
+func TestCloseInvalidReply(t *testing.T) {
+	tr := testutil.NewTransport(func(req string) []string {
+		if strings.Contains(req, "<hello") {
+			return []string{helloGood}
+		}
+		return []string{testutil.Reply(testutil.ExtractMessageID(req), "<ok>")}
+	})
+	session, err := NewSession(tr)
+	be.NilErr(t, err)
+
+	err = session.Close(context.Background())
+	var syntaxErr *xml.SyntaxError
+	be.True(t, errors.As(err, &syntaxErr))
+	be.True(t, tr.Closed())
+}
+
+func TestCloseAfterDisconnect(t *testing.T) {
+	tr := testutil.NewTransport(echoHandler)
+	session, err := NewSession(tr)
+	be.NilErr(t, err)
+	be.NilErr(t, tr.Close())
+
+	err = session.Close(context.Background())
+	be.True(t, errors.Is(err, io.EOF))
+}
+
 type pipeTransport struct {
 	*transport.Framer
 	net.Conn
@@ -1029,7 +1080,7 @@ func TestCloseTransportError(t *testing.T) {
 
 	err = session.Close(context.Background())
 	be.Nonzero(t, err)
-	be.Equal(t, customErr, err)
+	be.True(t, errors.Is(err, customErr))
 }
 
 func TestNotificationHandler(t *testing.T) {

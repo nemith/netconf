@@ -136,14 +136,14 @@ var DefaultCapabilities = []string{
 
 // ExpandCapability will automatically add the standard capability prefix of
 // `urn:ietf:params:netconf:capability` if not already present.
-func ExpandCapability(s string) string <span class="cov10" title="293">{
-        if s == "" </span><span class="cov0" title="0">{
-                return ""
-        }</span>
+func ExpandCapability(s string) string {
+        <span class="cov10" title="293">if s == "" </span>{
+                <span class="cov0" title="0">return ""
+</span>        }
 
-        <span class="cov10" title="293">if s[0] != ':' </span><span class="cov10" title="293">{
-                return s
-        }</span>
+        <span class="cov10" title="293">if s[0] != ':' </span>{
+                <span class="cov10" title="293">return s
+</span>        }
 
         <span class="cov0" title="0">return stdCapPrefix + s</span>
 }
@@ -154,41 +154,41 @@ type CapabilitySet struct {
 
 // NewCapabilitySet creates a new CapabilitySet and adds any provided
 // capabilities.
-func NewCapabilitySet(capabilities ...string) CapabilitySet <span class="cov8" title="100">{
-        cs := CapabilitySet{
+func NewCapabilitySet(capabilities ...string) CapabilitySet {
+        <span class="cov8" title="100">cs := CapabilitySet{
                 caps: make(map[string]struct{}),
-        }
-        for _, cap := range capabilities </span><span class="cov9" title="198">{
-                cap = ExpandCapability(cap)
+</span>        }
+        <span class="cov8" title="100">for _, cap := range capabilities </span>{
+                <span class="cov9" title="198">cap = ExpandCapability(cap)
                 cs.caps[cap] = struct{}{}
-        }</span>
+</span>        }
         <span class="cov8" title="100">return cs</span>
 }
 
 // Len returns the number of capabilities in the set.
-func (cs CapabilitySet) Len() int <span class="cov0" title="0">{
-        return len(cs.caps)
-}</span>
+func (cs CapabilitySet) Len() int {
+        <span class="cov0" title="0">return len(cs.caps)
+</span>}
 
 // All returns an iterator over all capabilities in the set.  If you want a
 // slice use `slices.Collect(cs.All())`.
-func (cs CapabilitySet) All() iter.Seq[string] <span class="cov7" title="50">{
-        return func(yield func(string) bool) </span><span class="cov7" title="50">{
-                for cap := range cs.caps </span><span class="cov8" title="99">{
-                        if !yield(cap) </span><span class="cov0" title="0">{
-                                return
-                        }</span>
+func (cs CapabilitySet) All() iter.Seq[string] {
+        <span class="cov7" title="50">return func(yield func(string) bool) </span>{
+                <span class="cov7" title="50">for cap := range cs.caps </span>{
+                        <span class="cov8" title="99">if !yield(cap) </span>{
+                                <span class="cov0" title="0">return
+</span>                        }
                 }
         }
 }
 
 // Has will return true if the capability is present in the set.  The given
 // capability is expanded with `ExpandCapability` if needed.
-func (cs CapabilitySet) Has(s string) bool <span class="cov8" title="95">{
-        s = ExpandCapability(s)
+func (cs CapabilitySet) Has(s string) bool {
+        <span class="cov8" title="95">s = ExpandCapability(s)
         _, ok := cs.caps[s]
         return ok
-}</span>
+</span>}
 </pre>
 		
 		<pre class="file" id="file1" style="display: none">package netconf
@@ -226,34 +226,34 @@ type RPCOption interface {
 
 type attributesOpt []xml.Attr
 
-func (o attributesOpt) apply(rpc *RPC) <span class="cov0" title="0">{
-        rpc.Attributes = append(rpc.Attributes, o...)
-}</span>
+func (o attributesOpt) apply(rpc *RPC) {
+        <span class="cov0" title="0">rpc.Attributes = append(rpc.Attributes, o...)
+</span>}
 
 // WithAttributes adds the given XML attributes to be added to the &lt;rpc&gt;
 // element.  NETCONF servers are required to reflect these attributes in the
 // associated &lt;rpc-reply&gt;.
-func WithAttributes(attrs ...xml.Attr) RPCOption <span class="cov0" title="0">{ return attributesOpt(attrs) }</span>
+func WithAttributes(attrs ...xml.Attr) RPCOption { <span class="cov0" title="0">return attributesOpt(attrs) }</span>
 
 // NewRPC creates a new RPC message with the given operation as the body.
-func NewRPC(op any, opts ...RPCOption) *RPC <span class="cov9" title="50">{
-        rpc := &amp;RPC{
+func NewRPC(op any, opts ...RPCOption) *RPC {
+        <span class="cov9" title="50">rpc := &amp;RPC{
                 Operation: op,
-        }
-        for _, opt := range opts </span><span class="cov0" title="0">{
-                opt.apply(rpc)
-        }</span>
+</span>        }
+        <span class="cov9" title="50">for _, opt := range opts </span>{
+                <span class="cov0" title="0">opt.apply(rpc)
+</span>        }
         <span class="cov9" title="50">return rpc</span>
 }
 
 // Clone does a shallow copy of the RPC.  Operation is not deeply copied.
-func (r *RPC) Clone() *RPC <span class="cov9" title="52">{
-        return &amp;RPC{
+func (r *RPC) Clone() *RPC {
+        <span class="cov9" title="52">return &amp;RPC{
                 MessageID:  r.MessageID,
                 Attributes: slices.Clone(r.Attributes),
                 Operation:  r.Operation,
-        }
-}</span>
+</span>        }
+}
 
 // RPCReply maps the xml value of &lt;rpc-reply&gt; in RFC6241.
 type RPCReply struct {
@@ -323,62 +323,62 @@ type RPCError struct {
         Info     RawXML      `xml:"error-info,omitempty"`
 }
 
-func (e RPCError) Error() string <span class="cov0" title="0">{
-        return fmt.Sprintf("netconf error: %s %s: %s", e.Type, e.Tag, e.Message)
-}</span>
+func (e RPCError) Error() string {
+        <span class="cov0" title="0">return fmt.Sprintf("netconf error: %s %s: %s", e.Type, e.Tag, e.Message)
+</span>}
 
 // RPCErrors represents a list of RPCError returned from a NETCONF rpc-reply.
 type RPCErrors []RPCError
 
 // Filter returns a new RPCErrors slice containing only errors with the given
 // severity.
-func (errs RPCErrors) Filter(severity ErrSeverity) RPCErrors <span class="cov4" title="4">{
-        if len(errs) == 0 </span><span class="cov2" title="2">{
-                return nil
-        }</span>
+func (errs RPCErrors) Filter(severity ErrSeverity) RPCErrors {
+        <span class="cov4" title="4">if len(errs) == 0 </span>{
+                <span class="cov2" title="2">return nil
+</span>        }
 
         <span class="cov2" title="2">filteredErrs := make(RPCErrors, 0, len(errs))
-        for _, err := range errs </span><span class="cov2" title="2">{
-                if err.Severity != severity </span><span class="cov1" title="1">{
-                        continue</span>
+        for _, err := range errs </span>{
+                <span class="cov2" title="2">if err.Severity != severity </span>{
+                        <span class="cov1" title="1">continue</span>
                 }
                 <span class="cov1" title="1">filteredErrs = append(filteredErrs, err)</span>
         }
         <span class="cov2" title="2">return filteredErrs</span>
 }
 
-func (errs RPCErrors) Error() string <span class="cov0" title="0">{
-        if len(errs) == 0 </span><span class="cov0" title="0">{
-                return ""
-        }</span>
+func (errs RPCErrors) Error() string {
+        <span class="cov0" title="0">if len(errs) == 0 </span>{
+                <span class="cov0" title="0">return ""
+</span>        }
 
-        <span class="cov0" title="0">if len(errs) == 1 </span><span class="cov0" title="0">{
-                return errs[0].Error()
-        }</span>
+        <span class="cov0" title="0">if len(errs) == 1 </span>{
+                <span class="cov0" title="0">return errs[0].Error()
+</span>        }
 
         <span class="cov0" title="0">var sb strings.Builder
         sb.WriteString("multiple netconf errors:\n")
-        for i, err := range errs </span><span class="cov0" title="0">{
-                if i &gt; 0 </span><span class="cov0" title="0">{
-                        sb.WriteRune('\n')
-                }</span>
+        for i, err := range errs </span>{
+                <span class="cov0" title="0">if i &gt; 0 </span>{
+                        <span class="cov0" title="0">sb.WriteRune('\n')
+</span>                }
                 <span class="cov0" title="0">sb.WriteString(err.Error())</span>
         }
         <span class="cov0" title="0">return sb.String()</span>
 }
 
-func (errs RPCErrors) Unwrap() error <span class="cov0" title="0">{
-        if len(errs) == 0 </span><span class="cov0" title="0">{
-                return nil
-        }</span>
-        <span class="cov0" title="0">if len(errs) == 1 </span><span class="cov0" title="0">{
-                return errs[0]
-        }</span>
+func (errs RPCErrors) Unwrap() error {
+        <span class="cov0" title="0">if len(errs) == 0 </span>{
+                <span class="cov0" title="0">return nil
+</span>        }
+        <span class="cov0" title="0">if len(errs) == 1 </span>{
+                <span class="cov0" title="0">return errs[0]
+</span>        }
 
         <span class="cov0" title="0">unboxedErrs := make([]error, len(errs))
-        for i, err := range errs </span><span class="cov0" title="0">{
-                unboxedErrs[i] = err
-        }</span>
+        for i, err := range errs </span>{
+                <span class="cov0" title="0">unboxedErrs[i] = err
+</span>        }
         <span class="cov0" title="0">return errors.Join(unboxedErrs...)</span>
 }
 
@@ -413,46 +413,46 @@ type Message struct {
 // MessageID returns the message-id attribute from the rpc-reply envelope.  If
 // the message doesn't have a message-id attribute (for example it is a
 // notification), an empty string is returned.
-func (d *Message) MessageID() string <span class="cov1" title="1">{
+func (d *Message) MessageID() string {
         // check for a cached value first
-        if d.messageID != nil </span><span class="cov1" title="1">{
-                return *d.messageID
-        }</span>
+        <span class="cov1" title="1">if d.messageID != nil </span>{
+                <span class="cov1" title="1">return *d.messageID
+</span>        }
 
-        <span class="cov0" title="0">for _, attr := range d.Attributes </span><span class="cov0" title="0">{
-                if attr.Name.Local == "message-id" </span><span class="cov0" title="0">{
-                        d.messageID = &amp;attr.Value
+        <span class="cov0" title="0">for _, attr := range d.Attributes </span>{
+                <span class="cov0" title="0">if attr.Name.Local == "message-id" </span>{
+                        <span class="cov0" title="0">d.messageID = &amp;attr.Value
                         return attr.Value
-                }</span>
+</span>                }
         }
 
         <span class="cov0" title="0">return ""</span>
 }
 
-func (d *Message) Read(p []byte) (n int, err error) <span class="cov5" title="9">{
-        if d.reader == nil </span><span class="cov0" title="0">{
-                return 0, io.EOF
-        }</span>
+func (d *Message) Read(p []byte) (n int, err error) {
+        <span class="cov5" title="9">if d.reader == nil </span>{
+                <span class="cov0" title="0">return 0, io.EOF
+</span>        }
         <span class="cov5" title="9">return d.reader.Read(p)</span>
 }
 
-func (d *Message) Close() error <span class="cov10" title="61">{
-        if d.reader == nil </span><span class="cov0" title="0">{
-                return nil
-        }</span>
+func (d *Message) Close() error {
+        <span class="cov10" title="61">if d.reader == nil </span>{
+                <span class="cov0" title="0">return nil
+</span>        }
         <span class="cov10" title="61">return d.reader.Close()</span>
 }
 
 // Decode will decode the response XML into the provided value v and then close
 // the message releasing the session to process new messages.
-func (d *Message) Decode(v any) (err error) <span class="cov1" title="1">{
-        defer func() </span><span class="cov1" title="1">{
-                err = errors.Join(err, d.Close())
-        }</span>()
+func (d *Message) Decode(v any) (err error) {
+        <span class="cov1" title="1">defer func() </span>{
+                <span class="cov1" title="1">err = errors.Join(err, d.Close())
+</span>        }()
 
-        <span class="cov1" title="1">if err := xml.NewDecoder(d).Decode(v); err != nil </span><span class="cov0" title="0">{
-                return fmt.Errorf("failed to decode response: %w", err)
-        }</span>
+        <span class="cov1" title="1">if err := xml.NewDecoder(d).Decode(v); err != nil </span>{
+                <span class="cov0" title="0">return fmt.Errorf("failed to decode response: %w", err)
+</span>        }
 
         <span class="cov1" title="1">return err</span>
 }
@@ -460,27 +460,27 @@ func (d *Message) Decode(v any) (err error) <span class="cov1" title="1">{
 // RawXML is a helper type for getting innerxml content as a byte slice.
 type RawXML []byte
 
-func (x *RawXML) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error <span class="cov4" title="4">{
-        var inner struct {
+func (x *RawXML) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+        <span class="cov4" title="4">var inner struct {
                 Data []byte `xml:",innerxml"`
-        }
+</span>        }
 
-        if err := d.DecodeElement(&amp;inner, &amp;start); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+        <span class="cov4" title="4">if err := d.DecodeElement(&amp;inner, &amp;start); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
         <span class="cov4" title="4">*x = inner.Data
         return nil</span>
 }
 
-func (x RawXML) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov4" title="4">{
-        inner := struct {
+func (x RawXML) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov4" title="4">inner := struct {
                 Data []byte `xml:",innerxml"`
         }{
                 Data: []byte(x),
-        }
-        return e.EncodeElement(&amp;inner, start)
-}</span>
+</span>        }
+        <span class="cov4" title="4">return e.EncodeElement(&amp;inner, start)
+</span>}
 </pre>
 		
 		<pre class="file" id="file2" style="display: none">package rpc
@@ -497,27 +497,27 @@ import (
 // RFC6241 section 7.1
 type Datastore string
 
-func (d Datastore) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov6" title="36">{
-        if d == "" </span><span class="cov1" title="1">{
-                return fmt.Errorf("datastore name cannot be empty")
-        }</span>
+func (d Datastore) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov6" title="36">if d == "" </span>{
+                <span class="cov1" title="1">return fmt.Errorf("datastore name cannot be empty")
+</span>        }
 
-        <span class="cov6" title="35">for i := range len(d) </span><span class="cov10" title="279">{
-                c := d[i]
+        <span class="cov6" title="35">for i := range len(d) </span>{
+                <span class="cov10" title="279">c := d[i]
                 if (c &lt; 'a' || c &gt; 'z') &amp;&amp;
                         (c &lt; 'A' || c &gt; 'Z') &amp;&amp;
                         (c &lt; '0' || c &gt; '9') &amp;&amp;
-                        c != '_' &amp;&amp; c != '-' &amp;&amp; c != '.' </span><span class="cov1" title="1">{
-                        return fmt.Errorf("invalid datastore name: %q", d)
-                }</span>
+                        c != '_' &amp;&amp; c != '-' &amp;&amp; c != '.' </span>{
+                        <span class="cov1" title="1">return fmt.Errorf("invalid datastore name: %q", d)
+</span>                }
         }
 
         <span class="cov6" title="34">inner := struct {
                 Elem string `xml:",innerxml"`
         }{Elem: "&lt;" + string(d) + "/&gt;"}
-
+</span>
         // EncodeElement(nil, ...) creates a self-closing tag &lt;running/&gt;
-        return e.EncodeElement(&amp;inner, start)</span>
+        <span class="cov6" title="34">return e.EncodeElement(&amp;inner, start)</span>
 }
 
 const (
@@ -535,12 +535,12 @@ const (
 
 type URL string
 
-func (u URL) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="2">{
-        v := struct {
+func (u URL) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="2">v := struct {
                 URL string `xml:"url"`
         }{string(u)}
         return e.EncodeElement(&amp;v, start)
-}</span>
+</span>}
 
 // GetConfig implements the &lt;get-config&gt; rpc operation defined in [RFC6241 7.1].
 // `source` is the datastore to query.
@@ -552,8 +552,8 @@ type GetConfig struct {
         WithDefaults WithDefaultsMode
 }
 
-func (op GetConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov4" title="9">{
-        req := struct {
+func (op GetConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov4" title="9">req := struct {
                 XMLName      xml.Name             `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 get-config"`
                 Source       Datastore            `xml:"source"`
                 Filter       Filter               `xml:"filter,omitempty"`
@@ -561,20 +561,20 @@ func (op GetConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error <sp
         }{
                 Source: op.Source,
                 Filter: op.Filter,
-        }
+</span>        }
 
-        if op.WithDefaults != "" </span><span class="cov3" title="4">{
-                req.WithDefaults = &amp;withDefaultsElement{Mode: op.WithDefaults}
-        }</span>
+        <span class="cov4" title="9">if op.WithDefaults != "" </span>{
+                <span class="cov3" title="4">req.WithDefaults = &amp;withDefaultsElement{Mode: op.WithDefaults}
+</span>        }
 
         <span class="cov4" title="9">return e.Encode(&amp;req)</span>
 }
 
-func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) <span class="cov1" title="1">{
-        var reply GetConfigReply
-        if err := session.Exec(ctx, rpc, &amp;reply); err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
+func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
+        <span class="cov1" title="1">var reply GetConfigReply
+        if err := session.Exec(ctx, rpc, &amp;reply); err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
 
         <span class="cov1" title="1">return reply.Config, nil</span>
 }
@@ -583,17 +583,17 @@ type GetConfigReply struct {
         Config []byte
 }
 
-func (r *GetConfigReply) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error <span class="cov1" title="1">{
-        type dataWrapper struct {
+func (r *GetConfigReply) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+        <span class="cov1" title="1">type dataWrapper struct {
                 Data struct {
                         Inner []byte `xml:",innerxml"`
                 } `xml:"data"`
-        }
+</span>        }
 
-        var wrapper dataWrapper
-        if err := d.DecodeElement(&amp;wrapper, &amp;start); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+        <span class="cov1" title="1">var wrapper dataWrapper
+        if err := d.DecodeElement(&amp;wrapper, &amp;start); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
         <span class="cov1" title="1">r.Config = wrapper.Data.Inner
         return nil</span>
 }
@@ -666,8 +666,8 @@ type EditConfig struct {
         Config           any
 }
 
-func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov3" title="5">{
-        req := struct {
+func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov3" title="5">req := struct {
                 XMLName          xml.Name         `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 edit-config"`
                 Target           Datastore        `xml:"target"`
                 DefaultOperation DefaultOperation `xml:"default-operation,omitempty"`
@@ -681,35 +681,35 @@ func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error <
                 DefaultOperation: rpc.DefaultOperation,
                 TestOption:       rpc.TestOption,
                 ErrorOption:      rpc.ErrorOption,
-        }
+</span>        }
 
-        switch v := rpc.Config.(type) </span>{
-        case URL:<span class="cov1" title="1">
-                req.URL = string(v)</span>
-        case string:<span class="cov2" title="3">
-                req.Config = struct {
+        <span class="cov3" title="5">switch v := rpc.Config.(type) </span>{
+        case URL:
+                <span class="cov1" title="1">req.URL = string(v)</span>
+        case string:
+                <span class="cov2" title="3">req.Config = struct {
                         Inner string `xml:",innerxml"`
                 }{Inner: v}</span>
-        case []byte:<span class="cov1" title="1">
-                req.Config = struct {
+        case []byte:
+                <span class="cov1" title="1">req.Config = struct {
                         Inner []byte `xml:",innerxml"`
                 }{Inner: v}</span>
-        default:<span class="cov0" title="0">
-                req.Config = rpc.Config</span>
+        default:
+                <span class="cov0" title="0">req.Config = rpc.Config</span>
         }
 
         <span class="cov3" title="5">return e.Encode(&amp;req)</span>
 }
 
-func (rpc EditConfig) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc EditConfig) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("edit-config: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("edit-config: operation failed, &lt;ok&gt; not received")
+</span>        }
         <span class="cov1" title="1">return nil</span>
 }
 
@@ -728,8 +728,8 @@ type CopyConfig struct {
         WithDefaults WithDefaultsMode
 }
 
-func (rpc CopyConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov3" title="5">{
-        req := struct {
+func (rpc CopyConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov3" title="5">req := struct {
                 XMLName      xml.Name             `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 copy-config"`
                 Source       any                  `xml:"source"`
                 Target       any                  `xml:"target"`
@@ -737,24 +737,24 @@ func (rpc CopyConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error <
         }{
                 Source: rpc.Source,
                 Target: rpc.Target,
-        }
+</span>        }
 
-        if rpc.WithDefaults != "" </span><span class="cov1" title="1">{
-                req.WithDefaults = &amp;withDefaultsElement{Mode: rpc.WithDefaults}
-        }</span>
+        <span class="cov3" title="5">if rpc.WithDefaults != "" </span>{
+                <span class="cov1" title="1">req.WithDefaults = &amp;withDefaultsElement{Mode: rpc.WithDefaults}
+</span>        }
 
         <span class="cov3" title="5">return e.Encode(&amp;req)</span>
 }
 
-func (rpc CopyConfig) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc CopyConfig) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("copy-config: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("copy-config: operation failed, &lt;ok&gt; not received")
+</span>        }
 
         <span class="cov1" title="1">return nil</span>
 }
@@ -767,26 +767,26 @@ type DeleteConfig struct {
         Target Datastore
 }
 
-func (rpc DeleteConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="2">{
-        req := struct {
+func (rpc DeleteConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="2">req := struct {
                 XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 delete-config"`
                 Target  any      `xml:"target"`
         }{
                 Target: rpc.Target,
-        }
+</span>        }
 
-        return e.Encode(&amp;req)
-}</span>
+        <span class="cov2" title="2">return e.Encode(&amp;req)
+</span>}
 
-func (rpc DeleteConfig) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc DeleteConfig) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("delete-config: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("delete-config: operation failed, &lt;ok&gt; not received")
+</span>        }
 
         <span class="cov1" title="1">return nil</span>
 }
@@ -799,26 +799,26 @@ type Lock struct {
         Target Datastore
 }
 
-func (rpc Lock) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="2">{
-        req := struct {
+func (rpc Lock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="2">req := struct {
                 XMLName xml.Name  `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 lock"`
                 Target  Datastore `xml:"target"`
         }{
                 Target: rpc.Target,
-        }
+</span>        }
 
-        return e.Encode(&amp;req)
-}</span>
+        <span class="cov2" title="2">return e.Encode(&amp;req)
+</span>}
 
-func (rpc Lock) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc Lock) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("lock: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("lock: operation failed, &lt;ok&gt; not received")
+</span>        }
 
         <span class="cov1" title="1">return nil</span>
 }
@@ -827,26 +827,26 @@ type Unlock struct {
         Target Datastore
 }
 
-func (rpc Unlock) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="2">{
-        req := struct {
+func (rpc Unlock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="2">req := struct {
                 XMLName xml.Name  `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 unlock"`
                 Target  Datastore `xml:"target"`
         }{
                 Target: rpc.Target,
-        }
+</span>        }
 
-        return e.Encode(&amp;req)
-}</span>
+        <span class="cov2" title="2">return e.Encode(&amp;req)
+</span>}
 
-func (rpc Unlock) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc Unlock) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("unlock: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("unlock: operation failed, &lt;ok&gt; not received")
+</span>        }
 
         <span class="cov1" title="1">return nil</span>
 }
@@ -857,29 +857,29 @@ type PartialLock struct {
         Select []string
 }
 
-func (rpc PartialLock) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="3">{
-        if len(rpc.Select) == 0 </span><span class="cov0" title="0">{
-                return fmt.Errorf("partial-lock: must have at least one lock selection (xpath)")
-        }</span>
+func (rpc PartialLock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="3">if len(rpc.Select) == 0 </span>{
+                <span class="cov0" title="0">return fmt.Errorf("partial-lock: must have at least one lock selection (xpath)")
+</span>        }
 
         <span class="cov2" title="3">type selectExpr struct {
                 XMLName xml.Name `xml:"select"`
                 Expr    string   `xml:",innerxml"`
-        }
+</span>        }
 
-        selects := make([]selectExpr, len(rpc.Select))
-        for i, s := range rpc.Select </span><span class="cov3" title="4">{
-                selects[i] = selectExpr{Expr: s}
-        }</span>
+        <span class="cov2" title="3">selects := make([]selectExpr, len(rpc.Select))
+        for i, s := range rpc.Select </span>{
+                <span class="cov3" title="4">selects[i] = selectExpr{Expr: s}
+</span>        }
 
         <span class="cov2" title="3">req := struct {
                 XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:partial-lock:1.0 partial-lock"`
                 Select  []selectExpr
         }{
                 Select: selects,
-        }
+</span>        }
 
-        return e.Encode(&amp;req)</span>
+        <span class="cov2" title="3">return e.Encode(&amp;req)</span>
 }
 
 // PartialLockReply is the response from a successful partial-lock operation.
@@ -890,11 +890,11 @@ type PartialLockReply struct {
         RunningErrors []string `xml:"running&gt;error,omitempty"`
 }
 
-func (rpc PartialLock) Exec(ctx context.Context, session *netconf.Session) (*PartialLockReply, error) <span class="cov1" title="1">{
-        var resp PartialLockReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
+func (rpc PartialLock) Exec(ctx context.Context, session *netconf.Session) (*PartialLockReply, error) {
+        <span class="cov1" title="1">var resp PartialLockReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
 
         <span class="cov1" title="1">return &amp;resp, nil</span>
 }
@@ -904,30 +904,30 @@ type PartialUnlock struct {
         LockID uint32
 }
 
-func (rpc PartialUnlock) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="2">{
-        if rpc.LockID == 0 </span><span class="cov0" title="0">{
-                return fmt.Errorf("partial-unlock: lock id is not set")
-        }</span>
+func (rpc PartialUnlock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="2">if rpc.LockID == 0 </span>{
+                <span class="cov0" title="0">return fmt.Errorf("partial-unlock: lock id is not set")
+</span>        }
 
         <span class="cov2" title="2">req := struct {
                 XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:partial-lock:1.0 partial-unlock"`
                 LockID  uint32   `xml:"lock-id"`
         }{
                 LockID: rpc.LockID,
-        }
+</span>        }
 
-        return e.Encode(&amp;req)</span>
+        <span class="cov2" title="2">return e.Encode(&amp;req)</span>
 }
 
-func (rpc PartialUnlock) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc PartialUnlock) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("partial-unlock: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("partial-unlock: operation failed, &lt;ok&gt; not received")
+</span>        }
 
         <span class="cov1" title="1">return nil</span>
 }
@@ -936,26 +936,26 @@ type Validate struct {
         Source any
 }
 
-func (rpc Validate) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="2">{
-        req := struct {
+func (rpc Validate) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="2">req := struct {
                 XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 validate"`
                 Source  any      `xml:"source"`
         }{
                 Source: rpc.Source,
-        }
+</span>        }
 
-        return e.Encode(&amp;req)
-}</span>
+        <span class="cov2" title="2">return e.Encode(&amp;req)
+</span>}
 
-func (rpc Validate) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc Validate) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("validate: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("validate: operation failed, &lt;ok&gt; not received")
+</span>        }
 
         <span class="cov1" title="1">return nil</span>
 }
@@ -988,8 +988,8 @@ type Commit struct {
         PersistID string
 }
 
-func (rpc Commit) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov3" title="5">{
-        req := struct {
+func (rpc Commit) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov3" title="5">req := struct {
                 XMLName        xml.Name   `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 commit"`
                 Confirmed      ExtantBool `xml:"confirmed,omitempty"`
                 ConfirmTimeout int64      `xml:"confirm-timeout,omitempty"`
@@ -998,28 +998,28 @@ func (rpc Commit) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span
         }{
                 Confirmed:      ExtantBool(rpc.Confirmed),
                 ConfirmTimeout: rpc.ConfirmTimeout,
-        }
+</span>        }
 
-        if rpc.PersistID != "" </span><span class="cov2" title="2">{
-                if rpc.Confirmed </span><span class="cov1" title="1">{
-                        req.Persist = rpc.PersistID
-                }</span> else<span class="cov1" title="1"> {
-                        req.PersistID = rpc.PersistID
-                }</span>
+        <span class="cov3" title="5">if rpc.PersistID != "" </span>{
+                <span class="cov2" title="2">if rpc.Confirmed </span>{
+                        <span class="cov1" title="1">req.Persist = rpc.PersistID
+</span>                } else {
+                        <span class="cov1" title="1">req.PersistID = rpc.PersistID
+</span>                }
         }
 
         <span class="cov3" title="5">return e.Encode(&amp;req)</span>
 }
 
-func (rpc Commit) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc Commit) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("commit: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("commit: operation failed, &lt;ok&gt; not received")
+</span>        }
         <span class="cov1" title="1">return nil</span>
 }
 
@@ -1027,25 +1027,25 @@ type CancelCommit struct {
         PersistID string
 }
 
-func (rpc CancelCommit) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="3">{
-        req := struct {
+func (rpc CancelCommit) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="3">req := struct {
                 XMLName   xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 cancel-commit"`
                 PersistID string   `xml:"persist-id,omitempty"`
         }{
                 PersistID: rpc.PersistID,
-        }
-        return e.Encode(&amp;req)
-}</span>
+</span>        }
+        <span class="cov2" title="3">return e.Encode(&amp;req)
+</span>}
 
-func (rpc CancelCommit) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc CancelCommit) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("cancel-commit: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("cancel-commit: operation failed, &lt;ok&gt; not received")
+</span>        }
         <span class="cov1" title="1">return nil</span>
 }
 
@@ -1061,22 +1061,22 @@ func (rpc CancelCommit) Exec(ctx context.Context, session *netconf.Session) erro
 // [RFC6241 8.3.4.2]: https://www.rfc-editor.org/rfc/rfc6241.html#section-8.3.4.2
 type DiscardChanges struct{}
 
-func (rpc DiscardChanges) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov2" title="2">{
-        req := struct {
+func (rpc DiscardChanges) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov2" title="2">req := struct {
                 XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 discard-changes"`
-        }{}
-        return e.Encode(&amp;req)
-}</span>
+</span>        }{}
+        <span class="cov2" title="2">return e.Encode(&amp;req)
+</span>}
 
-func (rpc DiscardChanges) Exec(ctx context.Context, session *netconf.Session) error <span class="cov1" title="1">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc DiscardChanges) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov1" title="1">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov1" title="1">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("discard-changes: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov1" title="1">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("discard-changes: operation failed, &lt;ok&gt; not received")
+</span>        }
         <span class="cov1" title="1">return nil</span>
 }
 </pre>
@@ -1098,61 +1098,61 @@ type subtreeFilter struct {
         f any
 }
 
-func (f subtreeFilter) filter() {<span class="cov0" title="0">}</span>
+func (f subtreeFilter) filter() {<span class="cov0" title="0"></span>}
 
-func (f subtreeFilter) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov10" title="7">{
-        start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: "type"}, Value: "subtree"})
-
-        switch v := f.f.(type) </span>{
-        case string:<span class="cov8" title="5">
-                inner := struct {
+func (f subtreeFilter) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov10" title="7">start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: "type"}, Value: "subtree"})
+</span>
+        <span class="cov10" title="7">switch v := f.f.(type) </span>{
+        case string:
+                <span class="cov8" title="5">inner := struct {
                         Data string `xml:",innerxml"`
                 }{Data: v}
                 return e.EncodeElement(&amp;inner, start)</span>
-        case []byte:<span class="cov1" title="1">
-                inner := struct {
+        case []byte:
+                <span class="cov1" title="1">inner := struct {
                         Data []byte `xml:",innerxml"`
                 }{Data: v}
                 return e.EncodeElement(&amp;inner, start)</span>
-        default:<span class="cov1" title="1">
-                return e.EncodeElement(f.f, start)</span>
+        default:
+                <span class="cov1" title="1">return e.EncodeElement(f.f, start)</span>
 
         }
 }
 
 // SubtreeFilter creates a filter matching the provided XML structure(s).
 // Multiple arguments are merged into a single filter element as siblings.
-func SubtreeFilter(filter any) Filter <span class="cov10" title="7">{
-        return subtreeFilter{f: filter}
-}</span>
+func SubtreeFilter(filter any) Filter {
+        <span class="cov10" title="7">return subtreeFilter{f: filter}
+</span>}
 
 type xpathFilter struct {
         Select     string
         Namespaces map[string]string
 }
 
-func (f xpathFilter) filter() {<span class="cov0" title="0">}</span>
+func (f xpathFilter) filter() {<span class="cov0" title="0"></span>}
 
-func (f xpathFilter) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov6" title="3">{
-        start.Attr = append(start.Attr,
+func (f xpathFilter) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov6" title="3">start.Attr = append(start.Attr,
                 xml.Attr{Name: xml.Name{Local: "type"}, Value: "xpath"},
                 xml.Attr{Name: xml.Name{Local: "select"}, Value: f.Select},
         )
-
-        for _, prefix := range slices.Sorted(maps.Keys(f.Namespaces)) </span><span class="cov1" title="1">{
-                uri := f.Namespaces[prefix]
+</span>
+        <span class="cov6" title="3">for _, prefix := range slices.Sorted(maps.Keys(f.Namespaces)) </span>{
+                <span class="cov1" title="1">uri := f.Namespaces[prefix]
                 attrName := "xmlns:" + prefix
                 start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: attrName}, Value: uri})
-        }</span>
+</span>        }
 
         <span class="cov6" title="3">return e.EncodeElement(struct{}{}, start)</span>
 }
 
 // XPathFilter creates a filter using XPath 1.0 expression.
 // namespaces map prefixes used in the path to their URIs.
-func XPathFilter(path string, namespaces map[string]string) Filter <span class="cov6" title="3">{
-        return xpathFilter{Select: path, Namespaces: namespaces}
-}</span>
+func XPathFilter(path string, namespaces map[string]string) Filter {
+        <span class="cov6" title="3">return xpathFilter{Select: path, Namespaces: namespaces}
+</span>}
 </pre>
 		
 		<pre class="file" id="file4" style="display: none">package rpc
@@ -1191,8 +1191,8 @@ type CreateSubscription struct {
         StopTime *time.Time
 }
 
-func (rpc *CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov10" title="10">{
-        createSub := struct {
+func (rpc *CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov10" title="10">createSub := struct {
                 XMLName   xml.Name   `xml:"urn:ietf:params:xml:ns:netconf:notification:1.0 create-subscription"`
                 Stream    string     `xml:"stream,omitempty"`
                 Filter    Filter     `xml:"filter,omitempty"`
@@ -1203,29 +1203,29 @@ func (rpc *CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement
                 Filter:    rpc.Filter,
                 StartTime: rpc.StartTime,
                 StopTime:  rpc.StopTime,
-        }
+</span>        }
 
-        return e.Encode(createSub)
-}</span>
+        <span class="cov10" title="10">return e.Encode(createSub)
+</span>}
 
-func (rpc *CreateSubscription) Exec(ctx context.Context, session *netconf.Session) error <span class="cov8" title="6">{
-        if rpc.StopTime != nil </span><span class="cov3" title="2">{
-                if rpc.StartTime == nil </span><span class="cov1" title="1">{
-                        return fmt.Errorf("create-subscription: StopTime specified without StartTime")
-                }</span>
-                <span class="cov1" title="1">if rpc.StopTime.Before(*rpc.StartTime) </span><span class="cov1" title="1">{
-                        return fmt.Errorf("create-subscription: StopTime is before StartTime")
-                }</span>
+func (rpc *CreateSubscription) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov8" title="6">if rpc.StopTime != nil </span>{
+                <span class="cov3" title="2">if rpc.StartTime == nil </span>{
+                        <span class="cov1" title="1">return fmt.Errorf("create-subscription: StopTime specified without StartTime")
+</span>                }
+                <span class="cov1" title="1">if rpc.StopTime.Before(*rpc.StartTime) </span>{
+                        <span class="cov1" title="1">return fmt.Errorf("create-subscription: StopTime is before StartTime")
+</span>                }
         }
 
         <span class="cov6" title="4">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov1" title="1">{
-                return err
-        }</span>
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov1" title="1">return err
+</span>        }
 
-        <span class="cov5" title="3">if !resp.OK </span><span class="cov3" title="2">{
-                return fmt.Errorf("create-subscription: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov5" title="3">if !resp.OK </span>{
+                <span class="cov3" title="2">return fmt.Errorf("create-subscription: operation failed, &lt;ok&gt; not received")
+</span>        }
         <span class="cov1" title="1">return nil</span>
 }
 </pre>
@@ -1241,10 +1241,10 @@ import (
 
 type ExtantBool bool
 
-func (b ExtantBool) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov4" title="3">{
-        if !b </span><span class="cov0" title="0">{
-                return nil
-        }</span>
+func (b ExtantBool) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov4" title="3">if !b </span>{
+                <span class="cov0" title="0">return nil
+</span>        }
         // This produces a empty start/end tag (i.e &lt;tag&gt;&lt;/tag&gt;) vs a self-closing
         // tag (&lt;tag/&gt;) which should be the same in XML, however I know certain
         // vendors may have issues with this format. We may have to process this
@@ -1255,10 +1255,10 @@ func (b ExtantBool) MarshalXML(e *xml.Encoder, start xml.StartElement) error <sp
         <span class="cov4" title="3">return e.EncodeElement(struct{}{}, start)</span>
 }
 
-func (b *ExtantBool) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error <span class="cov10" title="13">{
-        *b = true
+func (b *ExtantBool) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+        <span class="cov10" title="13">*b = true
         return d.Skip()
-}</span>
+</span>}
 
 type OkReply struct {
         netconf.RPCReply
@@ -1270,18 +1270,18 @@ type Get struct {
         WithDefaults WithDefaultsMode
 }
 
-func (rpc *Get) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov7" title="6">{
-        req := struct {
+func (rpc *Get) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov7" title="6">req := struct {
                 XMLName      xml.Name             `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 get"`
                 Filter       Filter               `xml:"filter,omitempty"`
                 WithDefaults *withDefaultsElement `xml:",omitempty"`
         }{
                 Filter: rpc.Filter,
-        }
+</span>        }
 
-        if rpc.WithDefaults != "" </span><span class="cov3" title="2">{
-                req.WithDefaults = &amp;withDefaultsElement{Mode: rpc.WithDefaults}
-        }</span>
+        <span class="cov7" title="6">if rpc.WithDefaults != "" </span>{
+                <span class="cov3" title="2">req.WithDefaults = &amp;withDefaultsElement{Mode: rpc.WithDefaults}
+</span>        }
 
         <span class="cov7" title="6">return e.Encode(&amp;req)</span>
 }
@@ -1293,11 +1293,11 @@ type GetReply struct {
         } `xml:"data"`
 }
 
-func (rpc *Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) <span class="cov1" title="1">{
-        var resp GetReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
+func (rpc *Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
+        <span class="cov1" title="1">var resp GetReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
 
         <span class="cov1" title="1">return resp.Data.XML, nil</span>
 }
@@ -1321,25 +1321,25 @@ type KillSession struct {
         SessionID uint
 }
 
-func (rpc *KillSession) MarshalXML(e *xml.Encoder, start xml.StartElement) error <span class="cov0" title="0">{
-        req := struct {
+func (rpc *KillSession) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+        <span class="cov0" title="0">req := struct {
                 XMLName   xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 kill-session"`
                 SessionID uint     `xml:"session-id"`
         }{
                 SessionID: rpc.SessionID,
-        }
-        return e.EncodeElement(&amp;req, start)
-}</span>
+</span>        }
+        <span class="cov0" title="0">return e.EncodeElement(&amp;req, start)
+</span>}
 
-func (rpc *KillSession) Exec(ctx context.Context, session *netconf.Session) error <span class="cov0" title="0">{
-        var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+func (rpc *KillSession) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">var resp OkReply
+        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
-        <span class="cov0" title="0">if !resp.OK </span><span class="cov0" title="0">{
-                return fmt.Errorf("kill-session: operation failed, &lt;ok&gt; not received")
-        }</span>
+        <span class="cov0" title="0">if !resp.OK </span>{
+                <span class="cov0" title="0">return fmt.Errorf("kill-session: operation failed, &lt;ok&gt; not received")
+</span>        }
         <span class="cov0" title="0">return nil</span>
 }
 </pre>
@@ -1384,9 +1384,9 @@ var (
 // the session or stop future notifications from being delivered.
 type NotifHandlerFunc func(ctx context.Context, msg *Message)
 
-func (h NotifHandlerFunc) HandleNotification(ctx context.Context, msg *Message) <span class="cov5" title="9">{
-        h(ctx, msg)
-}</span>
+func (h NotifHandlerFunc) HandleNotification(ctx context.Context, msg *Message) {
+        <span class="cov5" title="9">h(ctx, msg)
+</span>}
 
 type NotifHandler interface {
         HandleNotification(ctx context.Context, msg *Message)
@@ -1408,29 +1408,29 @@ type SessionOption interface {
 
 type capabilityOpt []string
 
-func (o capabilityOpt) apply(cfg *sessionConfig) <span class="cov2" title="2">{
-        cfg.clientCaps = []string(o)
-}</span>
+func (o capabilityOpt) apply(cfg *sessionConfig) {
+        <span class="cov2" title="2">cfg.clientCaps = []string(o)
+</span>}
 
-func WithCapability(capabilities ...string) SessionOption <span class="cov2" title="2">{
-        return capabilityOpt(capabilities)
-}</span>
+func WithCapability(capabilities ...string) SessionOption {
+        <span class="cov2" title="2">return capabilityOpt(capabilities)
+</span>}
 
 type loggerOpt struct {
         logger *slog.Logger
 }
 
-func (o loggerOpt) apply(cfg *sessionConfig) <span class="cov3" title="3">{
-        cfg.logger = o.logger
-}</span>
+func (o loggerOpt) apply(cfg *sessionConfig) {
+        <span class="cov3" title="3">cfg.logger = o.logger
+</span>}
 
 // WithLogger sets a custom slog.Logger for the session.
 // If not provided, slog.Default() will be used.
 // To disable logging, pass slog.New(slog.NewTextHandler(io.Discard, nil)).
-func WithLogger(logger *slog.Logger) SessionOption <span class="cov3" title="3">{
-        if logger == nil </span><span class="cov1" title="1">{
-                logger = slog.New(slog.DiscardHandler)
-        }</span>
+func WithLogger(logger *slog.Logger) SessionOption {
+        <span class="cov3" title="3">if logger == nil </span>{
+                <span class="cov1" title="1">logger = slog.New(slog.DiscardHandler)
+</span>        }
         <span class="cov3" title="3">return loggerOpt{logger: logger}</span>
 }
 
@@ -1438,36 +1438,36 @@ type notifHandlerOpt struct {
         handler NotifHandler
 }
 
-func (o notifHandlerOpt) apply(cfg *sessionConfig) <span class="cov4" title="7">{
-        cfg.notifHandler = o.handler
-}</span>
+func (o notifHandlerOpt) apply(cfg *sessionConfig) {
+        <span class="cov4" title="7">cfg.notifHandler = o.handler
+</span>}
 
 // WithNotifiHandler sets a handler for notifications received from the
 // server. The handler will be called asynchronously for each notification.
 // See NotifiHandler documentation for details on error handling and
 // context cancellation.
-func WithNotifHandler(handler NotifHandler) SessionOption <span class="cov2" title="2">{
-        return notifHandlerOpt{handler: handler}
-}</span>
+func WithNotifHandler(handler NotifHandler) SessionOption {
+        <span class="cov2" title="2">return notifHandlerOpt{handler: handler}
+</span>}
 
 // WithNotifHandlerFunc allows passing in a function for notification handler instead
 // of a implementation of NotifHandler.
-func WithNotifHandlerFunc(handlerFunc func(context.Context, *Message)) SessionOption <span class="cov4" title="5">{
-        return notifHandlerOpt{handler: NotifHandlerFunc(handlerFunc)}
-}</span>
+func WithNotifHandlerFunc(handlerFunc func(context.Context, *Message)) SessionOption {
+        <span class="cov4" title="5">return notifHandlerOpt{handler: NotifHandlerFunc(handlerFunc)}
+</span>}
 
 type helloTimeoutOpt time.Duration
 
-func (o helloTimeoutOpt) apply(cfg *sessionConfig) <span class="cov3" title="4">{
-        cfg.helloTimeout = time.Duration(o)
-}</span>
+func (o helloTimeoutOpt) apply(cfg *sessionConfig) {
+        <span class="cov3" title="4">cfg.helloTimeout = time.Duration(o)
+</span>}
 
 // WithHelloTimeout sets the timeout for the hello handshake exchange.
 // If not set, DefaultHelloTimeout (30 seconds) is used.
 // Set to 0 to disable the timeout (not recommended).
-func WithHelloTimeout(d time.Duration) SessionOption <span class="cov3" title="4">{
-        return helloTimeoutOpt(d)
-}</span>
+func WithHelloTimeout(d time.Duration) SessionOption {
+        <span class="cov3" title="4">return helloTimeoutOpt(d)
+</span>}
 
 // Session is represents a netconf session to a one given device.
 type Session struct {
@@ -1506,20 +1506,20 @@ type Session struct {
         logger *slog.Logger
 }
 
-func newSession(transport transport.Transport, opts ...SessionOption) *Session <span class="cov8" title="56">{
-        cfg := sessionConfig{
+func newSession(transport transport.Transport, opts ...SessionOption) *Session {
+        <span class="cov8" title="56">cfg := sessionConfig{
                 clientCaps:   DefaultCapabilities,
                 logger:       slog.Default(),
                 helloTimeout: DefaultHelloTimeout,
-        }
+</span>        }
 
-        for _, opt := range opts </span><span class="cov6" title="16">{
-                opt.apply(&amp;cfg)
-        }</span>
+        <span class="cov8" title="56">for _, opt := range opts </span>{
+                <span class="cov6" title="16">opt.apply(&amp;cfg)
+</span>        }
 
         <span class="cov8" title="56">notifCtx, notifCancel := context.WithCancel(context.Background())
-
-        s := &amp;Session{
+</span>
+        <span class="cov8" title="56">s := &amp;Session{
                 tr:             transport,
                 closeTransport: sync.OnceValue(transport.Close),
                 clientCaps:     NewCapabilitySet(cfg.clientCaps...),
@@ -1532,26 +1532,26 @@ func newSession(transport transport.Transport, opts ...SessionOption) *Session <
                 notifCancel:    notifCancel,
                 logger:         cfg.logger,
                 helloTimeout:   cfg.helloTimeout,
-        }
-        return s</span>
+</span>        }
+        <span class="cov8" title="56">return s</span>
 }
 
 // NewSession will create a new Session with the given transport and open it with the
 // necessary hello messages.
-func NewSession(transport transport.Transport, opts ...SessionOption) (*Session, error) <span class="cov8" title="46">{
-        s := newSession(transport, opts...)
-
-        ctx := context.Background()
-        if s.helloTimeout &gt; 0 </span><span class="cov8" title="45">{
-                var cancel context.CancelFunc
+func NewSession(transport transport.Transport, opts ...SessionOption) (*Session, error) {
+        <span class="cov8" title="46">s := newSession(transport, opts...)
+</span>
+        <span class="cov8" title="46">ctx := context.Background()
+        if s.helloTimeout &gt; 0 </span>{
+                <span class="cov8" title="45">var cancel context.CancelFunc
                 ctx, cancel = context.WithTimeoutCause(ctx, s.helloTimeout, ErrHandshakeTimeout)
                 defer cancel()
-        }</span>
+</span>        }
 
-        <span class="cov8" title="46">if err := s.handshake(ctx); err != nil </span><span class="cov3" title="3">{
-                if closeErr := s.closeTransport(); closeErr != nil </span><span class="cov0" title="0">{
-                        s.logger.Warn("failed to close transport after handshake error", "error", closeErr)
-                }</span>
+        <span class="cov8" title="46">if err := s.handshake(ctx); err != nil </span>{
+                <span class="cov3" title="3">if closeErr := s.closeTransport(); closeErr != nil </span>{
+                        <span class="cov0" title="0">s.logger.Warn("failed to close transport after handshake error", "error", closeErr)
+</span>                }
                 <span class="cov3" title="3">return nil, err</span>
         }
 
@@ -1561,78 +1561,78 @@ func NewSession(transport transport.Transport, opts ...SessionOption) (*Session,
 }
 
 // handshake exchanges handshake messages and reports if there are any errors.
-func (s *Session) handshake(ctx context.Context) error <span class="cov8" title="50">{
+func (s *Session) handshake(ctx context.Context) error {
         // If context times out or is cancelled, close the transport to unblock
         // any pending read/write operations.
-        stop := context.AfterFunc(ctx, func() </span><span class="cov2" title="2">{
-                _ = s.closeTransport()
-        }</span>)
+        <span class="cov8" title="50">stop := context.AfterFunc(ctx, func() </span>{
+                <span class="cov2" title="2">_ = s.closeTransport()
+</span>        })
         <span class="cov8" title="50">defer stop()
-
-        clientMsg := Hello{
+</span>
+        <span class="cov8" title="50">clientMsg := Hello{
                 Capabilities: slices.Collect(s.clientCaps.All()),
-        }
+</span>        }
 
         // Handshake happens before sendLoop starts, so we write directly
-        w, err := s.tr.MsgWriter()
-        if err != nil </span><span class="cov0" title="0">{
-                if ctx.Err() != nil </span><span class="cov0" title="0">{
-                        return fmt.Errorf("hello handshake: %w", ctx.Err())
-                }</span>
+        <span class="cov8" title="50">w, err := s.tr.MsgWriter()
+        if err != nil </span>{
+                <span class="cov0" title="0">if ctx.Err() != nil </span>{
+                        <span class="cov0" title="0">return fmt.Errorf("hello handshake: %w", ctx.Err())
+</span>                }
                 <span class="cov0" title="0">return fmt.Errorf("failed to get hello message writer: %w", err)</span>
         }
 
-        <span class="cov8" title="50">if err := xml.NewEncoder(w).Encode(&amp;clientMsg); err != nil </span><span class="cov0" title="0">{
-                _ = w.Close()
-                if ctx.Err() != nil </span><span class="cov0" title="0">{
-                        return fmt.Errorf("hello handshake: %w", ctx.Err())
-                }</span>
+        <span class="cov8" title="50">if err := xml.NewEncoder(w).Encode(&amp;clientMsg); err != nil </span>{
+                <span class="cov0" title="0">_ = w.Close()
+                if ctx.Err() != nil </span>{
+                        <span class="cov0" title="0">return fmt.Errorf("hello handshake: %w", ctx.Err())
+</span>                }
                 <span class="cov0" title="0">return fmt.Errorf("failed to write hello message: %w", err)</span>
         }
 
-        <span class="cov8" title="50">if err := w.Close(); err != nil </span><span class="cov0" title="0">{
-                if ctx.Err() != nil </span><span class="cov0" title="0">{
-                        return fmt.Errorf("hello handshake: %w", ctx.Err())
-                }</span>
+        <span class="cov8" title="50">if err := w.Close(); err != nil </span>{
+                <span class="cov0" title="0">if ctx.Err() != nil </span>{
+                        <span class="cov0" title="0">return fmt.Errorf("hello handshake: %w", ctx.Err())
+</span>                }
                 <span class="cov0" title="0">return fmt.Errorf("failed to close hello message writer: %w", err)</span>
         }
 
         <span class="cov8" title="50">r, err := s.tr.MsgReader()
-        if err != nil </span><span class="cov2" title="2">{
-                if ctx.Err() != nil </span><span class="cov2" title="2">{
-                        return fmt.Errorf("hello handshake: %w", ctx.Err())
-                }</span>
+        if err != nil </span>{
+                <span class="cov2" title="2">if ctx.Err() != nil </span>{
+                        <span class="cov2" title="2">return fmt.Errorf("hello handshake: %w", ctx.Err())
+</span>                }
                 <span class="cov0" title="0">return fmt.Errorf("failed to get hello message reader: %w", err)</span>
         }
-        <span class="cov8" title="48">defer func() </span><span class="cov8" title="48">{
-                _ = r.Close()
-        }</span>()
+        <span class="cov8" title="48">defer func() </span>{
+                <span class="cov8" title="48">_ = r.Close()
+</span>        }()
 
         <span class="cov8" title="48">var serverMsg Hello
-        if err := xml.NewDecoder(r).Decode(&amp;serverMsg); err != nil </span><span class="cov2" title="2">{
-                if ctx.Err() != nil </span><span class="cov0" title="0">{
-                        return fmt.Errorf("hello handshake: %w", ctx.Err())
-                }</span>
+        if err := xml.NewDecoder(r).Decode(&amp;serverMsg); err != nil </span>{
+                <span class="cov2" title="2">if ctx.Err() != nil </span>{
+                        <span class="cov0" title="0">return fmt.Errorf("hello handshake: %w", ctx.Err())
+</span>                }
                 <span class="cov2" title="2">return fmt.Errorf("failed to read server hello message: %w", err)</span>
         }
 
-        <span class="cov8" title="46">if serverMsg.SessionID == 0 </span><span class="cov1" title="1">{
-                return fmt.Errorf("server did not return a session-id")
-        }</span>
+        <span class="cov8" title="46">if serverMsg.SessionID == 0 </span>{
+                <span class="cov1" title="1">return fmt.Errorf("server did not return a session-id")
+</span>        }
 
-        <span class="cov8" title="45">if len(serverMsg.Capabilities) == 0 </span><span class="cov1" title="1">{
-                return fmt.Errorf("server did not return any capabilities")
-        }</span>
+        <span class="cov8" title="45">if len(serverMsg.Capabilities) == 0 </span>{
+                <span class="cov1" title="1">return fmt.Errorf("server did not return any capabilities")
+</span>        }
 
         <span class="cov8" title="44">s.serverCaps = NewCapabilitySet(serverMsg.Capabilities...)
         s.sessionID = serverMsg.SessionID
-
+</span>
         // upgrade the transport if we are on a larger version and the transport
         // supports it.
-        if s.serverCaps.Has(CapNetConf11) &amp;&amp; s.clientCaps.Has(CapNetConf11) </span><span class="cov8" title="41">{
-                if upgrader, ok := s.tr.(interface{ Upgrade() }); ok </span><span class="cov1" title="1">{
-                        upgrader.Upgrade()
-                }</span>
+        <span class="cov8" title="44">if s.serverCaps.Has(CapNetConf11) &amp;&amp; s.clientCaps.Has(CapNetConf11) </span>{
+                <span class="cov8" title="41">if upgrader, ok := s.tr.(interface{ Upgrade() }); ok </span>{
+                        <span class="cov1" title="1">upgrader.Upgrade()
+</span>                }
         }
 
         <span class="cov8" title="44">return nil</span>
@@ -1640,33 +1640,33 @@ func (s *Session) handshake(ctx context.Context) error <span class="cov8" title=
 
 // SessionID returns the current session ID exchanged in the hello messages.
 // Will return 0 if there is no session ID.
-func (s *Session) SessionID() uint64 <span class="cov1" title="1">{
-        return s.sessionID
-}</span>
+func (s *Session) SessionID() uint64 {
+        <span class="cov1" title="1">return s.sessionID
+</span>}
 
 // ClientCaps will return the capabilities initialized with the session.
-func (s *Session) ClientCaps() *CapabilitySet <span class="cov4" title="5">{
-        return &amp;s.clientCaps
-}</span>
+func (s *Session) ClientCaps() *CapabilitySet {
+        <span class="cov4" title="5">return &amp;s.clientCaps
+</span>}
 
 // ServerCaps will return the capabilities returned by the server in
 // it's hello message.
-func (s *Session) ServerCaps() *CapabilitySet <span class="cov2" title="2">{
-        return &amp;s.serverCaps
-}</span>
+func (s *Session) ServerCaps() *CapabilitySet {
+        <span class="cov2" title="2">return &amp;s.serverCaps
+</span>}
 
 // startElement will walk though a xml.Decode until it finds a start element
 // and returns it.
-func startElement(d *xml.Decoder) (*xml.StartElement, error) <span class="cov8" title="57">{
-        for </span><span class="cov9" title="61">{
-                tok, err := d.Token()
-                if err != nil </span><span class="cov1" title="1">{
-                        return nil, err
-                }</span>
+func startElement(d *xml.Decoder) (*xml.StartElement, error) {
+        <span class="cov8" title="57">for </span>{
+                <span class="cov9" title="61">tok, err := d.Token()
+                if err != nil </span>{
+                        <span class="cov1" title="1">return nil, err
+</span>                }
 
-                <span class="cov9" title="60">if start, ok := tok.(xml.StartElement); ok </span><span class="cov8" title="56">{
-                        return &amp;start, nil
-                }</span>
+                <span class="cov9" title="60">if start, ok := tok.(xml.StartElement); ok </span>{
+                        <span class="cov8" title="56">return &amp;start, nil
+</span>                }
         }
 }
 
@@ -1690,22 +1690,22 @@ type msgReader struct {
         once sync.Once
 }
 
-func (r *msgReader) Close() error <span class="cov9" title="64">{
-        var err error
-        r.once.Do(func() </span><span class="cov8" title="54">{
-                err = r.closer.Close()
+func (r *msgReader) Close() error {
+        <span class="cov9" title="64">var err error
+        r.once.Do(func() </span>{
+                <span class="cov8" title="54">err = r.closer.Close()
                 close(r.done)
-        }</span>)
+</span>        })
         <span class="cov9" title="64">return err</span>
 }
 
 // queueSend queues a message for writing and waits for completion.
 // Returns an error if the write fails or context is cancelled.
-func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) error <span class="cov8" title="50">{
+func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) error {
         // Check if we're closed before attempting to send
-        select </span>{
-        case &lt;-s.closing:<span class="cov1" title="1">
-                return ErrClosed</span>
+        <span class="cov8" title="50">select </span>{
+        case &lt;-s.closing:
+                <span class="cov1" title="1">return ErrClosed</span>
         default:<span class="cov8" title="49"></span>
         }
 
@@ -1714,36 +1714,36 @@ func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) 
                 writeFn: marshal,
                 done:    done,
                 ctx:     ctx,
-        }
+</span>        }
 
-        select </span>{
-        case s.outQ &lt;- req:<span class="cov8" title="48">
+        <span class="cov8" title="49">select </span>{
+        case s.outQ &lt;- req:
                 // Successfully queued, wait for result
-                select </span>{
-                case err := &lt;-done:<span class="cov8" title="46">
-                        return err</span>
-                case &lt;-ctx.Done():<span class="cov2" title="2">
-                        return ctx.Err()</span>
+                <span class="cov8" title="47">select </span>{
+                case err := &lt;-done:
+                        <span class="cov8" title="46">return err</span>
+                case &lt;-ctx.Done():
+                        <span class="cov1" title="1">return ctx.Err()</span>
                 }
-        case &lt;-s.closing:<span class="cov0" title="0">
+        case &lt;-s.closing:
                 // Session is closing, stop accepting sends
-                return ErrClosed</span>
-        case &lt;-ctx.Done():<span class="cov1" title="1">
-                return ctx.Err()</span>
+                <span class="cov0" title="0">return ErrClosed</span>
+        case &lt;-ctx.Done():
+                <span class="cov2" title="2">return ctx.Err()</span>
         }
 }
 
 // sendMsg writes a message to the transport. Only one write is allowed at a time.
 // This method assumes it has exclusive access to MsgWriter().
-func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) <span class="cov8" title="46">{
-        w, err := s.tr.MsgWriter()
-        if err != nil </span><span class="cov2" title="2">{
-                return fmt.Errorf("failed to get message writer: %w", err)
-        }</span>
-        <span class="cov8" title="44">defer func() </span><span class="cov8" title="44">{
-                if closeErr := w.Close(); closeErr != nil &amp;&amp; err == nil </span><span class="cov0" title="0">{
-                        err = fmt.Errorf("failed to flush message: %w", closeErr)
-                }</span>
+func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) {
+        <span class="cov8" title="46">w, err := s.tr.MsgWriter()
+        if err != nil </span>{
+                <span class="cov2" title="2">return fmt.Errorf("failed to get message writer: %w", err)
+</span>        }
+        <span class="cov8" title="44">defer func() </span>{
+                <span class="cov8" title="44">if closeErr := w.Close(); closeErr != nil &amp;&amp; err == nil </span>{
+                        <span class="cov0" title="0">err = fmt.Errorf("failed to flush message: %w", closeErr)
+</span>                }
         }()
 
         <span class="cov8" title="44">return marshal(w)</span>
@@ -1751,14 +1751,14 @@ func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) <span class
 
 // sendLoop processes the outbound write queue, ensuring only one message
 // is written to the transport at a time.
-func (s *Session) sendLoop() <span class="cov8" title="43">{
-        defer close(s.sendDone)
-
-        for outMsg := range s.outQ </span><span class="cov8" title="48">{
+func (s *Session) sendLoop() {
+        <span class="cov8" title="43">defer close(s.sendDone)
+</span>
+        <span class="cov8" title="43">for outMsg := range s.outQ </span>{
                 // Check if context was cancelled while queued
-                select </span>{
-                case &lt;-outMsg.ctx.Done():<span class="cov2" title="2">
-                        outMsg.done &lt;- outMsg.ctx.Err()
+                <span class="cov8" title="47">select </span>{
+                case &lt;-outMsg.ctx.Done():
+                        <span class="cov1" title="1">outMsg.done &lt;- outMsg.ctx.Err()
                         continue</span>
                 default:<span class="cov8" title="46"></span>
                 }
@@ -1770,20 +1770,20 @@ func (s *Session) sendLoop() <span class="cov8" title="43">{
 
 // recvLoop is the main receive loop.  It runs concurrently to be able to handle
 // interleaved messages (like notifications).
-func (s *Session) recvLoop() <span class="cov8" title="43">{
+func (s *Session) recvLoop() {
         // buffer used to "peel" into the message enough to read the first element
         // (i.e &lt;rpc-reply&gt; or &lt;notification&gt;)
-        buf := make([]byte, 4096)
-        for </span><span class="cov10" title="97">{
-                if err := s.recvMsg(buf); err != nil </span><span class="cov8" title="43">{
+        <span class="cov8" title="43">buf := make([]byte, 4096)
+        for </span>{
+                <span class="cov10" title="97">if err := s.recvMsg(buf); err != nil </span>{
                         // Only log errors for unexpected failures (not graceful shutdown)
-                        select </span>{
+                        <span class="cov8" title="43">select </span>{
                         case &lt;-s.closing:<span class="cov5" title="10"></span>
                                 // Graceful shutdown, don't log
-                        default:<span class="cov7" title="33">
-                                if !errors.Is(err, io.EOF) </span><span class="cov1" title="1">{
-                                        s.logger.Error("failed to receive message", "error", err)
-                                }</span>
+                        default:
+                                <span class="cov7" title="33">if !errors.Is(err, io.EOF) </span>{
+                                        <span class="cov1" title="1">s.logger.Error("failed to receive message", "error", err)
+</span>                                }
                         }
                         <span class="cov8" title="43">break</span>
                 }
@@ -1791,101 +1791,101 @@ func (s *Session) recvLoop() <span class="cov8" title="43">{
 
         // Final cleanup when the loop exits
         <span class="cov8" title="43">s.mu.Lock()
-        for _, req := range s.reqs </span><span class="cov1" title="1">{
-                close(req.msg)
-        }</span>
+        for _, req := range s.reqs </span>{
+                <span class="cov1" title="1">close(req.msg)
+</span>        }
         <span class="cov8" title="43">s.mu.Unlock()
-
-        _ = s.closeTransport()
-
-        select </span>{
+</span>
+        <span class="cov8" title="43">_ = s.closeTransport()
+</span>
+        <span class="cov8" title="43">select </span>{
         case &lt;-s.closing:<span class="cov5" title="10"></span>
                 // Graceful shutdown
-        default:<span class="cov7" title="33">
-                s.logger.Warn("connection closed unexpectedly")</span>
+        default:
+                <span class="cov7" title="33">s.logger.Warn("connection closed unexpectedly")</span>
         }
 }
 
-func getMessageID(attrs []xml.Attr) string <span class="cov8" title="47">{
-        for _, attr := range attrs </span><span class="cov9" title="93">{
-                if attr.Name.Local == "message-id" </span><span class="cov8" title="45">{
-                        return attr.Value
-                }</span>
+func getMessageID(attrs []xml.Attr) string {
+        <span class="cov8" title="47">for _, attr := range attrs </span>{
+                <span class="cov9" title="93">if attr.Name.Local == "message-id" </span>{
+                        <span class="cov8" title="45">return attr.Value
+</span>                }
         }
         <span class="cov2" title="2">return ""</span>
 }
 
-func (s *Session) recvMsg(buf []byte) error <span class="cov10" title="97">{
-        r, err := s.tr.MsgReader()
-        if err != nil </span><span class="cov8" title="42">{
-                return err
-        }</span>
-        <span class="cov8" title="55">defer func() </span><span class="cov8" title="55">{
-                if err := r.Close(); err != nil </span><span class="cov0" title="0">{
-                        s.logger.Warn("failed to close message reader", "error", err)
-                }</span>
+func (s *Session) recvMsg(buf []byte) error {
+        <span class="cov10" title="97">r, err := s.tr.MsgReader()
+        if err != nil </span>{
+                <span class="cov8" title="42">return err
+</span>        }
+        <span class="cov8" title="55">defer func() </span>{
+                <span class="cov8" title="55">if err := r.Close(); err != nil </span>{
+                        <span class="cov0" title="0">s.logger.Warn("failed to close message reader", "error", err)
+</span>                }
         }()
 
         // 3. Peek/Read the start of the message
         <span class="cov8" title="55">n, err := r.Read(buf)
-        if err != nil &amp;&amp; !errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
-                return err
-        }</span>
+        if err != nil &amp;&amp; !errors.Is(err, io.EOF) </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
         <span class="cov8" title="55">chunk := buf[:n]
         decoder := xml.NewDecoder(bytes.NewReader(chunk))
-
-        startElem, err := startElement(decoder)
-        if err != nil </span><span class="cov0" title="0">{
-                return fmt.Errorf("failed to parse message start: %w", err)
-        }</span>
+</span>
+        <span class="cov8" title="55">startElem, err := startElement(decoder)
+        if err != nil </span>{
+                <span class="cov0" title="0">return fmt.Errorf("failed to parse message start: %w", err)
+</span>        }
 
         <span class="cov8" title="55">combinedReader := io.MultiReader(bytes.NewReader(chunk), r)
-
-        switch startElem.Name </span>{
-        case xml.Name{Space: NetconfNamespace, Local: "rpc-reply"}:<span class="cov8" title="45">
-                msgID := getMessageID(startElem.Attr)
-                if msgID == "" </span><span class="cov1" title="1">{
-                        s.logger.Warn("rpc-reply missing message-id")
+</span>
+        <span class="cov8" title="55">switch startElem.Name </span>{
+        case xml.Name{Space: NetconfNamespace, Local: "rpc-reply"}:
+                <span class="cov8" title="45">msgID := getMessageID(startElem.Attr)
+                if msgID == "" </span>{
+                        <span class="cov1" title="1">s.logger.Warn("rpc-reply missing message-id")
                         return nil // Continue loop
-                }</span>
+</span>                }
 
                 <span class="cov8" title="44">s.mu.Lock()
                 req, ok := s.reqs[msgID]
                 delete(s.reqs, msgID)
                 s.mu.Unlock()
-
-                if !ok </span><span class="cov1" title="1">{
-                        s.logger.Warn("unexpected rpc-reply", "message-id", msgID, "note", "possible timeout")
+</span>
+                <span class="cov8" title="44">if !ok </span>{
+                        <span class="cov1" title="1">s.logger.Warn("unexpected rpc-reply", "message-id", msgID, "note", "possible timeout")
                         return nil // Continue loop
-                }</span>
+</span>                }
 
                 <span class="cov8" title="43">readDone := make(chan struct{})
                 reader := &amp;msgReader{
                         Reader: combinedReader,
                         closer: r, // The raw transport reader
                         done:   readDone,
-                }
+</span>                }
 
-                select </span>{
+                <span class="cov8" title="43">select </span>{
                 case req.msg &lt;- &amp;Message{
                         reader:     reader,
                         messageID:  &amp;msgID,
                         Attributes: startElem.Attr,
-                }:<span class="cov8" title="43">
+                }:
                         // We wait for the user to call Close() on the replyReader.
-                        &lt;-readDone
+                        <span class="cov8" title="43">&lt;-readDone
                         return nil</span>
 
-                case &lt;-req.ctx.Done():<span class="cov0" title="0">
-                        return nil</span>
+                case &lt;-req.ctx.Done():
+                        <span class="cov0" title="0">return nil</span>
                 }
 
-        case xml.Name{Space: NotificationNamespace, Local: "notification"}:<span class="cov5" title="9">
-                if s.notifHandler == nil </span><span class="cov0" title="0">{
-                        s.logger.Warn("received notification but no handler configured")
+        case xml.Name{Space: NotificationNamespace, Local: "notification"}:
+                <span class="cov5" title="9">if s.notifHandler == nil </span>{
+                        <span class="cov0" title="0">s.logger.Warn("received notification but no handler configured")
                         return nil
-                }</span>
+</span>                }
 
                 // Create a reader for the notification that will close the transport reader
                 <span class="cov5" title="9">readDone := make(chan struct{})
@@ -1893,128 +1893,128 @@ func (s *Session) recvMsg(buf []byte) error <span class="cov10" title="97">{
                         Reader: combinedReader,
                         closer: r,
                         done:   readDone,
-                }
+</span>                }
 
                 // Call handler asynchronously to avoid blocking the receive loop
-                go s.handleNotification(reader, startElem.Attr)
-
+                <span class="cov5" title="9">go s.handleNotification(reader, startElem.Attr)
+</span>
                 // Wait for handler to finish reading/closing the message
-                &lt;-readDone
+                <span class="cov5" title="9">&lt;-readDone
                 return nil</span>
 
-        default:<span class="cov1" title="1">
-                return fmt.Errorf("netconf: unknown message type: %s", startElem.Name.Local)</span>
+        default:
+                <span class="cov1" title="1">return fmt.Errorf("netconf: unknown message type: %s", startElem.Name.Local)</span>
         }
 }
 
 // handleNotification invokes the notification handler asynchronously.
 // It ensures the message is properly closed and logs any errors from the handler.
-func (s *Session) handleNotification(reader *msgReader, attrs []xml.Attr) <span class="cov5" title="9">{
-        msg := &amp;Message{
+func (s *Session) handleNotification(reader *msgReader, attrs []xml.Attr) {
+        <span class="cov5" title="9">msg := &amp;Message{
                 reader:     reader,
                 Attributes: attrs,
-        }
+</span>        }
 
-        s.notifHandler.HandleNotification(s.notifCtx, msg)
-
+        <span class="cov5" title="9">s.notifHandler.HandleNotification(s.notifCtx, msg)
+</span>
         // Ensure the message is closed even if handler didn't close it
-        if err := msg.Close(); err != nil &amp;&amp; !errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
-                s.logger.Warn("failed to close notification message", "error", err)
-        }</span>
+        <span class="cov5" title="9">if err := msg.Close(); err != nil &amp;&amp; !errors.Is(err, io.EOF) </span>{
+                <span class="cov0" title="0">s.logger.Warn("failed to close notification message", "error", err)
+</span>        }
 }
 
-func (s *Session) nextMessageID() string <span class="cov8" title="55">{
-        return strconv.FormatUint(s.seq.Add(1), 10)
-}</span>
+func (s *Session) nextMessageID() string {
+        <span class="cov8" title="55">return strconv.FormatUint(s.seq.Add(1), 10)
+</span>}
 
 // Prepare will prepare the given rpc by assigning it a message-id if it
 // doesn't have one already.
-func (s *Session) Prepare(rpc *RPC) *RPC <span class="cov8" title="54">{
-        if rpc.MessageID == "" </span><span class="cov8" title="52">{
-                rpc = rpc.Clone()
+func (s *Session) Prepare(rpc *RPC) *RPC {
+        <span class="cov8" title="54">if rpc.MessageID == "" </span>{
+                <span class="cov8" title="52">rpc = rpc.Clone()
                 rpc.MessageID = s.nextMessageID()
-        }</span>
+</span>        }
 
         <span class="cov8" title="54">return rpc</span>
 }
 
 // Do will send the given rpc message and wait for the response message.
-func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) <span class="cov8" title="51">{
-        rpc = s.Prepare(rpc)
-
+func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
+        <span class="cov8" title="51">rpc = s.Prepare(rpc)
+</span>
         // Setup request/reply channel
-        ch := make(chan *Message, 1)
-
-        s.mu.Lock()
+        <span class="cov8" title="51">ch := make(chan *Message, 1)
+</span>
+        <span class="cov8" title="51">s.mu.Lock()
         _, ok := s.reqs[rpc.MessageID]
-        if ok </span><span class="cov1" title="1">{
-                s.mu.Unlock()
+        if ok </span>{
+                <span class="cov1" title="1">s.mu.Unlock()
                 return nil, fmt.Errorf("rpc with message-id %q is already pending", rpc.MessageID)
-        }</span>
+</span>        }
 
         <span class="cov8" title="50">s.reqs[rpc.MessageID] = &amp;pendingResp{
                 msg: ch,
                 ctx: ctx,
-        }
-        s.mu.Unlock()
-
+</span>        }
+        <span class="cov8" title="50">s.mu.Unlock()
+</span>
         // Cleanup if context triggers before send/recv
-        defer func() </span><span class="cov8" title="50">{
-                s.mu.Lock()
+        <span class="cov8" title="50">defer func() </span>{
+                <span class="cov8" title="50">s.mu.Lock()
                 delete(s.reqs, rpc.MessageID)
                 s.mu.Unlock()
-        }</span>()
+</span>        }()
 
         // Send through the queue - marshal function avoids buffer allocation
-        <span class="cov8" title="50">if err := s.queueSend(ctx, func(w io.Writer) error </span><span class="cov8" title="44">{
-                return xml.NewEncoder(w).Encode(rpc)
-        }</span>); err != nil <span class="cov4" title="6">{
-                return nil, err
-        }</span>
+        <span class="cov8" title="50">if err := s.queueSend(ctx, func(w io.Writer) error </span>{
+                <span class="cov8" title="44">return xml.NewEncoder(w).Encode(rpc)
+</span>        }); err != nil {
+                <span class="cov4" title="6">return nil, err
+</span>        }
 
         // Wait for the response
         <span class="cov8" title="44">select </span>{
-        case resp, ok := &lt;-ch:<span class="cov8" title="44">
-                if !ok </span><span class="cov1" title="1">{
-                        return nil, ErrClosed
-                }</span>
+        case resp, ok := &lt;-ch:
+                <span class="cov8" title="44">if !ok </span>{
+                        <span class="cov1" title="1">return nil, ErrClosed
+</span>                }
                 <span class="cov8" title="43">return resp, nil</span>
-        case &lt;-ctx.Done():<span class="cov0" title="0">
-                return nil, ctx.Err()</span>
+        case &lt;-ctx.Done():
+                <span class="cov0" title="0">return nil, ctx.Err()</span>
         }
 }
 
 // Exec issues a rpc message with `op` as the body and decodes the response into
 // a pointer at `reply`. The Reply must include the full &lt;rpc-reply&gt; structure.
-func (s *Session) Exec(ctx context.Context, op any, reply any) error <span class="cov4" title="5">{
-        rpc := NewRPC(op)
+func (s *Session) Exec(ctx context.Context, op any, reply any) error {
+        <span class="cov4" title="5">rpc := NewRPC(op)
         msg, err := s.Do(ctx, rpc)
-        if err != nil </span><span class="cov1" title="1">{
-                return err
-        }</span>
-        <span class="cov3" title="4">defer func() </span><span class="cov3" title="4">{
-                _ = msg.Close()
-        }</span>()
+        if err != nil </span>{
+                <span class="cov1" title="1">return err
+</span>        }
+        <span class="cov3" title="4">defer func() </span>{
+                <span class="cov3" title="4">_ = msg.Close()
+</span>        }()
 
         <span class="cov3" title="4">raw, err := io.ReadAll(msg)
-        if err != nil </span><span class="cov0" title="0">{
-                return fmt.Errorf("failed to read reply: %w", err)
-        }</span>
+        if err != nil </span>{
+                <span class="cov0" title="0">return fmt.Errorf("failed to read reply: %w", err)
+</span>        }
 
         <span class="cov3" title="4">var rpcReply RPCReply
-        if err := xml.Unmarshal(raw, &amp;rpcReply); err != nil </span><span class="cov0" title="0">{
-                return fmt.Errorf("failed to parse rpc-reply: %w", err)
-        }</span>
+        if err := xml.Unmarshal(raw, &amp;rpcReply); err != nil </span>{
+                <span class="cov0" title="0">return fmt.Errorf("failed to parse rpc-reply: %w", err)
+</span>        }
         // filter out warnings
         <span class="cov3" title="4">rpcErrors := rpcReply.RPCErrors.Filter(SevError)
-        if len(rpcErrors) &gt; 0 </span><span class="cov1" title="1">{
-                return rpcErrors
-        }</span>
+        if len(rpcErrors) &gt; 0 </span>{
+                <span class="cov1" title="1">return rpcErrors
+</span>        }
 
-        <span class="cov3" title="3">if reply != nil </span><span class="cov1" title="1">{
-                if err := xml.Unmarshal(raw, reply); err != nil </span><span class="cov0" title="0">{
-                        return fmt.Errorf("failed to decode response: %w", err)
-                }</span>
+        <span class="cov3" title="3">if reply != nil </span>{
+                <span class="cov1" title="1">if err := xml.Unmarshal(raw, reply); err != nil </span>{
+                        <span class="cov0" title="0">return fmt.Errorf("failed to decode response: %w", err)
+</span>                }
         }
 
         <span class="cov3" title="3">return nil</span>
@@ -2022,46 +2022,46 @@ func (s *Session) Exec(ctx context.Context, op any, reply any) error <span class
 
 // Close will gracefully close the sessions first by sending a `close-session`
 // operation to the remote and then closing the underlying transport
-func (s *Session) Close(ctx context.Context) error <span class="cov5" title="11">{
-        var closeErr error
-
-        s.closeOnce.Do(func() </span><span class="cov5" title="11">{
+func (s *Session) Close(ctx context.Context) error {
+        <span class="cov5" title="11">var closeErr error
+</span>
+        <span class="cov5" title="11">s.closeOnce.Do(func() </span>{
                 // Cancel notification context to signal handlers to stop
-                s.notifCancel()
-
-                type closeSession struct {
+                <span class="cov5" title="11">s.notifCancel()
+</span>
+                <span class="cov5" title="11">type closeSession struct {
                         XMLName xml.Name `xml:"close-session"`
-                }
+</span>                }
 
                 // This may fail so save the error but still close the underlying transport.
-                req := NewRPC(&amp;closeSession{})
+                <span class="cov5" title="11">req := NewRPC(&amp;closeSession{})
                 resp, _ := s.Do(ctx, req)
-                if resp != nil </span><span class="cov5" title="10">{
-                        _ = resp.Close()
-                }</span>
+                if resp != nil </span>{
+                        <span class="cov5" title="10">_ = resp.Close()
+</span>                }
 
                 // Signal session is closing - this stops new sends from being queued
                 <span class="cov5" title="11">close(s.closing)
-
+</span>
                 // Now safe to close outQ since no new sends can reach it
-                close(s.outQ)
-
+                <span class="cov5" title="11">close(s.outQ)
+</span>
                 // Wait for sendLoop to exit
-                select </span>{
+                <span class="cov5" title="11">select </span>{
                 case &lt;-s.sendDone:<span class="cov5" title="11"></span>
                         // sendLoop finished cleanly
-                case &lt;-ctx.Done():<span class="cov0" title="0">
+                case &lt;-ctx.Done():
                         // Context expired - close transport immediately
-                        s.logger.Warn("close context expired before sendLoop finished", "error", ctx.Err())</span>
+                        <span class="cov0" title="0">s.logger.Warn("close context expired before sendLoop finished", "error", ctx.Err())</span>
                 }
 
                 // Close the connection and ignore errors if the remote side hung up first.
                 <span class="cov5" title="11">if err := s.closeTransport(); err != nil &amp;&amp;
                         !errors.Is(err, net.ErrClosed) &amp;&amp;
                         !errors.Is(err, io.EOF) &amp;&amp;
-                        !errors.Is(err, syscall.EPIPE) </span><span class="cov2" title="2">{
-                        closeErr = err
-                }</span>
+                        !errors.Is(err, syscall.EPIPE) </span>{
+                        <span class="cov2" title="2">closeErr = err
+</span>                }
         })
 
         <span class="cov5" title="11">return closeErr</span>
@@ -2104,67 +2104,67 @@ type Transport struct {
 
 // NewTransport creates a new test Transport with a handler function.
 // The handler is called synchronously for each client write.
-func NewTransport(handler RequestHandler) *Transport <span class="cov9" title="5">{
-        return &amp;Transport{
+func NewTransport(handler RequestHandler) *Transport {
+        <span class="cov9" title="5">return &amp;Transport{
                 handler:  handler,
                 msgReady: make(chan struct{}, 1),
-        }
-}</span>
+</span>        }
+}
 
-func (t *Transport) MsgReader() (io.ReadCloser, error) <span class="cov10" title="6">{
-        for </span><span class="cov10" title="6">{
-                t.mu.Lock()
-                if t.closed </span><span class="cov0" title="0">{
-                        t.mu.Unlock()
+func (t *Transport) MsgReader() (io.ReadCloser, error) {
+        <span class="cov10" title="6">for </span>{
+                <span class="cov10" title="6">t.mu.Lock()
+                if t.closed </span>{
+                        <span class="cov0" title="0">t.mu.Unlock()
                         return nil, io.EOF
-                }</span>
+</span>                }
 
-                <span class="cov10" title="6">if t.activeReader </span><span class="cov4" title="2">{
-                        t.mu.Unlock()
+                <span class="cov10" title="6">if t.activeReader </span>{
+                        <span class="cov4" title="2">t.mu.Unlock()
                         return nil, transport.ErrStreamBusy
-                }</span>
+</span>                }
 
-                <span class="cov7" title="4">if len(t.msgs) &gt; 0 </span><span class="cov7" title="4">{
-                        msg := t.msgs[0]
+                <span class="cov7" title="4">if len(t.msgs) &gt; 0 </span>{
+                        <span class="cov7" title="4">msg := t.msgs[0]
                         t.msgs = t.msgs[1:]
                         t.activeReader = true
                         t.mu.Unlock()
                         return &amp;testReader{tt: t, r: strings.NewReader(msg)}, nil
-                }</span>
+</span>                }
                 <span class="cov0" title="0">t.mu.Unlock()
-
+</span>
                 // Wait for messages or close
-                &lt;-t.msgReady</span>
+                <span class="cov0" title="0">&lt;-t.msgReady</span>
         }
 }
 
-func (t *Transport) MsgWriter() (io.WriteCloser, error) <span class="cov10" title="6">{
-        t.mu.Lock()
+func (t *Transport) MsgWriter() (io.WriteCloser, error) {
+        <span class="cov10" title="6">t.mu.Lock()
         defer t.mu.Unlock()
+</span>
+        <span class="cov10" title="6">if t.closed </span>{
+                <span class="cov0" title="0">return nil, io.EOF
+</span>        }
 
-        if t.closed </span><span class="cov0" title="0">{
-                return nil, io.EOF
-        }</span>
-
-        <span class="cov10" title="6">if t.activeWriter </span><span class="cov4" title="2">{
-                return nil, transport.ErrStreamBusy
-        }</span>
+        <span class="cov10" title="6">if t.activeWriter </span>{
+                <span class="cov4" title="2">return nil, transport.ErrStreamBusy
+</span>        }
 
         <span class="cov7" title="4">t.activeWriter = true
         return &amp;testWriter{tt: t, buf: &amp;bytes.Buffer{}}, nil</span>
 }
 
-func (t *Transport) Close() error <span class="cov0" title="0">{
-        t.mu.Lock()
+func (t *Transport) Close() error {
+        <span class="cov0" title="0">t.mu.Lock()
         defer t.mu.Unlock()
-
-        if t.closed </span><span class="cov0" title="0">{
-                return nil
-        }</span>
+</span>
+        <span class="cov0" title="0">if t.closed </span>{
+                <span class="cov0" title="0">return nil
+</span>        }
         <span class="cov0" title="0">t.closed = true
-
+</span>
         // Signal any waiting readers
-        select </span>{
+        <span class="cov0" title="0">select </span>{
         case t.msgReady &lt;- struct{}{}:<span class="cov0" title="0"></span>
         default:<span class="cov0" title="0"></span>
         }
@@ -2172,13 +2172,13 @@ func (t *Transport) Close() error <span class="cov0" title="0">{
 }
 
 // addResponses adds messages to the read queue (called internally after write)
-func (t *Transport) addResponses(msgs []string) <span class="cov9" title="5">{
-        t.mu.Lock()
+func (t *Transport) addResponses(msgs []string) {
+        <span class="cov9" title="5">t.mu.Lock()
         t.msgs = append(t.msgs, msgs...)
         t.mu.Unlock()
-
+</span>
         // Signal that messages are ready
-        select </span>{
+        <span class="cov9" title="5">select </span>{
         case t.msgReady &lt;- struct{}{}:<span class="cov7" title="4"></span>
         default:<span class="cov1" title="1"></span>
         }
@@ -2186,46 +2186,46 @@ func (t *Transport) addResponses(msgs []string) <span class="cov9" title="5">{
 
 // Push queues unsolicited messages (like notifications) for reading.
 // These messages are delivered independently of any request/response flow.
-func (t *Transport) Push(msgs ...string) <span class="cov4" title="2">{
-        t.addResponses(msgs)
-}</span>
+func (t *Transport) Push(msgs ...string) {
+        <span class="cov4" title="2">t.addResponses(msgs)
+</span>}
 
 // Outputs returns the messages the client sent to the server.
-func (t *Transport) Outputs() []string <span class="cov1" title="1">{
-        t.mu.Lock()
+func (t *Transport) Outputs() []string {
+        <span class="cov1" title="1">t.mu.Lock()
         defer t.mu.Unlock()
         return slices.Clone(t.outputs)
-}</span>
+</span>}
 
 // Closed returns whether the transport has been closed.
-func (t *Transport) Closed() bool <span class="cov0" title="0">{
-        t.mu.Lock()
+func (t *Transport) Closed() bool {
+        <span class="cov0" title="0">t.mu.Lock()
         defer t.mu.Unlock()
         return t.closed
-}</span>
+</span>}
 
 type testReader struct {
         tt *Transport
         r  *strings.Reader
 }
 
-func (tr *testReader) Read(p []byte) (int, error) <span class="cov4" title="2">{
-        tr.tt.mu.Lock()
+func (tr *testReader) Read(p []byte) (int, error) {
+        <span class="cov4" title="2">tr.tt.mu.Lock()
         closed := tr.tt.closed
         tr.tt.mu.Unlock()
-
-        if closed </span><span class="cov0" title="0">{
-                return 0, io.EOF
-        }</span>
+</span>
+        <span class="cov4" title="2">if closed </span>{
+                <span class="cov0" title="0">return 0, io.EOF
+</span>        }
         <span class="cov4" title="2">return tr.r.Read(p)</span>
 }
 
-func (tr *testReader) Close() error <span class="cov7" title="4">{
-        tr.tt.mu.Lock()
+func (tr *testReader) Close() error {
+        <span class="cov7" title="4">tr.tt.mu.Lock()
         tr.tt.activeReader = false
         tr.tt.mu.Unlock()
         return nil
-}</span>
+</span>}
 
 type testWriter struct {
         tt     *Transport
@@ -2233,22 +2233,22 @@ type testWriter struct {
         closed bool
 }
 
-func (w *testWriter) Write(p []byte) (int, error) <span class="cov1" title="1">{
-        w.tt.mu.Lock()
+func (w *testWriter) Write(p []byte) (int, error) {
+        <span class="cov1" title="1">w.tt.mu.Lock()
         defer w.tt.mu.Unlock()
-
-        if w.tt.closed || w.closed </span><span class="cov0" title="0">{
-                return 0, io.EOF
-        }</span>
+</span>
+        <span class="cov1" title="1">if w.tt.closed || w.closed </span>{
+                <span class="cov0" title="0">return 0, io.EOF
+</span>        }
         <span class="cov1" title="1">return w.buf.Write(p)</span>
 }
 
-func (w *testWriter) Close() error <span class="cov7" title="4">{
-        w.tt.mu.Lock()
-        if w.closed </span><span class="cov0" title="0">{
-                w.tt.mu.Unlock()
+func (w *testWriter) Close() error {
+        <span class="cov7" title="4">w.tt.mu.Lock()
+        if w.closed </span>{
+                <span class="cov0" title="0">w.tt.mu.Unlock()
                 return nil
-        }</span>
+</span>        }
         <span class="cov7" title="4">w.closed = true
         w.tt.activeWriter = false // Release the writer lock
         msg := w.buf.String()
@@ -2256,29 +2256,29 @@ func (w *testWriter) Close() error <span class="cov7" title="4">{
         handler := w.tt.handler
         closed := w.tt.closed
         w.tt.mu.Unlock()
-
+</span>
         // Call handler synchronously and queue responses
-        if handler != nil &amp;&amp; !closed </span><span class="cov6" title="3">{
-                if responses := handler(msg); len(responses) &gt; 0 </span><span class="cov6" title="3">{
-                        w.tt.addResponses(responses)
-                }</span>
+        <span class="cov7" title="4">if handler != nil &amp;&amp; !closed </span>{
+                <span class="cov6" title="3">if responses := handler(msg); len(responses) &gt; 0 </span>{
+                        <span class="cov6" title="3">w.tt.addResponses(responses)
+</span>                }
         }
         <span class="cov7" title="4">return nil</span>
 }
 
 // ExtractMessageID extracts the message-id attribute from an XML message.
-func ExtractMessageID(msg string) string <span class="cov0" title="0">{
-        decoder := xml.NewDecoder(strings.NewReader(msg))
-        for </span><span class="cov0" title="0">{
-                tok, err := decoder.Token()
-                if err != nil </span><span class="cov0" title="0">{
-                        return ""
-                }</span>
-                <span class="cov0" title="0">if start, ok := tok.(xml.StartElement); ok </span><span class="cov0" title="0">{
-                        for _, attr := range start.Attr </span><span class="cov0" title="0">{
-                                if attr.Name.Local == "message-id" </span><span class="cov0" title="0">{
-                                        return attr.Value
-                                }</span>
+func ExtractMessageID(msg string) string {
+        <span class="cov0" title="0">decoder := xml.NewDecoder(strings.NewReader(msg))
+        for </span>{
+                <span class="cov0" title="0">tok, err := decoder.Token()
+                if err != nil </span>{
+                        <span class="cov0" title="0">return ""
+</span>                }
+                <span class="cov0" title="0">if start, ok := tok.(xml.StartElement); ok </span>{
+                        <span class="cov0" title="0">for _, attr := range start.Attr </span>{
+                                <span class="cov0" title="0">if attr.Name.Local == "message-id" </span>{
+                                        <span class="cov0" title="0">return attr.Value
+</span>                                }
                         }
                         <span class="cov0" title="0">return ""</span>
                 }
@@ -2286,14 +2286,14 @@ func ExtractMessageID(msg string) string <span class="cov0" title="0">{
 }
 
 // Reply creates an rpc-reply with the given message-id and body.
-func Reply(msgID, body string) string <span class="cov0" title="0">{
-        return `&lt;rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="` + msgID + `"&gt;` + body + `&lt;/rpc-reply&gt;`
-}</span>
+func Reply(msgID, body string) string {
+        <span class="cov0" title="0">return `&lt;rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="` + msgID + `"&gt;` + body + `&lt;/rpc-reply&gt;`
+</span>}
 
 // OKReply creates an rpc-reply with &lt;ok/&gt; for the given message-id.
-func OKReply(msgID string) string <span class="cov0" title="0">{
-        return Reply(msgID, "&lt;ok/&gt;")
-}</span>
+func OKReply(msgID string) string {
+        <span class="cov0" title="0">return Reply(msgID, "&lt;ok/&gt;")
+</span>}
 </pre>
 		
 		<pre class="file" id="file9" style="display: none">package transport
@@ -2331,14 +2331,14 @@ type Framer struct {
 }
 
 // NewFramer return a new Framer to be used against the given io.Reader and io.Writer.
-func NewFramer(r io.Reader, w io.Writer) *Framer <span class="cov0" title="0">{
-        return &amp;Framer{
+func NewFramer(r io.Reader, w io.Writer) *Framer {
+        <span class="cov0" title="0">return &amp;Framer{
                 r:  r,
                 w:  w,
                 br: bufio.NewReader(r),
                 bw: bufio.NewWriter(w),
-        }
-}</span>
+</span>        }
+}
 
 // DebugCapture will copy all *framed* input/output to the the given
 // `io.Writers` for sent or recv data.  Either sent of recv can be nil to not
@@ -2346,89 +2346,89 @@ func NewFramer(r io.Reader, w io.Writer) *Framer <span class="cov0" title="0">{
 // for debugging.
 //
 // This needs to be called before `MsgReader` or `MsgWriter`.
-func (f *Framer) DebugCapture(input, output io.Writer) <span class="cov0" title="0">{
-        f.mu.Lock()
+func (f *Framer) DebugCapture(input, output io.Writer) {
+        <span class="cov0" title="0">f.mu.Lock()
         defer f.mu.Unlock()
-
-        if f.activeReader ||
+</span>
+        <span class="cov0" title="0">if f.activeReader ||
                 f.activeWriter ||
                 f.bw.Buffered() &gt; 0 ||
-                f.br.Buffered() &gt; 0 </span><span class="cov0" title="0">{
-                panic("debug capture added with active reader or writer")</span>
+                f.br.Buffered() &gt; 0 </span>{
+                <span class="cov0" title="0">panic("debug capture added with active reader or writer")</span>
         }
 
-        <span class="cov0" title="0">if input != nil </span><span class="cov0" title="0">{
-                f.br = bufio.NewReader(io.TeeReader(f.r, input))
-        }</span>
+        <span class="cov0" title="0">if input != nil </span>{
+                <span class="cov0" title="0">f.br = bufio.NewReader(io.TeeReader(f.r, input))
+</span>        }
 
-        <span class="cov0" title="0">if output != nil </span><span class="cov0" title="0">{
-                f.bw = bufio.NewWriter(io.MultiWriter(f.w, output))
-        }</span>
+        <span class="cov0" title="0">if output != nil </span>{
+                <span class="cov0" title="0">f.bw = bufio.NewWriter(io.MultiWriter(f.w, output))
+</span>        }
 }
 
 // Upgrade will cause the Framer to switch from End-of-Message framing to
 // Chunked framing.  This is usually called after netconf exchanged the hello
 // messages.
-func (f *Framer) Upgrade() <span class="cov0" title="0">{
-        f.mu.Lock()
+func (f *Framer) Upgrade() {
+        <span class="cov0" title="0">f.mu.Lock()
         defer f.mu.Unlock()
         f.chunkFraming = true
-}</span>
+</span>}
 
-func (f *Framer) closeReader() <span class="cov5" title="34">{
-        if f == nil </span><span class="cov5" title="34">{
-                return
-        }</span>
+func (f *Framer) closeReader() {
+        <span class="cov5" title="34">if f == nil </span>{
+                <span class="cov5" title="34">return
+</span>        }
         <span class="cov0" title="0">f.mu.Lock()
         defer f.mu.Unlock()
         f.activeReader = false</span>
 }
 
-func (f *Framer) closeWriter() <span class="cov1" title="2">{
-        if f == nil </span><span class="cov1" title="2">{
-                return
-        }</span>
+func (f *Framer) closeWriter() {
+        <span class="cov1" title="2">if f == nil </span>{
+                <span class="cov1" title="2">return
+</span>        }
         <span class="cov0" title="0">f.mu.Lock()
         defer f.mu.Unlock()
         f.activeWriter = false</span>
 }
 
-func (f *Framer) MsgReader() (io.ReadCloser, error) <span class="cov0" title="0">{
-        f.mu.Lock()
+func (f *Framer) MsgReader() (io.ReadCloser, error) {
+        <span class="cov0" title="0">f.mu.Lock()
         defer f.mu.Unlock()
-
-        if f.activeReader </span><span class="cov0" title="0">{
-                return nil, ErrStreamBusy
-        }</span>
+</span>
+        <span class="cov0" title="0">if f.activeReader </span>{
+                <span class="cov0" title="0">return nil, ErrStreamBusy
+</span>        }
         <span class="cov0" title="0">f.activeReader = true
-
-        if f.chunkFraming </span><span class="cov0" title="0">{
-                return &amp;chunkedReader{
+</span>
+        <span class="cov0" title="0">if f.chunkFraming </span>{
+                <span class="cov0" title="0">return &amp;chunkedReader{
                         r: f.br,
                         f: f,
                 }, nil
-        }</span>
+</span>        }
         <span class="cov0" title="0">return &amp;markedReader{
                 r: f.br,
                 f: f,
         }, nil</span>
 }
 
-func (f *Framer) MsgWriter() (io.WriteCloser, error) <span class="cov0" title="0">{
-        f.mu.Lock()
+func (f *Framer) MsgWriter() (io.WriteCloser, error) {
+        <span class="cov0" title="0">f.mu.Lock()
         defer f.mu.Unlock()
-
-        if f.activeWriter </span><span class="cov0" title="0">{
-                return nil, ErrStreamBusy
-        }</span>
+</span>
+        <span class="cov0" title="0">if f.activeWriter </span>{
+                <span class="cov0" title="0">return nil, ErrStreamBusy
+</span>        }
         <span class="cov0" title="0">f.activeWriter = true
-
-        if f.chunkFraming </span><span class="cov0" title="0">{
-                return &amp;chunkedWriter{
+</span>
+        <span class="cov0" title="0">if f.chunkFraming </span>{
+                <span class="cov0" title="0">return &amp;chunkedWriter{
                         w: f.bw,
                         f: f,
                 }, nil
-        }</span>
+</span>        }
         <span class="cov0" title="0">return &amp;markedWriter{
                 w: f.bw,
                 f: f,
@@ -2454,175 +2454,175 @@ type chunkedReader struct {
         eof       bool
 }
 
-func (r *chunkedReader) readHeader() (uint32, error) <span class="cov6" title="59">{
+func (r *chunkedReader) readHeader() (uint32, error) {
         // Peek at marker to check for "\n#"
-        marker, err := r.r.Peek(4)
-        if err != nil </span><span class="cov4" title="12">{
-                if errors.Is(err, io.EOF) </span><span class="cov4" title="12">{
-                        return 0, io.ErrUnexpectedEOF
-                }</span>
+        <span class="cov6" title="59">marker, err := r.r.Peek(4)
+        if err != nil </span>{
+                <span class="cov4" title="12">if errors.Is(err, io.EOF) </span>{
+                        <span class="cov4" title="12">return 0, io.ErrUnexpectedEOF
+</span>                }
                 <span class="cov0" title="0">return 0, err</span>
         }
 
-        <span class="cov6" title="47">if marker[0] != '\n' || marker[1] != '#' </span><span class="cov4" title="10">{
-                return 0, ErrMalformedChunk
-        }</span>
+        <span class="cov6" title="47">if marker[0] != '\n' || marker[1] != '#' </span>{
+                <span class="cov4" title="10">return 0, ErrMalformedChunk
+</span>        }
 
-        <span class="cov6" title="37">if marker[2] == '#' &amp;&amp; marker[3] == '\n' </span><span class="cov4" title="9">{
+        <span class="cov6" title="37">if marker[2] == '#' &amp;&amp; marker[3] == '\n' </span>{
                 // Discard the end-of-chunks marker
-                if _, err := r.r.Discard(4); err != nil </span><span class="cov0" title="0">{
-                        return 0, err
-                }</span>
+                <span class="cov4" title="9">if _, err := r.r.Discard(4); err != nil </span>{
+                        <span class="cov0" title="0">return 0, err
+</span>                }
 
                 <span class="cov4" title="9">return 0, nil</span> // Signal end of message with 0 chunk size
         }
 
         // Discard the "\n#" preamble
-        <span class="cov5" title="28">if _, err := r.r.Discard(2); err != nil </span><span class="cov0" title="0">{
-                return 0, err
-        }</span>
+        <span class="cov5" title="28">if _, err := r.r.Discard(2); err != nil </span>{
+                <span class="cov0" title="0">return 0, err
+</span>        }
 
         <span class="cov5" title="28">line, err := r.r.ReadSlice('\n')
-        if err != nil </span><span class="cov1" title="1">{
-                if err == io.EOF </span><span class="cov1" title="1">{
-                        return 0, io.ErrUnexpectedEOF
-                }</span>
+        if err != nil </span>{
+                <span class="cov1" title="1">if err == io.EOF </span>{
+                        <span class="cov1" title="1">return 0, io.ErrUnexpectedEOF
+</span>                }
                 // ReadSlice returns err if '\n' is missing (EOF or buffer full)
                 <span class="cov0" title="0">return 0, err</span>
         }
 
         // Cut off the '\n' from the end for parsing
         <span class="cov5" title="27">digits := line[:len(line)-1]
-
+</span>
         // If the line was just "\n", digits is empty (chunks must have size)
-        if len(digits) == 0 </span><span class="cov0" title="0">{
-                return 0, ErrMalformedChunk
-        }</span>
+        <span class="cov5" title="27">if len(digits) == 0 </span>{
+                <span class="cov0" title="0">return 0, ErrMalformedChunk
+</span>        }
 
         <span class="cov5" title="27">var chunkSize uint32
-        for _, c := range digits </span><span class="cov7" title="82">{
-                if c &lt; '0' || c &gt; '9' </span><span class="cov2" title="4">{
-                        return 0, ErrMalformedChunk
-                }</span>
+        for _, c := range digits </span>{
+                <span class="cov7" title="82">if c &lt; '0' || c &gt; '9' </span>{
+                        <span class="cov2" title="4">return 0, ErrMalformedChunk
+</span>                }
 
-                <span class="cov7" title="78">if chunkSize &gt; math.MaxUint32/10 </span><span class="cov1" title="1">{
-                        return 0, ErrMalformedChunk
-                }</span>
+                <span class="cov7" title="78">if chunkSize &gt; math.MaxUint32/10 </span>{
+                        <span class="cov1" title="1">return 0, ErrMalformedChunk
+</span>                }
                 <span class="cov7" title="77">chunkSize = chunkSize * 10
-
-                digit := uint32(c - '0')
-                if chunkSize &gt; math.MaxUint32-digit </span><span class="cov2" title="3">{
-                        return 0, ErrMalformedChunk
-                }</span>
+</span>
+                <span class="cov7" title="77">digit := uint32(c - '0')
+                if chunkSize &gt; math.MaxUint32-digit </span>{
+                        <span class="cov2" title="3">return 0, ErrMalformedChunk
+</span>                }
                 <span class="cov7" title="74">chunkSize += digit</span>
         }
 
-        <span class="cov5" title="19">if chunkSize == 0 </span><span class="cov2" title="4">{
-                return 0, ErrMalformedChunk
-        }</span>
+        <span class="cov5" title="19">if chunkSize == 0 </span>{
+                <span class="cov2" title="4">return 0, ErrMalformedChunk
+</span>        }
 
         <span class="cov4" title="15">return chunkSize, nil</span>
 }
 
-func (r *chunkedReader) Read(p []byte) (int, error) <span class="cov4" title="16">{
-        if r.r == nil </span><span class="cov0" title="0">{
-                return 0, ErrInvalidIO
-        }</span>
+func (r *chunkedReader) Read(p []byte) (int, error) {
+        <span class="cov4" title="16">if r.r == nil </span>{
+                <span class="cov0" title="0">return 0, ErrInvalidIO
+</span>        }
 
-        <span class="cov4" title="16">if len(p) &gt; maxChunkSize </span><span class="cov0" title="0">{
-                p = p[:maxChunkSize]
-        }</span>
+        <span class="cov4" title="16">if len(p) &gt; maxChunkSize </span>{
+                <span class="cov0" title="0">p = p[:maxChunkSize]
+</span>        }
 
         // If we have no bytes left in the current chunk, we must read a new header
-        <span class="cov4" title="16">if r.chunkLeft &lt;= 0 </span><span class="cov4" title="16">{
-                chunkSize, err := r.readHeader()
-                if err != nil </span><span class="cov3" title="6">{
-                        return 0, err
-                }</span>
+        <span class="cov4" title="16">if r.chunkLeft &lt;= 0 </span>{
+                <span class="cov4" title="16">chunkSize, err := r.readHeader()
+                if err != nil </span>{
+                        <span class="cov3" title="6">return 0, err
+</span>                }
 
                 // Zero chunk size indicates "End of Chunks" (\n##\n)
-                <span class="cov4" title="10">if chunkSize == 0 </span><span class="cov2" title="4">{
-                        r.eof = true
+                <span class="cov4" title="10">if chunkSize == 0 </span>{
+                        <span class="cov2" title="4">r.eof = true
                         return 0, io.EOF
-                }</span>
+</span>                }
                 <span class="cov3" title="6">r.chunkLeft = chunkSize</span>
         }
 
         <span class="cov3" title="6">toRead := min(uint32(len(p)), r.chunkLeft)
         n, err := r.r.Read(p[:toRead])
         r.chunkLeft -= uint32(n)
-
-        return n, err</span>
+</span>
+        <span class="cov3" title="6">return n, err</span>
 }
 
-func (r *chunkedReader) ReadByte() (byte, error) <span class="cov7" title="120">{
-        if r.r == nil </span><span class="cov0" title="0">{
-                return 0, ErrInvalidIO
-        }</span>
+func (r *chunkedReader) ReadByte() (byte, error) {
+        <span class="cov7" title="120">if r.r == nil </span>{
+                <span class="cov0" title="0">return 0, ErrInvalidIO
+</span>        }
 
         // done with existing chunk so grab the next one
-        <span class="cov7" title="120">if r.chunkLeft &lt;= 0 </span><span class="cov4" title="16">{
-                n, err := r.readHeader()
-                if err != nil </span><span class="cov3" title="6">{
-                        return 0, err
-                }</span>
-                <span class="cov4" title="10">if n == 0 </span><span class="cov2" title="4">{
-                        r.eof = true
+        <span class="cov7" title="120">if r.chunkLeft &lt;= 0 </span>{
+                <span class="cov4" title="16">n, err := r.readHeader()
+                if err != nil </span>{
+                        <span class="cov3" title="6">return 0, err
+</span>                }
+                <span class="cov4" title="10">if n == 0 </span>{
+                        <span class="cov2" title="4">r.eof = true
                         return 0, io.EOF
-                }</span>
+</span>                }
                 <span class="cov3" title="6">r.chunkLeft = n</span>
         }
 
         <span class="cov7" title="110">b, err := r.r.ReadByte()
-        if err != nil </span><span class="cov0" title="0">{
-                return 0, err
-        }</span>
+        if err != nil </span>{
+                <span class="cov0" title="0">return 0, err
+</span>        }
         <span class="cov7" title="110">r.chunkLeft--
         return b, nil</span>
 }
 
-func (r *chunkedReader) Close() error <span class="cov5" title="20">{
-        if r.r == nil </span><span class="cov0" title="0">{
-                return nil
-        }</span>
-        <span class="cov5" title="20">defer func() </span><span class="cov5" title="20">{
-                r.r = nil
+func (r *chunkedReader) Close() error {
+        <span class="cov5" title="20">if r.r == nil </span>{
+                <span class="cov0" title="0">return nil
+</span>        }
+        <span class="cov5" title="20">defer func() </span>{
+                <span class="cov5" title="20">r.r = nil
                 r.f.closeReader()
-        }</span>()
+</span>        }()
 
         // If we have already read to the end, nothing to do
-        <span class="cov5" title="20">if r.eof </span><span class="cov3" title="8">{
-                return nil
-        }</span>
+        <span class="cov5" title="20">if r.eof </span>{
+                <span class="cov3" title="8">return nil
+</span>        }
 
         // Drain the rest of the chunks until we hit the end-of-chunks marker
-        <span class="cov4" title="12">for </span><span class="cov4" title="12">{
-                if r.chunkLeft &lt;= 0 </span><span class="cov4" title="12">{
+        <span class="cov4" title="12">for </span>{
+                <span class="cov4" title="12">if r.chunkLeft &lt;= 0 </span>{
                         // readHeader return 0, nil when it hits the end-of-chunks
-                        n, err := r.readHeader()
-                        if err != nil </span><span class="cov4" title="12">{
-                                return err
-                        }</span>
+                        <span class="cov4" title="12">n, err := r.readHeader()
+                        if err != nil </span>{
+                                <span class="cov4" title="12">return err
+</span>                        }
 
-                        <span class="cov0" title="0">if n == 0 </span><span class="cov0" title="0">{
-                                return nil
-                        }</span>
+                        <span class="cov0" title="0">if n == 0 </span>{
+                                <span class="cov0" title="0">return nil
+</span>                        }
 
                         <span class="cov0" title="0">r.chunkLeft = n</span>
                 }
 
-                <span class="cov0" title="0">for r.chunkLeft &gt; 0 </span><span class="cov0" title="0">{
+                <span class="cov0" title="0">for r.chunkLeft &gt; 0 </span>{
                         // Protect against int overflow on 32-bit systems
-                        toDiscard := int(r.chunkLeft)
-                        if uint(r.chunkLeft) &gt; uint(math.MaxInt) </span><span class="cov0" title="0">{
-                                toDiscard = math.MaxInt
-                        }</span>
+                        <span class="cov0" title="0">toDiscard := int(r.chunkLeft)
+                        if uint(r.chunkLeft) &gt; uint(math.MaxInt) </span>{
+                                <span class="cov0" title="0">toDiscard = math.MaxInt
+</span>                        }
 
                         <span class="cov0" title="0">n, err := r.r.Discard(toDiscard)
                         r.chunkLeft -= uint32(n)
-                        if err != nil </span><span class="cov0" title="0">{
-                                return err
-                        }</span>
+                        if err != nil </span>{
+                                <span class="cov0" title="0">return err
+</span>                        }
                 }
         }
 }
@@ -2632,28 +2632,28 @@ type chunkedWriter struct {
         w *bufio.Writer
 }
 
-func (w *chunkedWriter) Write(p []byte) (int, error) <span class="cov1" title="2">{
-        if w.w == nil </span><span class="cov0" title="0">{
-                return 0, ErrInvalidIO
-        }</span>
+func (w *chunkedWriter) Write(p []byte) (int, error) {
+        <span class="cov1" title="2">if w.w == nil </span>{
+                <span class="cov0" title="0">return 0, ErrInvalidIO
+</span>        }
 
         <span class="cov1" title="2">totalWritten := 0
-        for len(p) &gt; 0 </span><span class="cov1" title="2">{
-                chunkSize := min(len(p), maxChunkSize)
-
+        for len(p) &gt; 0 </span>{
+                <span class="cov1" title="2">chunkSize := min(len(p), maxChunkSize)
+</span>
                 // Write chunk header
-                if _, err := fmt.Fprintf(w.w, "\n#%d\n", chunkSize); err != nil </span><span class="cov0" title="0">{
-                        return totalWritten, err
-                }</span>
+                <span class="cov1" title="2">if _, err := fmt.Fprintf(w.w, "\n#%d\n", chunkSize); err != nil </span>{
+                        <span class="cov0" title="0">return totalWritten, err
+</span>                }
 
                 // Note: we are not checking for a partial writes as bufio.Writer
                 // will only return a short write if the underlying writer returns an
                 // error.
                 <span class="cov1" title="2">n, err := w.w.Write(p[:chunkSize])
                 totalWritten += n
-                if err != nil </span><span class="cov0" title="0">{
-                        return totalWritten, err
-                }</span>
+                if err != nil </span>{
+                        <span class="cov0" title="0">return totalWritten, err
+</span>                }
 
                 // Advance
                 <span class="cov1" title="2">p = p[n:]</span>
@@ -2662,19 +2662,19 @@ func (w *chunkedWriter) Write(p []byte) (int, error) <span class="cov1" title="2
         <span class="cov1" title="2">return totalWritten, nil</span>
 }
 
-func (w *chunkedWriter) Close() error <span class="cov1" title="1">{
-        if w.w == nil </span><span class="cov0" title="0">{
-                return nil
-        }</span>
-        <span class="cov1" title="1">defer func() </span><span class="cov1" title="1">{
-                w.w = nil
+func (w *chunkedWriter) Close() error {
+        <span class="cov1" title="1">if w.w == nil </span>{
+                <span class="cov0" title="0">return nil
+</span>        }
+        <span class="cov1" title="1">defer func() </span>{
+                <span class="cov1" title="1">w.w = nil
                 w.f.closeWriter()
-        }</span>()
+</span>        }()
 
         // write the end-of-chunks marker
-        <span class="cov1" title="1">if _, err := w.w.Write(endOfChunks); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+        <span class="cov1" title="1">if _, err := w.w.Write(endOfChunks); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
         <span class="cov1" title="1">return w.w.Flush()</span>
 }
 
@@ -2686,49 +2686,49 @@ type markedReader struct {
         eof bool
 }
 
-func (r *markedReader) Read(p []byte) (int, error) <span class="cov3" title="7">{
-        for i := 0; i &lt; len(p); i++ </span><span class="cov9" title="310">{
-                b, err := r.ReadByte()
-                if err != nil </span><span class="cov3" title="7">{
-                        return i, err
-                }</span>
+func (r *markedReader) Read(p []byte) (int, error) {
+        <span class="cov3" title="7">for i := range p </span>{
+                <span class="cov9" title="310">b, err := r.ReadByte()
+                if err != nil </span>{
+                        <span class="cov3" title="7">return i, err
+</span>                }
                 <span class="cov8" title="303">p[i] = b</span>
         }
         <span class="cov0" title="0">return len(p), nil</span>
 }
 
-func (r *markedReader) ReadByte() (byte, error) <span class="cov10" title="624">{
-        if r.r == nil </span><span class="cov0" title="0">{
-                return 0, ErrInvalidIO
-        }</span>
+func (r *markedReader) ReadByte() (byte, error) {
+        <span class="cov10" title="624">if r.r == nil </span>{
+                <span class="cov0" title="0">return 0, ErrInvalidIO
+</span>        }
 
-        <span class="cov10" title="624">if r.eof </span><span class="cov0" title="0">{
-                return 0, io.EOF
-        }</span>
+        <span class="cov10" title="624">if r.eof </span>{
+                <span class="cov0" title="0">return 0, io.EOF
+</span>        }
 
         <span class="cov10" title="624">b, err := r.r.ReadByte()
-        if err != nil </span><span class="cov2" title="4">{
-                if err == io.EOF </span><span class="cov2" title="4">{
-                        return b, io.ErrUnexpectedEOF
-                }</span>
+        if err != nil </span>{
+                <span class="cov2" title="4">if err == io.EOF </span>{
+                        <span class="cov2" title="4">return b, io.ErrUnexpectedEOF
+</span>                }
                 <span class="cov0" title="0">return b, err</span>
         }
 
         // look for the end of the message marker
-        <span class="cov9" title="620">if b == endOfMsg[0] </span><span class="cov5" title="22">{
-                peeked, err := r.r.Peek(len(endOfMsg) - 1)
-                if err != nil </span><span class="cov2" title="4">{
-                        if err == io.EOF </span><span class="cov2" title="4">{
-                                return 0, io.ErrUnexpectedEOF
-                        }</span>
+        <span class="cov9" title="620">if b == endOfMsg[0] </span>{
+                <span class="cov5" title="22">peeked, err := r.r.Peek(len(endOfMsg) - 1)
+                if err != nil </span>{
+                        <span class="cov2" title="4">if err == io.EOF </span>{
+                                <span class="cov2" title="4">return 0, io.ErrUnexpectedEOF
+</span>                        }
                         <span class="cov0" title="0">return 0, err</span>
                 }
 
                 // check if we are at the end of the message
-                <span class="cov5" title="18">if bytes.Equal(peeked, endOfMsg[1:]) </span><span class="cov4" title="10">{
-                        if _, err := r.r.Discard(len(endOfMsg) - 1); err != nil </span><span class="cov0" title="0">{
-                                return 0, err
-                        }</span>
+                <span class="cov5" title="18">if bytes.Equal(peeked, endOfMsg[1:]) </span>{
+                        <span class="cov4" title="10">if _, err := r.r.Discard(len(endOfMsg) - 1); err != nil </span>{
+                                <span class="cov0" title="0">return 0, err
+</span>                        }
 
                         <span class="cov4" title="10">r.eof = true
                         return 0, io.EOF</span>
@@ -2738,26 +2738,26 @@ func (r *markedReader) ReadByte() (byte, error) <span class="cov10" title="624">
         <span class="cov9" title="606">return b, nil</span>
 }
 
-func (r *markedReader) Close() error <span class="cov4" title="14">{
-        if r.r == nil </span><span class="cov0" title="0">{
-                return nil
-        }</span>
-        <span class="cov4" title="14">defer func() </span><span class="cov4" title="14">{
-                r.r = nil
+func (r *markedReader) Close() error {
+        <span class="cov4" title="14">if r.r == nil </span>{
+                <span class="cov0" title="0">return nil
+</span>        }
+        <span class="cov4" title="14">defer func() </span>{
+                <span class="cov4" title="14">r.r = nil
                 r.f.closeReader()
-        }</span>()
+</span>        }()
 
         // If we have already read to the end, nothing to do
-        <span class="cov4" title="14">if r.eof </span><span class="cov4" title="10">{
-                return nil
-        }</span>
+        <span class="cov4" title="14">if r.eof </span>{
+                <span class="cov4" title="10">return nil
+</span>        }
 
         <span class="cov2" title="4">var err error
-        for err == nil </span><span class="cov2" title="4">{
-                _, err = r.ReadByte()
-                if errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
-                        return nil
-                }</span>
+        for err == nil </span>{
+                <span class="cov2" title="4">_, err = r.ReadByte()
+                if errors.Is(err, io.EOF) </span>{
+                        <span class="cov0" title="0">return nil
+</span>                }
         }
         <span class="cov2" title="4">return err</span>
 }
@@ -2767,26 +2767,26 @@ type markedWriter struct {
         w *bufio.Writer
 }
 
-func (w *markedWriter) Write(p []byte) (int, error) <span class="cov1" title="1">{
-        if w.w == nil </span><span class="cov0" title="0">{
-                return 0, ErrInvalidIO
-        }</span>
+func (w *markedWriter) Write(p []byte) (int, error) {
+        <span class="cov1" title="1">if w.w == nil </span>{
+                <span class="cov0" title="0">return 0, ErrInvalidIO
+</span>        }
 
         <span class="cov1" title="1">return w.w.Write(p)</span>
 }
 
-func (w *markedWriter) Close() error <span class="cov1" title="1">{
-        if w.w == nil </span><span class="cov0" title="0">{
-                return nil
-        }</span>
-        <span class="cov1" title="1">defer func() </span><span class="cov1" title="1">{
-                w.w = nil
+func (w *markedWriter) Close() error {
+        <span class="cov1" title="1">if w.w == nil </span>{
+                <span class="cov0" title="0">return nil
+</span>        }
+        <span class="cov1" title="1">defer func() </span>{
+                <span class="cov1" title="1">w.w = nil
                 w.f.closeWriter()
-        }</span>()
+</span>        }()
 
-        <span class="cov1" title="1">if _, err := w.w.Write(endOfMsg); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
+        <span class="cov1" title="1">if _, err := w.w.Write(endOfMsg); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
 
         <span class="cov1" title="1">return w.w.Flush()</span>
 }
@@ -2828,12 +2828,12 @@ type Transport struct {
 //                 t, err := NewTransport(c)
 //
 // When the transport is closed the underlying connection is also closed.
-func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (*Transport, error) <span class="cov10" title="10">{
-        d := net.Dialer{Timeout: config.Timeout}
+func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (*Transport, error) {
+        <span class="cov10" title="10">d := net.Dialer{Timeout: config.Timeout}
         conn, err := d.DialContext(ctx, network, addr)
-        if err != nil </span><span class="cov1" title="1">{
-                return nil, err
-        }</span>
+        if err != nil </span>{
+                <span class="cov1" title="1">return nil, err
+</span>        }
 
         // Setup a go routine to monitor the context and close the connection.  This
         // is needed as the ssh library doesn't support contexts for dialing so this
@@ -2842,32 +2842,32 @@ func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (
         // Since writing this code, Go 1.20 added DialContext to ssh.ClientConn but it doesn't support a custom configuration
         <span class="cov9" title="9">done := make(chan struct{})
         defer close(done)
-        go func() </span><span class="cov9" title="9">{
-                select </span>{
-                case &lt;-ctx.Done():<span class="cov1" title="1">
-                        _ = conn.Close()</span>
+        go func() </span>{
+                <span class="cov9" title="9">select </span>{
+                case &lt;-ctx.Done():
+                        <span class="cov1" title="1">_ = conn.Close()</span>
                 case &lt;-done:<span class="cov9" title="8"></span>
                 }
         }()
 
         <span class="cov9" title="9">sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
-        if err != nil </span><span class="cov3" title="2">{
+        if err != nil </span>{
                 // ssh.NewClientConn closes the underlying connection so no need to call conn.Close()
-                if ctx.Err() != nil </span><span class="cov1" title="1">{
-                        return nil, ctx.Err()
-                }</span>
+                <span class="cov3" title="2">if ctx.Err() != nil </span>{
+                        <span class="cov1" title="1">return nil, ctx.Err()
+</span>                }
                 <span class="cov1" title="1">return nil, err</span>
         }
 
         <span class="cov8" title="7">client := ssh.NewClient(sshConn, chans, reqs)
-
-        t, err := newTransport(client, true)
-        if err != nil </span><span class="cov1" title="1">{
+</span>
+        <span class="cov8" title="7">t, err := newTransport(client, true)
+        if err != nil </span>{
                 // Close the client to not leak it on transport failure.
-                _ = client.Close()
-                if ctx.Err() != nil </span><span class="cov0" title="0">{
-                        return nil, ctx.Err()
-                }</span>
+                <span class="cov1" title="1">_ = client.Close()
+                if ctx.Err() != nil </span>{
+                        <span class="cov0" title="0">return nil, ctx.Err()
+</span>                }
                 <span class="cov1" title="1">return nil, err</span>
         }
 
@@ -2878,30 +2878,30 @@ func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (
 // with netconf.  Unlike Dial, the underlying client will not be automatically
 // closed when the transport is closed (however any sessions and subsystems
 // are still closed).
-func NewTransport(client *ssh.Client) (*Transport, error) <span class="cov1" title="1">{
-        return newTransport(client, false)
-}</span>
+func NewTransport(client *ssh.Client) (*Transport, error) {
+        <span class="cov1" title="1">return newTransport(client, false)
+</span>}
 
-func newTransport(client *ssh.Client, managed bool) (*Transport, error) <span class="cov9" title="8">{
-        sess, err := client.NewSession()
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, fmt.Errorf("failed to create ssh session: %w", err)
-        }</span>
+func newTransport(client *ssh.Client, managed bool) (*Transport, error) {
+        <span class="cov9" title="8">sess, err := client.NewSession()
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("failed to create ssh session: %w", err)
+</span>        }
 
         <span class="cov9" title="8">w, err := sess.StdinPipe()
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, fmt.Errorf("failed to create stdin pipe: %w", err)
-        }</span>
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("failed to create stdin pipe: %w", err)
+</span>        }
 
         <span class="cov9" title="8">r, err := sess.StdoutPipe()
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, fmt.Errorf("failed to create stdout pipe: %w", err)
-        }</span>
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("failed to create stdout pipe: %w", err)
+</span>        }
 
         <span class="cov9" title="8">const subsystem = "netconf"
-        if err := sess.RequestSubsystem(subsystem); err != nil </span><span class="cov1" title="1">{
-                return nil, fmt.Errorf("failed to start netconf ssh subsytem: %w", err)
-        }</span>
+        if err := sess.RequestSubsystem(subsystem); err != nil </span>{
+                <span class="cov1" title="1">return nil, fmt.Errorf("failed to start netconf ssh subsytem: %w", err)
+</span>        }
 
         <span class="cov8" title="7">return &amp;Transport{
                 c:           client,
@@ -2915,22 +2915,22 @@ func newTransport(client *ssh.Client, managed bool) (*Transport, error) <span cl
 // Close will close the underlying transport.  If the connection was created
 // with Dial then then underlying ssh.Client is closed as well.  If not only
 // the sessions is closed.
-func (t *Transport) Close() error <span class="cov9" title="8">{
+func (t *Transport) Close() error {
         // Close the channel directly. Closing stdin first sends SSH EOF through
         // CloseWrite, which is not safe to call concurrently with an active write.
         // SSH permits channel close without a preceding EOF (RFC 4254 section 5.3).
-        var retErr error
-
-        if err := t.sess.Close(); err != nil </span><span class="cov1" title="1">{
-                retErr = errors.Join(retErr, fmt.Errorf("failed to close ssh channel: %w", err))
-        }</span>
+        <span class="cov9" title="8">var retErr error
+</span>
+        <span class="cov9" title="8">if err := t.sess.Close(); err != nil </span>{
+                <span class="cov1" title="1">retErr = errors.Join(retErr, fmt.Errorf("failed to close ssh channel: %w", err))
+</span>        }
 
         // If this is a "managed connection" (i.e one created with Dial) then we are
         // responsible to close the connection.
-        <span class="cov9" title="8">if t.managedConn </span><span class="cov8" title="7">{
-                if err := t.c.Close(); err != nil </span><span class="cov1" title="1">{
-                        return errors.Join(retErr, fmt.Errorf("failed to close ssh connection: %w", err))
-                }</span>
+        <span class="cov9" title="8">if t.managedConn </span>{
+                <span class="cov8" title="7">if err := t.c.Close(); err != nil </span>{
+                        <span class="cov1" title="1">return errors.Join(retErr, fmt.Errorf("failed to close ssh connection: %w", err))
+</span>                }
         }
 
         <span class="cov8" title="7">return retErr</span>
@@ -2964,36 +2964,36 @@ type Transport struct {
 //        t, err := NewTransport(c)
 //
 // When the transport is closed the underlying connection is also closed.
-func Dial(ctx context.Context, network, addr string, config *tls.Config) (*Transport, error) <span class="cov10" title="3">{
-        var d net.Dialer
+func Dial(ctx context.Context, network, addr string, config *tls.Config) (*Transport, error) {
+        <span class="cov10" title="3">var d net.Dialer
         conn, err := d.DialContext(ctx, network, addr)
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
 
         <span class="cov10" title="3">tlsConn := tls.Client(conn, config)
-
-        if err := tlsConn.HandshakeContext(ctx); err != nil </span><span class="cov1" title="1">{
-                _ = tlsConn.Close()
+</span>
+        <span class="cov10" title="3">if err := tlsConn.HandshakeContext(ctx); err != nil </span>{
+                <span class="cov1" title="1">_ = tlsConn.Close()
                 return nil, err
-        }</span>
+</span>        }
 
         <span class="cov6" title="2">return NewTransport(tlsConn), nil</span>
 }
 
 // NewTransport takes an already connected tls transport and returns a new
 // Transport.
-func NewTransport(conn *tls.Conn) *Transport <span class="cov6" title="2">{
-        return &amp;Transport{
+func NewTransport(conn *tls.Conn) *Transport {
+        <span class="cov6" title="2">return &amp;Transport{
                 conn:   conn,
                 framer: transport.NewFramer(conn, conn),
-        }
-}</span>
+</span>        }
+}
 
 // Close will close the transport and the underlying TLS connection.
-func (t *Transport) Close() error <span class="cov6" title="2">{
-        return t.conn.Close()
-}</span>
+func (t *Transport) Close() error {
+        <span class="cov6" title="2">return t.conn.Close()
+</span>}
 </pre>
 		
 		</div>

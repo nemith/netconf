@@ -69,7 +69,7 @@
 				
 				<option value="file6">nemith.io/netconf/rpc/session.go (0.0%)</option>
 				
-				<option value="file7">nemith.io/netconf/session.go (92.0%)</option>
+				<option value="file7">nemith.io/netconf/session.go (92.4%)</option>
 				
 				<option value="file8">nemith.io/netconf/testutil/transport.go (63.5%)</option>
 				
@@ -237,18 +237,18 @@ func WithAttributes(attrs ...xml.Attr) RPCOption { <span class="cov0" title="0">
 
 // NewRPC creates a new RPC message with the given operation as the body.
 func NewRPC(op any, opts ...RPCOption) *RPC {
-        <span class="cov9" title="268">rpc := &amp;RPC{
+        <span class="cov9" title="257">rpc := &amp;RPC{
                 Operation: op,
 </span>        }
-        <span class="cov9" title="268">for _, opt := range opts </span>{
+        <span class="cov9" title="257">for _, opt := range opts </span>{
                 <span class="cov0" title="0">opt.apply(rpc)
 </span>        }
-        <span class="cov9" title="268">return rpc</span>
+        <span class="cov9" title="257">return rpc</span>
 }
 
 // Clone does a shallow copy of the RPC.  Operation is not deeply copied.
 func (r *RPC) Clone() *RPC {
-        <span class="cov9" title="270">return &amp;RPC{
+        <span class="cov9" title="259">return &amp;RPC{
                 MessageID:  r.MessageID,
                 Attributes: slices.Clone(r.Attributes),
                 Operation:  r.Operation,
@@ -437,10 +437,10 @@ func (d *Message) Read(p []byte) (n int, err error) {
 }
 
 func (d *Message) Close() error {
-        <span class="cov9" title="209">if d.reader == nil </span>{
+        <span class="cov9" title="198">if d.reader == nil </span>{
                 <span class="cov0" title="0">return nil
 </span>        }
-        <span class="cov9" title="209">return d.reader.Close()</span>
+        <span class="cov9" title="198">return d.reader.Close()</span>
 }
 
 // Decode will decode the response XML into the provided value v and then close
@@ -1658,14 +1658,14 @@ func (s *Session) ServerCaps() *CapabilitySet {
 // startElement will walk though a xml.Decode until it finds a start element
 // and returns it.
 func startElement(d *xml.Decoder) (*xml.StartElement, error) {
-        <span class="cov4" title="212">for </span>{
-                <span class="cov4" title="236">tok, err := d.Token()
+        <span class="cov4" title="201">for </span>{
+                <span class="cov4" title="225">tok, err := d.Token()
                 if err != nil </span>{
                         <span class="cov2" title="7">return nil, err
 </span>                }
 
-                <span class="cov4" title="229">if start, ok := tok.(xml.StartElement); ok </span>{
-                        <span class="cov4" title="205">return &amp;start, nil
+                <span class="cov4" title="218">if start, ok := tok.(xml.StartElement); ok </span>{
+                        <span class="cov4" title="194">return &amp;start, nil
 </span>                }
         }
 }
@@ -1691,62 +1691,62 @@ type msgReader struct {
 }
 
 func (r *msgReader) Close() error {
-        <span class="cov4" title="212">var err error
+        <span class="cov4" title="201">var err error
         r.once.Do(func() </span>{
-                <span class="cov4" title="192">err = r.closer.Close()
+                <span class="cov4" title="181">err = r.closer.Close()
                 close(r.done)
 </span>        })
-        <span class="cov4" title="212">return err</span>
+        <span class="cov4" title="201">return err</span>
 }
 
 // queueSend queues a message for writing and waits for completion.
 // Returns an error if the write fails or context is cancelled.
 func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) error {
         // Check if we're closed before attempting to send
-        <span class="cov4" title="269">select </span>{
+        <span class="cov4" title="258">select </span>{
         case &lt;-s.closing:
                 <span class="cov1" title="2">return ErrClosed</span>
-        default:<span class="cov4" title="267"></span>
+        default:<span class="cov4" title="256"></span>
         }
 
-        <span class="cov4" title="267">done := make(chan error, 1)
+        <span class="cov4" title="256">done := make(chan error, 1)
         req := &amp;writeReq{
                 writeFn: marshal,
                 done:    done,
                 ctx:     ctx,
 </span>        }
 
-        <span class="cov4" title="267">select </span>{
+        <span class="cov4" title="256">select </span>{
         case s.outQ &lt;- req:
                 // Successfully queued, wait for result
-                <span class="cov4" title="265">select </span>{
+                <span class="cov4" title="252">select </span>{
                 case err := &lt;-done:
-                        <span class="cov4" title="263">return err</span>
+                        <span class="cov4" title="249">return err</span>
                 case &lt;-ctx.Done():
-                        <span class="cov1" title="2">return ctx.Err()</span>
+                        <span class="cov1" title="3">return ctx.Err()</span>
                 }
         case &lt;-s.closing:
                 // Session is closing, stop accepting sends
-                <span class="cov0" title="0">return ErrClosed</span>
+                <span class="cov1" title="3">return ErrClosed</span>
         case &lt;-ctx.Done():
-                <span class="cov1" title="2">return ctx.Err()</span>
+                <span class="cov1" title="1">return ctx.Err()</span>
         }
 }
 
 // sendMsg writes a message to the transport. Only one write is allowed at a time.
 // This method assumes it has exclusive access to MsgWriter().
 func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) {
-        <span class="cov4" title="263">w, err := s.tr.MsgWriter()
+        <span class="cov4" title="249">w, err := s.tr.MsgWriter()
         if err != nil </span>{
                 <span class="cov1" title="3">return fmt.Errorf("failed to get message writer: %w", err)
 </span>        }
-        <span class="cov4" title="260">defer func() </span>{
-                <span class="cov4" title="260">if closeErr := w.Close(); closeErr != nil &amp;&amp; err == nil </span>{
+        <span class="cov4" title="246">defer func() </span>{
+                <span class="cov4" title="246">if closeErr := w.Close(); closeErr != nil &amp;&amp; err == nil </span>{
                         <span class="cov0" title="0">err = fmt.Errorf("failed to flush message: %w", closeErr)
 </span>                }
         }()
 
-        <span class="cov4" title="260">return marshal(w)</span>
+        <span class="cov4" title="246">return marshal(w)</span>
 }
 
 // sendLoop processes the outbound write queue, ensuring only one message
@@ -1755,27 +1755,27 @@ func (s *Session) sendLoop() {
         <span class="cov3" title="48">defer close(s.sendDone)
 </span>
         <span class="cov3" title="48">for </span>{
-                <span class="cov4" title="312">var outMsg *writeReq
+                <span class="cov4" title="299">var outMsg *writeReq
                 select </span>{
                 case &lt;-s.closing:
                         <span class="cov2" title="16">return</span>
-                case outMsg = &lt;-s.outQ:<span class="cov4" title="264"></span>
+                case outMsg = &lt;-s.outQ:<span class="cov4" title="251"></span>
                 }
 
                 // Shutdown and a queued send can both be ready. Reject the request
                 // if shutdown won the race before starting the write.
-                <span class="cov4" title="264">select </span>{
+                <span class="cov4" title="251">select </span>{
                 case &lt;-s.closing:
                         <span class="cov0" title="0">outMsg.done &lt;- ErrClosed
                         return</span>
                 case &lt;-outMsg.ctx.Done():
-                        <span class="cov1" title="1">outMsg.done &lt;- outMsg.ctx.Err()
+                        <span class="cov1" title="2">outMsg.done &lt;- outMsg.ctx.Err()
                         continue</span>
-                default:<span class="cov4" title="263"></span>
+                default:<span class="cov4" title="249"></span>
                 }
 
                 // Send the message and report result
-                <span class="cov4" title="263">outMsg.done &lt;- s.sendMsg(outMsg.writeFn)</span>
+                <span class="cov4" title="249">outMsg.done &lt;- s.sendMsg(outMsg.writeFn)</span>
         }
 }
 
@@ -1786,7 +1786,7 @@ func (s *Session) recvLoop() {
         // (i.e &lt;rpc-reply&gt; or &lt;notification&gt;)
         <span class="cov3" title="52">buf := make([]byte, 4096)
         for </span>{
-                <span class="cov4" title="223">if err := s.recvMsg(buf); err != nil </span>{
+                <span class="cov4" title="212">if err := s.recvMsg(buf); err != nil </span>{
                         // Only log errors for unexpected failures (not graceful shutdown)
                         <span class="cov3" title="52">select </span>{
                         case &lt;-s.closing:<span class="cov2" title="16"></span>
@@ -1803,7 +1803,7 @@ func (s *Session) recvLoop() {
         // Final cleanup when the loop exits
         <span class="cov3" title="52">s.mu.Lock()
         for _, req := range s.reqs </span>{
-                <span class="cov4" title="101">close(req.msg)
+                <span class="cov4" title="98">close(req.msg)
 </span>        }
         <span class="cov3" title="52">s.mu.Unlock()
 </span>
@@ -1818,9 +1818,9 @@ func (s *Session) recvLoop() {
 }
 
 func getMessageID(attrs []xml.Attr) string {
-        <span class="cov4" title="184">for _, attr := range attrs </span>{
-                <span class="cov5" title="377">if attr.Name.Local == "message-id" </span>{
-                        <span class="cov4" title="182">return attr.Value
+        <span class="cov4" title="173">for _, attr := range attrs </span>{
+                <span class="cov5" title="355">if attr.Name.Local == "message-id" </span>{
+                        <span class="cov4" title="171">return attr.Value
 </span>                }
         }
         <span class="cov1" title="2">return ""</span>
@@ -1835,34 +1835,34 @@ type sessionReader struct {
 }
 
 func (r *sessionReader) readEnvelope() (*xml.StartElement, error) {
-        <span class="cov4" title="210">start, err := startElement(xml.NewDecoder(r))
+        <span class="cov4" title="199">start, err := startElement(xml.NewDecoder(r))
         r.offset = 0
         r.replay = true
         return start, err
 </span>}
 
 func (r *sessionReader) fill() error {
-        <span class="cov8" title="54519">if r.offset &lt; len(r.buf) </span>{
+        <span class="cov8" title="54508">if r.offset &lt; len(r.buf) </span>{
                 <span class="cov8" title="30748">return nil
 </span>        }
         // Preserve a read error until all bytes returned alongside it are used.
-        <span class="cov7" title="23771">if r.err != nil </span>{
+        <span class="cov7" title="23760">if r.err != nil </span>{
                 <span class="cov3" title="19">return r.err
 </span>        }
-        <span class="cov7" title="23752">if r.replay </span>{
+        <span class="cov7" title="23741">if r.replay </span>{
                 <span class="cov6" title="2179">r.buf = r.buf[:0]
                 r.offset = 0
 </span>        }
-        <span class="cov7" title="23752">r.buf = slices.Grow(r.buf, 1)
+        <span class="cov7" title="23741">r.buf = slices.Grow(r.buf, 1)
 </span>        // Borrowed from bufio.Reader.fill: limit consecutive empty reads.
-        <span class="cov7" title="23752">const maxConsecutiveEmptyReads = 100
+        <span class="cov7" title="23741">const maxConsecutiveEmptyReads = 100
         for range maxConsecutiveEmptyReads </span>{
-                <span class="cov7" title="23851">n, err := r.r.Read(r.buf[len(r.buf):cap(r.buf)])
+                <span class="cov7" title="23840">n, err := r.r.Read(r.buf[len(r.buf):cap(r.buf)])
                 r.buf = r.buf[:len(r.buf)+n]
                 r.err = err
                 if n &gt; 0 || err != nil </span>{
-                        <span class="cov7" title="23751">if n &gt; 0 </span>{
-                                <span class="cov7" title="23744">return nil
+                        <span class="cov7" title="23740">if n &gt; 0 </span>{
+                                <span class="cov7" title="23733">return nil
 </span>                        }
                         <span class="cov2" title="7">return err</span>
                 }
@@ -1871,12 +1871,12 @@ func (r *sessionReader) fill() error {
 }
 
 func (r *sessionReader) ReadByte() (byte, error) {
-        <span class="cov10" title="491129">if r.offset == len(r.buf) </span>{
-                <span class="cov7" title="23677">if err := r.fill(); err != nil </span>{
+        <span class="cov10" title="490293">if r.offset == len(r.buf) </span>{
+                <span class="cov7" title="23666">if err := r.fill(); err != nil </span>{
                         <span class="cov3" title="21">return 0, err
 </span>                }
         }
-        <span class="cov9" title="491108">b := r.buf[r.offset]
+        <span class="cov9" title="490272">b := r.buf[r.offset]
         r.offset++
         return b, nil</span>
 }
@@ -1902,12 +1902,12 @@ func (r *sessionReader) Read(p []byte) (int, error) {
 }
 
 func (s *Session) recvMsg(buf []byte) error {
-        <span class="cov4" title="245">r, err := s.tr.MsgReader()
+        <span class="cov4" title="234">r, err := s.tr.MsgReader()
         if err != nil </span>{
                 <span class="cov3" title="45">return err
 </span>        }
-        <span class="cov4" title="200">defer func() </span>{
-                <span class="cov4" title="200">if err := r.Close(); err != nil </span>{
+        <span class="cov4" title="189">defer func() </span>{
+                <span class="cov4" title="189">if err := r.Close(); err != nil </span>{
                         <span class="cov2" title="6">select </span>{
                         case &lt;-s.closing:<span class="cov1" title="4"></span>
                                 // Closing the transport can interrupt the reader's framing cleanup.
@@ -1917,45 +1917,45 @@ func (s *Session) recvMsg(buf []byte) error {
                 }
         }()
 
-        <span class="cov4" title="200">reader := &amp;sessionReader{r: r, buf: buf[:0]}
+        <span class="cov4" title="189">reader := &amp;sessionReader{r: r, buf: buf[:0]}
         startElem, err := reader.readEnvelope()
         if err != nil </span>{
                 <span class="cov2" title="6">return fmt.Errorf("failed to parse message start: %w", err)
 </span>        }
 
-        <span class="cov4" title="194">switch startElem.Name </span>{
+        <span class="cov4" title="183">switch startElem.Name </span>{
         case xml.Name{Space: NetconfNamespace, Local: "rpc-reply"}:
-                <span class="cov4" title="173">msgID := getMessageID(startElem.Attr)
+                <span class="cov4" title="162">msgID := getMessageID(startElem.Attr)
                 if msgID == "" </span>{
                         <span class="cov1" title="1">s.logger.Warn("rpc-reply missing message-id")
                         return nil // Continue loop
 </span>                }
 
-                <span class="cov4" title="172">s.mu.Lock()
+                <span class="cov4" title="161">s.mu.Lock()
                 req, ok := s.reqs[msgID]
                 delete(s.reqs, msgID)
                 s.mu.Unlock()
 </span>
-                <span class="cov4" title="172">if !ok </span>{
+                <span class="cov4" title="161">if !ok </span>{
                         <span class="cov1" title="1">s.logger.Warn("unexpected rpc-reply", "message-id", msgID, "note", "possible timeout")
                         return nil // Continue loop
 </span>                }
 
-                <span class="cov4" title="171">readDone := make(chan struct{})
+                <span class="cov4" title="160">readDone := make(chan struct{})
                 replyReader := &amp;msgReader{
                         Reader: reader,
                         closer: r, // The raw transport reader
                         done:   readDone,
 </span>                }
 
-                <span class="cov4" title="171">select </span>{
+                <span class="cov4" title="160">select </span>{
                 case req.msg &lt;- &amp;Message{
                         reader:     replyReader,
                         messageID:  &amp;msgID,
                         Attributes: startElem.Attr,
                 }:
                         // We wait for the user to call Close() on the replyReader.
-                        <span class="cov4" title="170">&lt;-readDone
+                        <span class="cov4" title="159">&lt;-readDone
                         return nil</span>
 
                 case &lt;-req.ctx.Done():
@@ -2005,59 +2005,59 @@ func (s *Session) handleNotification(reader *msgReader, attrs []xml.Attr) {
 }
 
 func (s *Session) nextMessageID() string {
-        <span class="cov4" title="273">return strconv.FormatUint(s.seq.Add(1), 10)
+        <span class="cov4" title="262">return strconv.FormatUint(s.seq.Add(1), 10)
 </span>}
 
 // Prepare will prepare the given rpc by assigning it a message-id if it
 // doesn't have one already.
 func (s *Session) Prepare(rpc *RPC) *RPC {
-        <span class="cov4" title="273">if rpc.MessageID == "" </span>{
-                <span class="cov4" title="270">rpc = rpc.Clone()
+        <span class="cov4" title="262">if rpc.MessageID == "" </span>{
+                <span class="cov4" title="259">rpc = rpc.Clone()
                 rpc.MessageID = s.nextMessageID()
 </span>        }
 
-        <span class="cov4" title="273">return rpc</span>
+        <span class="cov4" title="262">return rpc</span>
 }
 
 // Do will send the given rpc message and wait for the response message.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
-        <span class="cov4" title="270">rpc = s.Prepare(rpc)
+        <span class="cov4" title="259">rpc = s.Prepare(rpc)
         ch := make(chan *Message)
 </span>
-        <span class="cov4" title="270">s.mu.Lock()
+        <span class="cov4" title="259">s.mu.Lock()
         _, ok := s.reqs[rpc.MessageID]
         if ok </span>{
                 <span class="cov1" title="1">s.mu.Unlock()
                 return nil, fmt.Errorf("rpc with message-id %q is already pending", rpc.MessageID)
 </span>        }
 
-        <span class="cov4" title="269">s.reqs[rpc.MessageID] = &amp;pendingResp{
+        <span class="cov4" title="258">s.reqs[rpc.MessageID] = &amp;pendingResp{
                 msg: ch,
                 ctx: ctx,
 </span>        }
-        <span class="cov4" title="269">s.mu.Unlock()
+        <span class="cov4" title="258">s.mu.Unlock()
 </span>
         // Cleanup if context triggers before send/recv
-        <span class="cov4" title="269">defer func() </span>{
-                <span class="cov4" title="269">s.mu.Lock()
+        <span class="cov4" title="258">defer func() </span>{
+                <span class="cov4" title="258">s.mu.Lock()
                 delete(s.reqs, rpc.MessageID)
                 s.mu.Unlock()
 </span>        }()
 
         // Send through the queue - marshal function avoids buffer allocation
-        <span class="cov4" title="269">if err := s.queueSend(ctx, func(w io.Writer) error </span>{
-                <span class="cov4" title="260">return xml.NewEncoder(w).Encode(rpc)
+        <span class="cov4" title="258">if err := s.queueSend(ctx, func(w io.Writer) error </span>{
+                <span class="cov4" title="246">return xml.NewEncoder(w).Encode(rpc)
 </span>        }); err != nil {
-                <span class="cov2" title="9">return nil, err
+                <span class="cov2" title="12">return nil, err
 </span>        }
 
         // Wait for the response
-        <span class="cov4" title="260">select </span>{
+        <span class="cov4" title="246">select </span>{
         case resp, ok := &lt;-ch:
-                <span class="cov4" title="260">if !ok </span>{
-                        <span class="cov4" title="100">return nil, ErrClosed
+                <span class="cov4" title="246">if !ok </span>{
+                        <span class="cov4" title="97">return nil, ErrClosed
 </span>                }
-                <span class="cov4" title="160">return resp, nil</span>
+                <span class="cov4" title="149">return resp, nil</span>
         case &lt;-ctx.Done():
                 <span class="cov0" title="0">return nil, ctx.Err()</span>
         }
@@ -2418,7 +2418,7 @@ type Framer struct {
 
 // NewFramer return a new Framer to be used against the given io.Reader and io.Writer.
 func NewFramer(r io.Reader, w io.Writer) *Framer {
-        <span class="cov3" title="29">return &amp;Framer{
+        <span class="cov4" title="29">return &amp;Framer{
                 r:  r,
                 w:  w,
                 br: bufio.NewReader(r),
@@ -2462,60 +2462,60 @@ func (f *Framer) Upgrade() {
 </span>}
 
 func (f *Framer) closeReader() {
-        <span class="cov4" title="109">if f == nil </span>{
-                <span class="cov4" title="75">return
+        <span class="cov7" title="284">if f == nil </span>{
+                <span class="cov7" title="250">return
 </span>        }
-        <span class="cov3" title="34">f.mu.Lock()
+        <span class="cov4" title="34">f.mu.Lock()
         defer f.mu.Unlock()
         f.activeReader = false</span>
 }
 
 func (f *Framer) closeWriter() {
-        <span class="cov3" title="36">if f == nil </span>{
+        <span class="cov5" title="36">if f == nil </span>{
                 <span class="cov1" title="2">return
 </span>        }
-        <span class="cov3" title="34">f.mu.Lock()
+        <span class="cov4" title="34">f.mu.Lock()
         defer f.mu.Unlock()
         f.activeWriter = false</span>
 }
 
 func (f *Framer) MsgReader() (io.ReadCloser, error) {
-        <span class="cov3" title="36">f.mu.Lock()
+        <span class="cov5" title="36">f.mu.Lock()
         defer f.mu.Unlock()
 </span>
-        <span class="cov3" title="36">if f.activeReader </span>{
+        <span class="cov5" title="36">if f.activeReader </span>{
                 <span class="cov1" title="2">return nil, ErrStreamBusy
 </span>        }
-        <span class="cov3" title="34">f.activeReader = true
+        <span class="cov4" title="34">f.activeReader = true
 </span>
-        <span class="cov3" title="34">if f.chunkFraming </span>{
-                <span class="cov3" title="17">return &amp;chunkedReader{
+        <span class="cov4" title="34">if f.chunkFraming </span>{
+                <span class="cov4" title="17">return &amp;chunkedReader{
                         r: f.br,
                         f: f,
                 }, nil
 </span>        }
-        <span class="cov3" title="17">return &amp;markedReader{
+        <span class="cov4" title="17">return &amp;markedReader{
                 r: f.br,
                 f: f,
         }, nil</span>
 }
 
 func (f *Framer) MsgWriter() (io.WriteCloser, error) {
-        <span class="cov4" title="42">f.mu.Lock()
+        <span class="cov5" title="42">f.mu.Lock()
         defer f.mu.Unlock()
 </span>
-        <span class="cov4" title="42">if f.activeWriter </span>{
+        <span class="cov5" title="42">if f.activeWriter </span>{
                 <span class="cov1" title="2">return nil, ErrStreamBusy
 </span>        }
-        <span class="cov4" title="40">f.activeWriter = true
+        <span class="cov5" title="40">f.activeWriter = true
 </span>
-        <span class="cov4" title="40">if f.chunkFraming </span>{
-                <span class="cov3" title="19">return &amp;chunkedWriter{
+        <span class="cov5" title="40">if f.chunkFraming </span>{
+                <span class="cov4" title="19">return &amp;chunkedWriter{
                         w: f.bw,
                         f: f,
                 }, nil
 </span>        }
-        <span class="cov3" title="21">return &amp;markedWriter{
+        <span class="cov4" title="21">return &amp;markedWriter{
                 w: f.bw,
                 f: f,
         }, nil</span>
@@ -2542,7 +2542,7 @@ type chunkedReader struct {
 
 func (r *chunkedReader) readHeader() (uint32, error) {
         // Peek at marker to check for "\n#"
-        <span class="cov4" title="105">marker, err := r.r.Peek(4)
+        <span class="cov6" title="105">marker, err := r.r.Peek(4)
         if err != nil </span>{
                 <span class="cov3" title="12">if errors.Is(err, io.EOF) </span>{
                         <span class="cov3" title="12">return 0, io.ErrUnexpectedEOF
@@ -2550,25 +2550,25 @@ func (r *chunkedReader) readHeader() (uint32, error) {
                 <span class="cov0" title="0">return 0, err</span>
         }
 
-        <span class="cov4" title="93">if marker[0] != '\n' || marker[1] != '#' </span>{
-                <span class="cov2" title="10">return 0, ErrMalformedChunk
+        <span class="cov6" title="93">if marker[0] != '\n' || marker[1] != '#' </span>{
+                <span class="cov3" title="10">return 0, ErrMalformedChunk
 </span>        }
 
-        <span class="cov4" title="83">if marker[2] == '#' &amp;&amp; marker[3] == '\n' </span>{
+        <span class="cov6" title="83">if marker[2] == '#' &amp;&amp; marker[3] == '\n' </span>{
                 // Discard the end-of-chunks marker
-                <span class="cov3" title="26">if _, err := r.r.Discard(4); err != nil </span>{
+                <span class="cov4" title="26">if _, err := r.r.Discard(4); err != nil </span>{
                         <span class="cov0" title="0">return 0, err
 </span>                }
 
-                <span class="cov3" title="26">return 0, nil</span> // Signal end of message with 0 chunk size
+                <span class="cov4" title="26">return 0, nil</span> // Signal end of message with 0 chunk size
         }
 
         // Discard the "\n#" preamble
-        <span class="cov4" title="57">if _, err := r.r.Discard(2); err != nil </span>{
+        <span class="cov5" title="57">if _, err := r.r.Discard(2); err != nil </span>{
                 <span class="cov0" title="0">return 0, err
 </span>        }
 
-        <span class="cov4" title="57">line, err := r.r.ReadSlice('\n')
+        <span class="cov5" title="57">line, err := r.r.ReadSlice('\n')
         if err != nil </span>{
                 <span class="cov1" title="1">if err == io.EOF </span>{
                         <span class="cov1" title="1">return 0, io.ErrUnexpectedEOF
@@ -2578,148 +2578,148 @@ func (r *chunkedReader) readHeader() (uint32, error) {
         }
 
         // Cut off the '\n' from the end for parsing
-        <span class="cov4" title="56">digits := line[:len(line)-1]
+        <span class="cov5" title="56">digits := line[:len(line)-1]
 </span>
         // RFC 6242 requires a size beginning with a nonzero digit.
-        <span class="cov4" title="56">if len(digits) == 0 || digits[0] == '0' </span>{
-                <span class="cov2" title="6">return 0, ErrMalformedChunk
+        <span class="cov5" title="56">if len(digits) == 0 || digits[0] == '0' </span>{
+                <span class="cov3" title="6">return 0, ErrMalformedChunk
 </span>        }
 
-        <span class="cov4" title="50">var chunkSize uint32
+        <span class="cov5" title="50">var chunkSize uint32
         for _, c := range digits </span>{
-                <span class="cov4" title="119">if c &lt; '0' || c &gt; '9' </span>{
+                <span class="cov6" title="119">if c &lt; '0' || c &gt; '9' </span>{
                         <span class="cov2" title="4">return 0, ErrMalformedChunk
 </span>                }
 
-                <span class="cov4" title="115">if chunkSize &gt; math.MaxUint32/10 </span>{
+                <span class="cov6" title="115">if chunkSize &gt; math.MaxUint32/10 </span>{
                         <span class="cov1" title="1">return 0, ErrMalformedChunk
 </span>                }
-                <span class="cov4" title="114">chunkSize = chunkSize * 10
+                <span class="cov6" title="114">chunkSize = chunkSize * 10
 </span>
-                <span class="cov4" title="114">digit := uint32(c - '0')
+                <span class="cov6" title="114">digit := uint32(c - '0')
                 if chunkSize &gt; math.MaxUint32-digit </span>{
-                        <span class="cov1" title="3">return 0, ErrMalformedChunk
+                        <span class="cov2" title="3">return 0, ErrMalformedChunk
 </span>                }
-                <span class="cov4" title="111">chunkSize += digit</span>
+                <span class="cov6" title="111">chunkSize += digit</span>
         }
 
-        <span class="cov4" title="42">if chunkSize == 0 </span>{
+        <span class="cov5" title="42">if chunkSize == 0 </span>{
                 <span class="cov0" title="0">return 0, ErrMalformedChunk
 </span>        }
 
-        <span class="cov4" title="42">return chunkSize, nil</span>
+        <span class="cov5" title="42">return chunkSize, nil</span>
 }
 
 func (r *chunkedReader) Read(p []byte) (int, error) {
-        <span class="cov4" title="61">if r.r == nil </span>{
+        <span class="cov5" title="61">if r.r == nil </span>{
                 <span class="cov2" title="4">return 0, ErrInvalidIO
 </span>        }
-        <span class="cov4" title="57">if r.eof </span>{
+        <span class="cov5" title="57">if r.eof </span>{
                 <span class="cov2" title="4">return 0, io.EOF
 </span>        }
-        <span class="cov4" title="53">if len(p) == 0 </span>{
+        <span class="cov5" title="53">if len(p) == 0 </span>{
                 <span class="cov1" title="1">return 0, nil
 </span>        }
 
-        <span class="cov4" title="52">if len(p) &gt; maxChunkSize </span>{
+        <span class="cov5" title="52">if len(p) &gt; maxChunkSize </span>{
                 <span class="cov0" title="0">p = p[:maxChunkSize]
 </span>        }
 
         // If we have no bytes left in the current chunk, we must read a new header
-        <span class="cov4" title="52">if r.chunkLeft &lt;= 0 </span>{
-                <span class="cov4" title="49">chunkSize, err := r.readHeader()
+        <span class="cov5" title="52">if r.chunkLeft &lt;= 0 </span>{
+                <span class="cov5" title="49">chunkSize, err := r.readHeader()
                 if err != nil </span>{
-                        <span class="cov2" title="8">return 0, err
+                        <span class="cov3" title="8">return 0, err
 </span>                }
 
                 // Zero chunk size indicates "End of Chunks" (\n##\n)
-                <span class="cov4" title="41">if chunkSize == 0 </span>{
-                        <span class="cov3" title="15">r.eof = true
+                <span class="cov5" title="41">if chunkSize == 0 </span>{
+                        <span class="cov4" title="15">r.eof = true
                         return 0, io.EOF
 </span>                }
-                <span class="cov3" title="26">r.chunkLeft = chunkSize</span>
+                <span class="cov4" title="26">r.chunkLeft = chunkSize</span>
         }
 
-        <span class="cov3" title="29">toRead := min(uint32(len(p)), r.chunkLeft)
+        <span class="cov4" title="29">toRead := min(uint32(len(p)), r.chunkLeft)
         n, err := r.r.Read(p[:toRead])
         r.chunkLeft -= uint32(n)
         if errors.Is(err, io.EOF) </span>{
                 <span class="cov1" title="2">return n, io.ErrUnexpectedEOF
 </span>        }
 
-        <span class="cov3" title="27">return n, err</span>
+        <span class="cov4" title="27">return n, err</span>
 }
 
 func (r *chunkedReader) ReadByte() (byte, error) {
-        <span class="cov5" title="129">if r.r == nil </span>{
+        <span class="cov6" title="129">if r.r == nil </span>{
                 <span class="cov1" title="1">return 0, ErrInvalidIO
 </span>        }
-        <span class="cov5" title="128">if r.eof </span>{
+        <span class="cov6" title="128">if r.eof </span>{
                 <span class="cov2" title="4">return 0, io.EOF
 </span>        }
 
         // done with existing chunk so grab the next one
-        <span class="cov5" title="124">if r.chunkLeft &lt;= 0 </span>{
-                <span class="cov3" title="18">n, err := r.readHeader()
+        <span class="cov6" title="124">if r.chunkLeft &lt;= 0 </span>{
+                <span class="cov4" title="18">n, err := r.readHeader()
                 if err != nil </span>{
-                        <span class="cov2" title="6">return 0, err
+                        <span class="cov3" title="6">return 0, err
 </span>                }
                 <span class="cov3" title="12">if n == 0 </span>{
                         <span class="cov2" title="4">r.eof = true
                         return 0, io.EOF
 </span>                }
-                <span class="cov2" title="8">r.chunkLeft = n</span>
+                <span class="cov3" title="8">r.chunkLeft = n</span>
         }
 
-        <span class="cov4" title="114">b, err := r.r.ReadByte()
+        <span class="cov6" title="114">b, err := r.r.ReadByte()
         if err != nil </span>{
                 <span class="cov1" title="2">if errors.Is(err, io.EOF) </span>{
                         <span class="cov1" title="2">return 0, io.ErrUnexpectedEOF
 </span>                }
                 <span class="cov0" title="0">return 0, err</span>
         }
-        <span class="cov4" title="112">r.chunkLeft--
+        <span class="cov6" title="112">r.chunkLeft--
         return b, nil</span>
 }
 
 func (r *chunkedReader) Close() error {
-        <span class="cov4" title="43">if r.r == nil </span>{
+        <span class="cov5" title="43">if r.r == nil </span>{
                 <span class="cov2" title="4">return nil
 </span>        }
-        <span class="cov4" title="39">defer func() </span>{
-                <span class="cov4" title="39">r.r = nil
+        <span class="cov5" title="39">defer func() </span>{
+                <span class="cov5" title="39">r.r = nil
                 r.f.closeReader()
 </span>        }()
 
         // If we have already read to the end, nothing to do
-        <span class="cov4" title="39">if r.eof </span>{
-                <span class="cov3" title="19">return nil
+        <span class="cov5" title="39">if r.eof </span>{
+                <span class="cov4" title="19">return nil
 </span>        }
 
         // Drain the rest of the chunks until we hit the end-of-chunks marker
-        <span class="cov3" title="20">for </span>{
-                <span class="cov3" title="27">if r.chunkLeft &lt;= 0 </span>{
+        <span class="cov4" title="20">for </span>{
+                <span class="cov4" title="27">if r.chunkLeft &lt;= 0 </span>{
                         // readHeader return 0, nil when it hits the end-of-chunks
-                        <span class="cov3" title="23">n, err := r.readHeader()
+                        <span class="cov4" title="23">n, err := r.readHeader()
                         if err != nil </span>{
                                 <span class="cov3" title="12">return err
 </span>                        }
 
-                        <span class="cov2" title="11">if n == 0 </span>{
-                                <span class="cov2" title="6">return nil
+                        <span class="cov3" title="11">if n == 0 </span>{
+                                <span class="cov3" title="6">return nil
 </span>                        }
 
                         <span class="cov2" title="5">r.chunkLeft = n</span>
                 }
 
-                <span class="cov2" title="9">for r.chunkLeft &gt; 0 </span>{
+                <span class="cov3" title="9">for r.chunkLeft &gt; 0 </span>{
                         // Protect against int overflow on 32-bit systems
-                        <span class="cov2" title="9">toDiscard := int(r.chunkLeft)
+                        <span class="cov3" title="9">toDiscard := int(r.chunkLeft)
                         if uint(r.chunkLeft) &gt; uint(math.MaxInt) </span>{
                                 <span class="cov0" title="0">toDiscard = math.MaxInt
 </span>                        }
 
-                        <span class="cov2" title="9">n, err := r.r.Discard(toDiscard)
+                        <span class="cov3" title="9">n, err := r.r.Discard(toDiscard)
                         r.chunkLeft -= uint32(n)
                         if err != nil </span>{
                                 <span class="cov1" title="2">if errors.Is(err, io.EOF) </span>{
@@ -2737,17 +2737,17 @@ type chunkedWriter struct {
 }
 
 func (w *chunkedWriter) Write(p []byte) (int, error) {
-        <span class="cov3" title="23">if w.w == nil </span>{
+        <span class="cov4" title="23">if w.w == nil </span>{
                 <span class="cov1" title="1">return 0, ErrInvalidIO
 </span>        }
 
-        <span class="cov3" title="22">totalWritten := 0
+        <span class="cov4" title="22">totalWritten := 0
         for len(p) &gt; 0 </span>{
-                <span class="cov3" title="21">chunkSize := min(len(p), maxChunkSize)
+                <span class="cov4" title="21">chunkSize := min(len(p), maxChunkSize)
 </span>
                 // Format directly into the writer's available buffer, avoiding fmt's
                 // per-chunk formatting and interface allocation.
-                <span class="cov3" title="21">header := append(w.w.AvailableBuffer(), '\n', '#')
+                <span class="cov4" title="21">header := append(w.w.AvailableBuffer(), '\n', '#')
                 header = strconv.AppendUint(header, uint64(chunkSize), 10)
                 header = append(header, '\n')
                 if _, err := w.w.Write(header); err != nil </span>{
@@ -2757,33 +2757,33 @@ func (w *chunkedWriter) Write(p []byte) (int, error) {
                 // Note: we are not checking for a partial writes as bufio.Writer
                 // will only return a short write if the underlying writer returns an
                 // error.
-                <span class="cov3" title="21">n, err := w.w.Write(p[:chunkSize])
+                <span class="cov4" title="21">n, err := w.w.Write(p[:chunkSize])
                 totalWritten += n
                 if err != nil </span>{
                         <span class="cov1" title="1">return totalWritten, err
 </span>                }
 
                 // Advance
-                <span class="cov3" title="20">p = p[n:]</span>
+                <span class="cov4" title="20">p = p[n:]</span>
         }
 
-        <span class="cov3" title="21">return totalWritten, nil</span>
+        <span class="cov4" title="21">return totalWritten, nil</span>
 }
 
 func (w *chunkedWriter) Close() error {
-        <span class="cov3" title="18">if w.w == nil </span>{
+        <span class="cov4" title="18">if w.w == nil </span>{
                 <span class="cov1" title="1">return nil
 </span>        }
-        <span class="cov3" title="17">defer func() </span>{
-                <span class="cov3" title="17">w.w = nil
+        <span class="cov4" title="17">defer func() </span>{
+                <span class="cov4" title="17">w.w = nil
                 w.f.closeWriter()
 </span>        }()
 
         // write the end-of-chunks marker
-        <span class="cov3" title="17">if _, err := w.w.Write(endOfChunks); err != nil </span>{
+        <span class="cov4" title="17">if _, err := w.w.Write(endOfChunks); err != nil </span>{
                 <span class="cov1" title="1">return err
 </span>        }
-        <span class="cov3" title="16">return w.w.Flush()</span>
+        <span class="cov4" title="16">return w.w.Flush()</span>
 }
 
 var endOfMsg = []byte("]]&gt;]]&gt;")
@@ -2795,92 +2795,105 @@ type markedReader struct {
 }
 
 func (r *markedReader) Read(p []byte) (int, error) {
-        <span class="cov4" title="98">if r.r == nil </span>{
+        <span class="cov7" title="273">if r.r == nil </span>{
                 <span class="cov2" title="4">return 0, ErrInvalidIO
 </span>        }
-        <span class="cov4" title="94">if r.eof </span>{
-                <span class="cov2" title="7">return 0, io.EOF
+        <span class="cov7" title="269">if r.eof </span>{
+                <span class="cov3" title="7">return 0, io.EOF
 </span>        }
 
-        <span class="cov4" title="87">var written int
+        <span class="cov7" title="262">var written int
 </span>
-        // get the first byte of the delimiter to match initially
-        <span class="cov4" title="87">delimStart := endOfMsg[0]
-</span>
-        <span class="cov4" title="87">for written &lt; len(p) </span>{
+        <span class="cov7" title="262">for written &lt; len(p) </span>{
                 // remaining space in p
-                <span class="cov10" title="49393">remain := len(p) - written
+                <span class="cov10" title="2820">remain := len(p) - written
 </span>
                 // Scan buffered bytes before asking for more input: a complete message
                 // may already be available while the peer waits for our next request.
                 // If the buffer is empty, Peek(1) triggers a refill without waiting for
                 // the caller's entire buffer to fill.
-                <span class="cov10" title="49393">peekSize := min(remain, max(1, r.r.Buffered()))
+                <span class="cov10" title="2820">peekSize := min(remain, max(1, r.r.Buffered()))
                 peeked, err := r.r.Peek(peekSize)
 </span>
-                <span class="cov10" title="49393">if len(peeked) == 0 &amp;&amp; err != nil </span>{
-                        <span class="cov1" title="3">if errors.Is(err, io.EOF) </span>{
-                                <span class="cov1" title="3">return written, io.ErrUnexpectedEOF
+                <span class="cov10" title="2820">if len(peeked) == 0 &amp;&amp; err != nil </span>{
+                        <span class="cov2" title="3">if errors.Is(err, io.EOF) </span>{
+                                <span class="cov2" title="3">return written, io.ErrUnexpectedEOF
 </span>                        }
                         <span class="cov0" title="0">return written, err</span>
                 }
 
-                // look for that start of the delimiter
-                <span class="cov9" title="49390">idx := bytes.IndexByte(peeked, delimStart)
-                switch </span>{
+                <span class="cov9" title="2817">idx := bytes.IndexByte(peeked, endOfMsg[0])
+                if idx &gt;= 0 &amp;&amp; len(peeked)-idx &gt;= len(endOfMsg) </span>{
+                        <span class="cov8" title="1093">if i := bytes.Index(peeked[idx:], endOfMsg); i &gt;= 0 </span>{
+                                <span class="cov4" title="18">n := copy(p[written:], peeked[:idx+i])
+                                if _, err := r.r.Discard(n + len(endOfMsg)); err != nil </span>{
+                                        <span class="cov0" title="0">return written, err
+</span>                                }
+                                <span class="cov4" title="18">r.eof = true
+                                return written + n, io.EOF</span>
+                        }
+                        // A marker can still begin in the last five bytes and continue
+                        // beyond the peeked data. Check those candidates individually.
+                        <span class="cov8" title="1075">tail := len(peeked) - len(endOfMsg) + 1
+                        idx = bytes.IndexByte(peeked[tail:], endOfMsg[0])
+                        if idx &gt;= 0 </span>{
+                                <span class="cov8" title="955">idx += tail
+</span>                        }
+                }
+                <span class="cov9" title="2799">switch </span>{
                 // no delimiter found, copy all we peeked
                 case idx == -1:
-                        <span class="cov4" title="114">n := copy(p[written:], peeked)
+                        <span class="cov8" title="584">n := copy(p[written:], peeked)
                         if _, err := r.r.Discard(n); err != nil </span>{
                                 <span class="cov0" title="0">return written, err
 </span>                        }
-                        <span class="cov4" title="114">written += n</span>
+                        <span class="cov8" title="584">written += n</span>
                 // Found ']' somewhere in the peeked data
                 case idx &gt; 0:
-                        <span class="cov9" title="16432">n, err := r.r.Read(p[written : written+idx])
+                        <span class="cov8" title="1080">n, err := r.r.Read(p[written : written+idx])
                         written += n
                         if err != nil </span>{
                                 <span class="cov0" title="0">return written, err
 </span>                        }
                 // We are currently at ']' check for full delimiter
                 default:
-                        <span class="cov9" title="32844">marker, err := r.r.Peek(len(endOfMsg))
+                        <span class="cov8" title="1135">marker, err := r.r.Peek(len(endOfMsg))
                         if err != nil </span>{
-                                <span class="cov1" title="3">if errors.Is(err, io.EOF) </span>{
-                                        <span class="cov1" title="3">return written, io.ErrUnexpectedEOF
+                                <span class="cov2" title="3">if errors.Is(err, io.EOF) </span>{
+                                        <span class="cov2" title="3">return written, io.ErrUnexpectedEOF
 </span>                                }
                                 <span class="cov0" title="0">return written, err</span>
                         }
 
                         // If we found the end-of-message marker, return EOF
-                        <span class="cov9" title="32841">if bytes.Equal(marker, endOfMsg) </span>{
+                        <span class="cov8" title="1132">if bytes.Equal(marker, endOfMsg) </span>{
                                 // Discard the end-of-message marker
-                                <span class="cov4" title="61">if _, err := r.r.Discard(len(endOfMsg)); err != nil </span>{
+                                <span class="cov7" title="218">if _, err := r.r.Discard(len(endOfMsg)); err != nil </span>{
                                         <span class="cov0" title="0">return written, err
 </span>                                }
-                                <span class="cov4" title="61">r.eof = true
+                                <span class="cov7" title="218">r.eof = true
                                 return written, io.EOF</span>
                         }
 
                         // Add the written byte and continue
-                        <span class="cov9" title="32780">b, _ := r.r.ReadByte()
+                        <span class="cov8" title="914">b, _ := r.r.ReadByte()
                         p[written] = b
                         written++</span>
                 }
         }
-        <span class="cov3" title="20">return written, nil</span>
+        <span class="cov4" title="20">return written, nil</span>
 }
 
 func (r *markedReader) ReadByte() (byte, error) {
-        <span class="cov5" title="314">if r.r == nil </span>{
+        <span class="cov7" title="314">if r.r == nil </span>{
                 <span class="cov1" title="1">return 0, ErrInvalidIO
 </span>        }
 
-        <span class="cov5" title="313">if r.eof </span>{
-                <span class="cov1" title="3">return 0, io.EOF
+        <span class="cov7" title="313">if r.eof </span>{
+                <span class="cov2" title="3">return 0, io.EOF
 </span>        }
 
-        <span class="cov5" title="310">b, err := r.r.ReadByte()
+        <span class="cov7" title="310">b, err := r.r.ReadByte()
         if err != nil </span>{
                 <span class="cov1" title="1">if err == io.EOF </span>{
                         <span class="cov1" title="1">return b, io.ErrUnexpectedEOF
@@ -2889,8 +2902,8 @@ func (r *markedReader) ReadByte() (byte, error) {
         }
 
         // look for the end of the message marker
-        <span class="cov5" title="309">if b == endOfMsg[0] </span>{
-                <span class="cov2" title="10">peeked, err := r.r.Peek(len(endOfMsg) - 1)
+        <span class="cov7" title="309">if b == endOfMsg[0] </span>{
+                <span class="cov3" title="10">peeked, err := r.r.Peek(len(endOfMsg) - 1)
                 if err != nil </span>{
                         <span class="cov1" title="1">if err == io.EOF </span>{
                                 <span class="cov1" title="1">return 0, io.ErrUnexpectedEOF
@@ -2899,7 +2912,7 @@ func (r *markedReader) ReadByte() (byte, error) {
                 }
 
                 // check if we are at the end of the message
-                <span class="cov2" title="9">if bytes.Equal(peeked, endOfMsg[1:]) </span>{
+                <span class="cov3" title="9">if bytes.Equal(peeked, endOfMsg[1:]) </span>{
                         <span class="cov2" title="5">if _, err := r.r.Discard(len(endOfMsg) - 1); err != nil </span>{
                                 <span class="cov0" title="0">return 0, err
 </span>                        }
@@ -2909,26 +2922,26 @@ func (r *markedReader) ReadByte() (byte, error) {
                 }
         }
 
-        <span class="cov5" title="303">return b, nil</span>
+        <span class="cov7" title="303">return b, nil</span>
 }
 
 func (r *markedReader) Close() error {
-        <span class="cov4" title="74">if r.r == nil </span>{
+        <span class="cov7" title="249">if r.r == nil </span>{
                 <span class="cov2" title="4">return nil
 </span>        }
-        <span class="cov4" title="70">defer func() </span>{
-                <span class="cov4" title="70">r.r = nil
+        <span class="cov7" title="245">defer func() </span>{
+                <span class="cov7" title="245">r.r = nil
                 r.f.closeReader()
 </span>        }()
 
         // If we have already read to the end, nothing to do
-        <span class="cov4" title="70">if r.eof </span>{
-                <span class="cov4" title="59">return nil
+        <span class="cov7" title="245">if r.eof </span>{
+                <span class="cov7" title="234">return nil
 </span>        }
 
         // Use the same buffered delimiter scan as Read rather than visiting every
         // discarded byte through ReadByte. io.Discard reuses its copy buffer.
-        <span class="cov2" title="11">_, err := io.Copy(io.Discard, r)
+        <span class="cov3" title="11">_, err := io.Copy(io.Discard, r)
         return err</span>
 }
 
@@ -2938,27 +2951,27 @@ type markedWriter struct {
 }
 
 func (w *markedWriter) Write(p []byte) (int, error) {
-        <span class="cov4" title="38">if w.w == nil </span>{
+        <span class="cov5" title="38">if w.w == nil </span>{
                 <span class="cov1" title="1">return 0, ErrInvalidIO
 </span>        }
 
-        <span class="cov4" title="37">return w.w.Write(p)</span>
+        <span class="cov5" title="37">return w.w.Write(p)</span>
 }
 
 func (w *markedWriter) Close() error {
-        <span class="cov3" title="20">if w.w == nil </span>{
+        <span class="cov4" title="20">if w.w == nil </span>{
                 <span class="cov1" title="1">return nil
 </span>        }
-        <span class="cov3" title="19">defer func() </span>{
-                <span class="cov3" title="19">w.w = nil
+        <span class="cov4" title="19">defer func() </span>{
+                <span class="cov4" title="19">w.w = nil
                 w.f.closeWriter()
 </span>        }()
 
-        <span class="cov3" title="19">if _, err := w.w.Write(endOfMsg); err != nil </span>{
+        <span class="cov4" title="19">if _, err := w.w.Write(endOfMsg); err != nil </span>{
                 <span class="cov1" title="1">return err
 </span>        }
 
-        <span class="cov3" title="18">return w.w.Flush()</span>
+        <span class="cov4" title="18">return w.w.Flush()</span>
 }
 </pre>
 		

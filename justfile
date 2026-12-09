@@ -8,6 +8,9 @@ pwd := justfile_directory()
 test *args:
     go test -v -race ./... {{ args }} 
 
+bench *args:
+    go test -run '^$' -bench . -benchmem ./... {{ args }}
+
 lint *args:
     golangci-lint run --timeout 10m0s ./... {{ args }}
 

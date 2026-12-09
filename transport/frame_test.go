@@ -9,6 +9,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/carlmjohnson/be"
 )
@@ -32,6 +33,205 @@ var (
   <close-session/>
 </rpc>`)
 )
+
+func TestChunkedReaderMessageBoundary(t *testing.T) {
+	for _, bytewise := range []bool{false, true} {
+		t.Run(fmt.Sprint(bytewise), func(t *testing.T) {
+			f := NewFramer(strings.NewReader("\n#3\nfoo\n##\n\n#3\nbar\n##\n"), io.Discard)
+			f.Upgrade()
+			r, err := f.MsgReader()
+			be.NilErr(t, err)
+			got, err := io.ReadAll(r)
+			be.NilErr(t, err)
+			be.Equal(t, "foo", string(got))
+			for range 2 {
+				if bytewise {
+					_, err = r.(io.ByteReader).ReadByte()
+				} else {
+					_, err = r.Read(make([]byte, 16))
+				}
+				be.True(t, errors.Is(err, io.EOF))
+			}
+			be.NilErr(t, r.Close())
+			r, err = f.MsgReader()
+			be.NilErr(t, err)
+			got, err = io.ReadAll(r)
+			be.NilErr(t, err)
+			be.Equal(t, "bar", string(got))
+			be.NilErr(t, r.Close())
+		})
+	}
+}
+
+func TestChunkedReaderTruncatedPayload(t *testing.T) {
+	for _, input := range []string{"\n#3\n", "\n#3\nfo"} {
+		for _, method := range []string{"Read", "ReadByte", "Close"} {
+			t.Run(fmt.Sprintf("%q/%s", input, method), func(t *testing.T) {
+				r := &chunkedReader{r: bufio.NewReader(strings.NewReader(input))}
+				var err error
+				switch method {
+				case "Read":
+					_, err = io.ReadAll(r)
+				case "ReadByte":
+					for err == nil {
+						_, err = r.ReadByte()
+					}
+				case "Close":
+					err = r.Close()
+				}
+				be.True(t, errors.Is(err, io.ErrUnexpectedEOF))
+			})
+		}
+	}
+}
+
+func TestChunkedReaderEmptyRead(t *testing.T) {
+	r := &chunkedReader{r: bufio.NewReader(iotest.ErrReader(errors.New("must not read")))}
+	n, err := r.Read(nil)
+	be.NilErr(t, err)
+	be.Zero(t, n)
+}
+
+func TestChunkedReaderLeadingZero(t *testing.T) {
+	for _, input := range []string{"\n#01\nx\n##\n", "\n#00000000000000000001\nx\n##\n"} {
+		r := &chunkedReader{r: bufio.NewReader(strings.NewReader(input))}
+		_, err := io.ReadAll(r)
+		be.True(t, errors.Is(err, ErrMalformedChunk))
+	}
+}
+
+func TestFramerStreamsAndDebugCapture(t *testing.T) {
+	for _, chunked := range []bool{false, true} {
+		t.Run(fmt.Sprint(chunked), func(t *testing.T) {
+			var wire, input, output bytes.Buffer
+			f := NewFramer(&wire, &wire)
+			f.DebugCapture(&input, &output)
+			if chunked {
+				f.Upgrade()
+			}
+			w, err := f.MsgWriter()
+			be.NilErr(t, err)
+			_, err = f.MsgWriter()
+			be.True(t, errors.Is(err, ErrStreamBusy))
+			_, err = w.Write([]byte("payload"))
+			be.NilErr(t, err)
+			be.NilErr(t, w.Close())
+			be.NilErr(t, w.Close())
+			_, err = w.Write(nil)
+			be.True(t, errors.Is(err, ErrInvalidIO))
+			r, err := f.MsgReader()
+			be.NilErr(t, err)
+			_, err = f.MsgReader()
+			be.True(t, errors.Is(err, ErrStreamBusy))
+			got, err := io.ReadAll(r)
+			be.NilErr(t, err)
+			be.Equal(t, "payload", string(got))
+			be.NilErr(t, r.Close())
+			_, err = r.(io.ByteReader).ReadByte()
+			be.True(t, errors.Is(err, ErrInvalidIO))
+			be.Nonzero(t, output.Len())
+			be.AllEqual(t, output.Bytes(), input.Bytes())
+		})
+	}
+}
+
+type failingWriter struct{ err error }
+
+func (w failingWriter) Write([]byte) (int, error) { return 0, w.err }
+
+func TestFramerWriteFailure(t *testing.T) {
+	wantErr := errors.New("write failed")
+	for _, chunked := range []bool{false, true} {
+		for _, size := range []int{0, 20, 8192} {
+			t.Run(fmt.Sprintf("chunked=%t/bytes=%d", chunked, size), func(t *testing.T) {
+				f := NewFramer(nil, failingWriter{wantErr})
+				if chunked {
+					f.Upgrade()
+				}
+				w, err := f.MsgWriter()
+				be.NilErr(t, err)
+				_, writeErr := w.Write(make([]byte, size))
+				if size > 4096 {
+					be.True(t, errors.Is(writeErr, wantErr))
+				}
+				err = w.Close()
+				be.True(t, errors.Is(err, wantErr))
+				_, err = f.MsgWriter()
+				be.NilErr(t, err)
+			})
+		}
+	}
+}
+
+type fragmentedReader struct {
+	io.Reader
+	limit int
+}
+
+func (r fragmentedReader) Read(p []byte) (int, error) {
+	return r.Reader.Read(p[:min(len(p), r.limit)])
+}
+
+func FuzzFramerRoundTrip(f *testing.F) {
+	f.Add([]byte("<rpc>hello</rpc>"), uint16(1), uint16(1), uint16(0), false)
+	f.Add([]byte("x]]x]]>x"), uint16(3), uint16(2), uint16(4), false)
+	f.Add(bytes.Repeat([]byte("x"), 8192), uint16(4096), uint16(4095), uint16(4097), false)
+	f.Add([]byte("\x00]]>]]>\xff"), uint16(1), uint16(1), uint16(3), true)
+	f.Add([]byte{}, uint16(4), uint16(4), uint16(0), true)
+	f.Fuzz(func(t *testing.T, payload []byte, writeSize, readSize, skip uint16, chunked bool) {
+		if len(payload) > 64*1024 {
+			t.Skip()
+		}
+		if !chunked {
+			// EOM framing cannot encode a delimiter in the payload, including
+			// one formed by a payload suffix overlapping the closing marker.
+			wire := append(bytes.Clone(payload), endOfMsg...)
+			if bytes.Index(wire, endOfMsg) != len(payload) {
+				t.Skip()
+			}
+		}
+		var wire bytes.Buffer
+		writer := NewFramer(nil, &wire)
+		if chunked {
+			writer.Upgrade()
+		}
+		for range 2 {
+			w, err := writer.MsgWriter()
+			be.NilErr(t, err)
+			for remaining := payload; len(remaining) > 0; {
+				n := min(len(remaining), 1+int(writeSize))
+				written, err := w.Write(remaining[:n])
+				be.NilErr(t, err)
+				be.Equal(t, n, written)
+				remaining = remaining[n:]
+			}
+			be.NilErr(t, w.Close())
+		}
+		reader := NewFramer(fragmentedReader{&wire, 1 + int(readSize)}, io.Discard)
+		if chunked {
+			reader.Upgrade()
+		}
+		for message := range 2 {
+			r, err := reader.MsgReader()
+			be.NilErr(t, err)
+			if message == 0 {
+				prefix := make([]byte, min(int(skip), len(payload)))
+				_, err = io.ReadFull(r, prefix)
+				be.NilErr(t, err)
+				be.AllEqual(t, payload[:len(prefix)], prefix)
+			} else {
+				got, err := io.ReadAll(r)
+				be.NilErr(t, err)
+				be.AllEqual(t, payload, got)
+				_, err = r.(io.ByteReader).ReadByte()
+				be.True(t, errors.Is(err, io.EOF))
+				_, err = r.Read(make([]byte, 1))
+				be.True(t, errors.Is(err, io.EOF))
+			}
+			be.NilErr(t, r.Close())
+		}
+	})
+}
 
 func TestChunkedReader_readHeader(t *testing.T) {
 	tests := []struct {
@@ -662,8 +862,6 @@ func BenchmarkChunkedRead(b *testing.B) {
 		{"Large_10MB", 10 * 1024 * 1024},
 	}
 
-	// Pre-allocate a buffer for io.CopyBuffer to avoid measuring allocation overhead
-	copyBuf := make([]byte, 32*1024)
 	dst := io.Discard
 
 	for _, bm := range benchmarks {
@@ -674,17 +872,21 @@ func BenchmarkChunkedRead(b *testing.B) {
 			br := bufio.NewReader(src)
 			r := &chunkedReader{r: br}
 
-			b.SetBytes(int64(len(data)))
+			b.SetBytes(int64(bm.size))
 			b.ResetTimer()
 			b.ReportAllocs()
 
 			for i := 0; i < b.N; i++ {
 				src.Reset(data)
 				br.Reset(src)
+				r.eof = false
 
-				_, err := io.CopyBuffer(dst, r, copyBuf)
+				n, err := io.Copy(dst, r)
 				if err != nil {
 					b.Fatal(err)
+				}
+				if n != int64(bm.size) {
+					b.Fatalf("read %d bytes, want %d", n, bm.size)
 				}
 			}
 		})
@@ -710,14 +912,16 @@ func BenchmarkChunkedReadByte(b *testing.B) {
 			br := bufio.NewReader(src)
 			r := &chunkedReader{r: br}
 
-			b.SetBytes(int64(len(data)))
+			b.SetBytes(int64(bm.size))
 			b.ResetTimer()
 			b.ReportAllocs()
 
 			for i := 0; i < b.N; i++ {
 				src.Reset(data)
 				br.Reset(src)
+				r.eof = false
 
+				n := 0
 				for {
 					_, err := r.ReadByte()
 					if err != nil {
@@ -726,6 +930,10 @@ func BenchmarkChunkedReadByte(b *testing.B) {
 						}
 						b.Fatal(err)
 					}
+					n++
+				}
+				if n != bm.size {
+					b.Fatalf("read %d bytes, want %d", n, bm.size)
 				}
 			}
 		})
@@ -742,7 +950,6 @@ func BenchmarkMarkedRead(b *testing.B) {
 		{"Large_10MB", 10 * 1024 * 1024},
 	}
 
-	copyBuf := make([]byte, 32*1024)
 	dst := io.Discard
 
 	for _, bm := range benchmarks {
@@ -762,7 +969,7 @@ func BenchmarkMarkedRead(b *testing.B) {
 				br.Reset(src)
 				r.eof = false
 
-				n, err := io.CopyBuffer(dst, r, copyBuf)
+				n, err := io.Copy(dst, r)
 				if err != nil {
 					b.Fatal(err)
 				}

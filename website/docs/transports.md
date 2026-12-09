@@ -23,6 +23,8 @@ SSH and TLS implementations include NETCONF 1.0 end-marker and 1.1 chunked frami
 Pass a transport to `netconf.NewSessionContext` to establish a session. The
 session then owns the transport, including closing it if establishment fails.
 
+For device-initiated connections, see [Call Home](call-home.md).
+
 ## nemith.io/netconf/transport/ssh
 
 Use this package to communicate with a device's NETCONF SSH subsystem, either

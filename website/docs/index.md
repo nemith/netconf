@@ -48,7 +48,7 @@ Sessions can also be used directly without a pool.
 | [RFC 5277 — Event notifications](https://www.rfc-editor.org/rfc/rfc5277.html) | ✅ Supported |
 | [RFC 5717 — Partial locking](https://www.rfc-editor.org/rfc/rfc5717.html) | ✅ Supported |
 | [RFC 6243 — With-defaults](https://www.rfc-editor.org/rfc/rfc6243.html) | ✅ Supported |
-| [RFC 8071 — Call Home](https://www.rfc-editor.org/rfc/rfc8071.html) | 💡 Planned |
+| [RFC 8071 — Call Home](https://www.rfc-editor.org/rfc/rfc8071.html) | 🔧 [Application-managed](call-home.md) |
 | [RFC 4743 — NETCONF over SOAP](https://www.rfc-editor.org/rfc/rfc4743.html) | ❌ Not planned |
 | [RFC 4744 — NETCONF over BEEP](https://www.rfc-editor.org/rfc/rfc4744.html) | ❌ Not planned |
 

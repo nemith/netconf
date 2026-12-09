@@ -6,7 +6,7 @@ export default {
       type: 'category',
       label: 'Working with sessions',
       collapsed: false,
-      items: ['rpcs', 'transports', 'notifications', 'pool'],
+      items: ['rpcs', 'transports', 'call-home', 'notifications', 'pool'],
     },
     'development',
   ],

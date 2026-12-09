@@ -612,9 +612,7 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 // Do will send the given rpc message and wait for the response message.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	rpc = s.Prepare(rpc)
-
-	// Setup request/reply channel
-	ch := make(chan *Message, 1)
+	ch := make(chan *Message)
 
 	s.mu.Lock()
 	_, ok := s.reqs[rpc.MessageID]

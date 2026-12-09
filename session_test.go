@@ -305,6 +305,50 @@ func TestDoDuplicateMessageID(t *testing.T) {
 	be.In(t, "already pending", err.Error())
 }
 
+func TestCanceledDoDoesNotStrandReply(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr := testutil.NewTransport(nil)
+		s := newSession(tr, WithLogger(nil))
+		defer s.notifCancel()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		doDone := make(chan error, 1)
+		go func() {
+			_, err := s.Do(ctx, &RPC{MessageID: "42", Operation: RawXML("<get/>")})
+			doDone <- err
+		}()
+
+		// Take the queued write but withhold its completion. A real peer can
+		// reply before the send goroutine has reported a successful flush.
+		<-s.outQ
+		pending := s.reqs["42"]
+		defer func() {
+			// Also clean up if testing an implementation that strands a reply.
+			select {
+			case msg := <-pending.msg:
+				_ = msg.Close()
+			default:
+			}
+		}()
+		tr.Push(testutil.OKReply("42"))
+		recvDone := make(chan error, 1)
+		go func() { recvDone <- s.recvMsg(make([]byte, 4096)) }()
+		synctest.Wait()
+		cancel()
+		err := <-doDone
+		be.True(t, errors.Is(err, context.Canceled))
+		synctest.Wait()
+		released := false
+		select {
+		case err := <-recvDone:
+			be.NilErr(t, err)
+			released = true
+		default:
+		}
+		be.True(t, released)
+	})
+}
+
 func TestDoContextCanceled(t *testing.T) {
 	tt := testutil.NewTransport(echoHandler)
 

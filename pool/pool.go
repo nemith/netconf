@@ -34,18 +34,18 @@ type Pool struct {
 	cancel context.CancelFunc
 	slots  chan struct{}
 
-	mu      sync.Mutex
-	idle    []*entry
-	entries map[*entry]struct{}
-	closed  bool
-	opening sync.WaitGroup
+	mu       sync.Mutex
+	idle     []*pooledSession
+	sessions map[*pooledSession]struct{}
+	closed   bool
+	opening  sync.WaitGroup
 
 	closeOnce sync.Once
 	closeDone chan struct{}
 	closeErr  error
 }
 
-type entry struct {
+type pooledSession struct {
 	s  *netconf.Session
 	tr *ownedTransport
 
@@ -55,7 +55,7 @@ type entry struct {
 	closeErr  error
 }
 
-func (e *entry) close(ctx context.Context) error {
+func (e *pooledSession) close(ctx context.Context) error {
 	e.closeOnce.Do(func() {
 		var closeCtx context.Context
 		closeCtx, e.cancel = context.WithCancel(ctx)
@@ -107,8 +107,8 @@ func New(cfg Config) (*Pool, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Pool{
 		cfg: cfg, ctx: ctx, cancel: cancel,
-		slots:   make(chan struct{}, cfg.MaxSessions),
-		entries: make(map[*entry]struct{}), closeDone: make(chan struct{}),
+		slots:    make(chan struct{}, cfg.MaxSessions),
+		sessions: make(map[*pooledSession]struct{}), closeDone: make(chan struct{}),
 	}, nil
 }
 
@@ -132,7 +132,7 @@ func (p *Pool) Acquire(ctx context.Context) (*Session, error) {
 	return &Session{p: p, e: e}, nil
 }
 
-func (p *Pool) acquire(ctx context.Context) (*entry, error) {
+func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
 	for {
 		p.mu.Lock()
 		if p.closed {
@@ -180,14 +180,14 @@ func (p *Pool) acquire(ctx context.Context) (*entry, error) {
 	if err != nil {
 		return nil, p.openError(ctx, err)
 	}
-	e := &entry{s: s, tr: owned, closeDone: make(chan struct{})}
+	e := &pooledSession{s: s, tr: owned, closeDone: make(chan struct{})}
 	p.mu.Lock()
 	if p.closed || ctx.Err() != nil {
 		p.mu.Unlock()
 		_ = owned.Close()
 		return nil, p.openError(ctx, ctx.Err())
 	}
-	p.entries[e] = struct{}{}
+	p.sessions[e] = struct{}{}
 	p.mu.Unlock()
 	return e, nil
 }
@@ -202,13 +202,13 @@ func (p *Pool) openError(ctx context.Context, err error) error {
 	return fmt.Errorf("netconf pool: open session: %w", err)
 }
 
-func (p *Pool) remove(e *entry) {
+func (p *Pool) remove(e *pooledSession) {
 	p.mu.Lock()
-	delete(p.entries, e)
+	delete(p.sessions, e)
 	p.mu.Unlock()
 }
 
-func (p *Pool) put(e *entry, discard bool) {
+func (p *Pool) put(e *pooledSession, discard bool) {
 	p.mu.Lock()
 	select {
 	case <-e.s.Done():
@@ -216,7 +216,7 @@ func (p *Pool) put(e *entry, discard bool) {
 	default:
 	}
 	if discard || p.closed {
-		delete(p.entries, e)
+		delete(p.sessions, e)
 		p.mu.Unlock()
 		_ = e.tr.Close()
 	} else {
@@ -247,16 +247,16 @@ func (p *Pool) Close(ctx context.Context) error {
 		p.mu.Lock()
 		p.closed = true
 		p.cancel()
-		entries := make([]*entry, 0, len(p.entries))
-		for e := range p.entries {
-			entries = append(entries, e)
+		sessions := make([]*pooledSession, 0, len(p.sessions))
+		for e := range p.sessions {
+			sessions = append(sessions, e)
 		}
 		p.idle = nil
 		p.mu.Unlock()
 		go func() {
 			var wg sync.WaitGroup
 			var mu sync.Mutex
-			for _, e := range entries {
+			for _, e := range sessions {
 				wg.Go(func() {
 					err := e.close(ctx)
 					p.remove(e)
@@ -275,12 +275,12 @@ func (p *Pool) Close(ctx context.Context) error {
 		return p.closeErr
 	case <-ctx.Done():
 		p.mu.Lock()
-		entries := make([]*entry, 0, len(p.entries))
-		for e := range p.entries {
-			entries = append(entries, e)
+		sessions := make([]*pooledSession, 0, len(p.sessions))
+		for e := range p.sessions {
+			sessions = append(sessions, e)
 		}
 		p.mu.Unlock()
-		for _, e := range entries {
+		for _, e := range sessions {
 			_ = e.close(ctx)
 		}
 		return ctx.Err()
@@ -292,7 +292,7 @@ func (p *Pool) Close(ctx context.Context) error {
 // After Release or Close, Call and Do return ErrReleased.
 type Session struct {
 	p *Pool
-	e *entry
+	e *pooledSession
 
 	mu       sync.Mutex
 	active   int

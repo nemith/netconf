@@ -1,0 +1,98 @@
+name: Integration Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      dut: ${{ steps.dut.outputs.matrix }}
+    steps:
+      - name: Select public and configured vendor DUTs
+        id: dut
+        env:
+          # Fork PRs always exercise the public images without registry credentials.
+          INCLUDE_VENDOR: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          CEOS_IMAGE: ${{ vars.NETCONF_CEOS_IMAGE }}
+          CRPD_IMAGE: ${{ vars.NETCONF_CRPD_IMAGE }}
+          VSRX_IMAGE: ${{ vars.NETCONF_VSRX_IMAGE }}
+          C8000V_IMAGE: ${{ vars.NETCONF_C8000V_IMAGE }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          matrix = [{"target": target, "image": ""} for target in ("netopeer2", "srlinux")]
+          if os.environ["INCLUDE_VENDOR"] == "true":
+              for target in ("ceos", "crpd", "vsrx", "c8000v"):
+                  image = os.environ[f"{target.upper()}_IMAGE"].strip()
+                  if image:
+                      matrix.append({"target": target, "image": image})
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("matrix=" + json.dumps({"include": matrix}) + "\n")
+          print("DUTs:", ", ".join(entry["target"] for entry in matrix))
+          PY
+
+  test:
+    name: DUT (${{ matrix.target }})
+    needs: matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.dut) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install Containerlab
+        env:
+          CLAB_VERSION: 0.83.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/containerlab"
+          cd "$RUNNER_TEMP/containerlab"
+          release="https://github.com/srl-labs/containerlab/releases/download/v${CLAB_VERSION}"
+          curl -fsSLO "$release/containerlab_${CLAB_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "$release/checksums.txt"
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf "containerlab_${CLAB_VERSION}_linux_amd64.tar.gz" containerlab
+          sudo install -m 0755 containerlab /usr/local/bin/containerlab
+
+      - name: Authenticate for configured GHCR vendor images
+        if: startsWith(matrix.image, 'ghcr.io/')
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable KVM access for VM DUTs
+        if: matrix.target == 'vsrx' || matrix.target == 'c8000v'
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          python3 inttest/check-kvm.py
+
+      - name: Deploy DUT and run NETCONF tests
+        env:
+          NETCONF_DUT_IMAGE: ${{ matrix.image }}
+          NETCONF_TARGET: ${{ matrix.target }}
+        run: bash inttest/run.sh "$NETCONF_TARGET"
+
+      - name: Upload DUT diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: inttest-${{ matrix.target }}
+          path: out/inttest/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -11,16 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: checkout main branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.27'
 
       - run: go test -v -race -coverprofile=cover.out ./...
 
       - name: checkout covrage branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: 'coverage'
           path: coverage
@@ -30,7 +30,7 @@ jobs:
       - name: generate badge
         run: |
           set -x
-          total=`go tool cover -func=cover.out | grep total | grep -Eo '[0-9]+\.[0-9]+'`
+          total=$(go tool cover -func=cover.out | grep total | grep -Eo '[0-9]+\.[0-9]+')
 
           if (( $(echo "$total <= 50" | bc -l) )) ; then
             COLOR=red
@@ -39,7 +39,7 @@ jobs:
           else
             COLOR=orange
           fi
-          curl https://img.shields.io/badge/Coverage-$total%25-$COLOR > coverage/badge.svg
+          curl "https://img.shields.io/badge/Coverage-$total%25-$COLOR" > coverage/badge.svg
 
       - name: commit coverage output
         working-directory: coverage

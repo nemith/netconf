@@ -11,11 +11,11 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.27'
-      - uses: golangci/golangci-lint-action@v7
+      - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
 
@@ -26,39 +26,8 @@ jobs:
       matrix:
         go: ["1.26", "1.27"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go }}
       - run: go test -race ./...
-
-  inttest:
-    name: Integration Tests
-    runs-on: ubuntu-latest
-    strategy:
-      # matrix here allows us to parallelize these tests
-      matrix:
-        target:
-          # Disabling temporarily due to some initialization issues
-          #- ceos
-          - csrx
-          - confd
-          - netopeer2
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: extractions/setup-just@v2
-
-      - name: Run containered integration tests
-        env:
-          # Private images for testing
-          CSRX_IMAGE: ghcr.io/nemith/netconf_dut_juniper_csrx:20.3R1.8
-          CEOS_IMAGE: ghcr.io/nemith/netconf_dut_arista_ceos64-lab:4.28.3M
-          CONFD_IMAGE: ghcr.io/nemith/netconf_dut_tailf_confd:7.8.3
-        run: just inttest/${{ matrix.target }}

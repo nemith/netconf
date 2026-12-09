@@ -488,7 +488,12 @@ func (s *Session) recvMsg(buf []byte) error {
 	}
 	defer func() {
 		if err := r.Close(); err != nil {
-			s.logger.Warn("failed to close message reader", "error", err)
+			select {
+			case <-s.closing:
+				// Closing the transport can interrupt the reader's framing cleanup.
+			default:
+				s.logger.Warn("failed to close message reader", "error", err)
+			}
 		}
 	}()
 

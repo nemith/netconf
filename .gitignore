@@ -4,3 +4,4 @@ out
 cover.out
 coverage.out
 *.test
+clab-*/

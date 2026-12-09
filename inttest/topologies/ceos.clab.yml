@@ -1,0 +1,8 @@
+name: ${NETCONF_LAB_NAME}
+topology:
+  nodes:
+    dut:
+      kind: arista_ceos
+      image: ${NETCONF_DUT_IMAGE}
+      ports:
+        - 127.0.0.1:${NETCONF_DUT_SSHPORT}:830/tcp

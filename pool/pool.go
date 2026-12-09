@@ -68,56 +68,50 @@ type Pool struct {
 	closed   bool
 	opening  sync.WaitGroup
 
-	closeOnce sync.Once
-	closeDone chan struct{}
-	closeErr  error
+	shutdown func() *shutdown
 }
 
 type pooledSession struct {
-	s  *netconf.Session
-	tr *ownedTransport
+	s        *netconf.Session
+	shutdown func() *shutdown
+}
 
-	closeOnce sync.Once
-	closeDone chan struct{}
-	cancel    context.CancelFunc
-	closeErr  error
+type shutdown struct {
+	done   chan struct{}
+	cancel context.CancelFunc
+	err    error
+}
+
+func startShutdown(closeSession func(context.Context) error) *shutdown {
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &shutdown{
+		done:   make(chan struct{}),
+		cancel: cancel,
+	}
+	go func() {
+		defer cancel()
+		s.err = closeSession(ctx)
+		close(s.done)
+	}()
+	return s
 }
 
 func (e *pooledSession) close(ctx context.Context) error {
-	e.closeOnce.Do(func() {
-		var closeCtx context.Context
-		closeCtx, e.cancel = context.WithCancel(ctx)
-		go func() {
-			defer e.cancel()
-			e.closeErr = e.s.Close(closeCtx)
-			close(e.closeDone)
-		}()
-	})
+	s := e.shutdown()
 	select {
-	case <-e.closeDone:
-		return e.closeErr
+	case <-s.done:
+		return s.err
 	case <-ctx.Done():
-		e.cancel()
-		_ = e.tr.Close()
+		s.cancel()
+		<-s.done
 		return ctx.Err()
 	}
 }
 
-type ownedTransport struct {
-	transport.Transport
-	closeOnce sync.Once
-	closeErr  error
-}
-
-func (t *ownedTransport) Close() error {
-	t.closeOnce.Do(func() { t.closeErr = t.Transport.Close() })
-	return t.closeErr
-}
-
-func (t *ownedTransport) Upgrade() {
-	if u, ok := t.Transport.(interface{ Upgrade() }); ok {
-		u.Upgrade()
-	}
+func (e *pooledSession) abort() {
+	s := e.shutdown()
+	s.cancel()
+	<-s.done
 }
 
 // New creates a pool without opening a connection. It panics if newTransport
@@ -135,15 +129,16 @@ func New(newTransport func(context.Context) (transport.Transport, error), opts .
 		opt.apply(&cfg)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Pool{
+	p := &Pool{
 		cfg:          cfg,
 		newTransport: newTransport,
 		ctx:          ctx,
 		cancel:       cancel,
 		slots:        make(chan struct{}, cfg.maxSessions),
 		sessions:     make(map[*pooledSession]struct{}),
-		closeDone:    make(chan struct{}),
 	}
+	p.shutdown = sync.OnceValue(p.startShutdown)
+	return p
 }
 
 // Acquire reserves one session exclusively until Release or Close. It waits
@@ -188,7 +183,7 @@ func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
 			select {
 			case <-e.s.Done():
 				p.remove(e)
-				_ = e.tr.Close()
+				e.abort()
 				continue
 			default:
 				return e, nil
@@ -212,20 +207,20 @@ func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
 	if tr == nil {
 		return nil, errors.New("netconf pool: transport factory returned a nil transport")
 	}
-	owned := &ownedTransport{Transport: tr}
-	s, err := netconf.NewSessionContext(ctx, owned, p.cfg.sessionOptions...)
+	s, err := netconf.NewSessionContext(ctx, tr, p.cfg.sessionOptions...)
 	if err != nil {
 		return nil, p.openError(ctx, err)
 	}
 	e := &pooledSession{
-		s:         s,
-		tr:        owned,
-		closeDone: make(chan struct{}),
+		s: s,
+		shutdown: sync.OnceValue(func() *shutdown {
+			return startShutdown(s.Close)
+		}),
 	}
 	p.mu.Lock()
 	if p.closed || ctx.Err() != nil {
 		p.mu.Unlock()
-		_ = owned.Close()
+		e.abort()
 		return nil, p.openError(ctx, ctx.Err())
 	}
 	p.sessions[e] = struct{}{}
@@ -259,7 +254,7 @@ func (p *Pool) put(e *pooledSession, discard bool) {
 	if discard || p.closed {
 		delete(p.sessions, e)
 		p.mu.Unlock()
-		_ = e.tr.Close()
+		e.abort()
 	} else {
 		p.idle = append(p.idle, e)
 		p.mu.Unlock()
@@ -284,37 +279,12 @@ func (p *Pool) Call(ctx context.Context, op, reply any) error {
 // If ctx expires, their transports are closed immediately. The transport factory
 // must honor cancellation; a late transport is closed rather than handed out.
 func (p *Pool) Close(ctx context.Context) error {
-	p.closeOnce.Do(func() {
-		p.mu.Lock()
-		p.closed = true
-		p.cancel()
-		sessions := make([]*pooledSession, 0, len(p.sessions))
-		for e := range p.sessions {
-			sessions = append(sessions, e)
-		}
-		p.idle = nil
-		p.mu.Unlock()
-		go func() {
-			var wg sync.WaitGroup
-			var mu sync.Mutex
-			for _, e := range sessions {
-				wg.Go(func() {
-					err := e.close(ctx)
-					p.remove(e)
-					mu.Lock()
-					p.closeErr = errors.Join(p.closeErr, err)
-					mu.Unlock()
-				})
-			}
-			wg.Wait()
-			p.opening.Wait()
-			close(p.closeDone)
-		}()
-	})
+	s := p.shutdown()
 	select {
-	case <-p.closeDone:
-		return p.closeErr
+	case <-s.done:
+		return s.err
 	case <-ctx.Done():
+		s.cancel()
 		p.mu.Lock()
 		sessions := make([]*pooledSession, 0, len(p.sessions))
 		for e := range p.sessions {
@@ -322,10 +292,35 @@ func (p *Pool) Close(ctx context.Context) error {
 		}
 		p.mu.Unlock()
 		for _, e := range sessions {
-			_ = e.close(ctx)
+			e.abort()
 		}
 		return ctx.Err()
 	}
+}
+
+func (p *Pool) startShutdown() *shutdown {
+	p.mu.Lock()
+	p.closed = true
+	p.cancel()
+	sessions := make([]*pooledSession, 0, len(p.sessions))
+	for e := range p.sessions {
+		sessions = append(sessions, e)
+	}
+	p.idle = nil
+	p.mu.Unlock()
+	return startShutdown(func(ctx context.Context) error {
+		errs := make([]error, len(sessions))
+		var wg sync.WaitGroup
+		for i, e := range sessions {
+			wg.Go(func() {
+				errs[i] = e.close(ctx)
+				p.remove(e)
+			})
+		}
+		wg.Wait()
+		p.opening.Wait()
+		return errors.Join(errs...)
+	})
 }
 
 // Session is an exclusive acquisition of one NETCONF session. Release returns

@@ -96,16 +96,19 @@ func newTransport(client *ssh.Client, managed bool) (*Transport, error) {
 
 	w, err := sess.StdinPipe()
 	if err != nil {
+		_ = sess.Close()
 		return nil, fmt.Errorf("failed to create stdin pipe: %w", err)
 	}
 
 	r, err := sess.StdoutPipe()
 	if err != nil {
+		_ = sess.Close()
 		return nil, fmt.Errorf("failed to create stdout pipe: %w", err)
 	}
 
 	const subsystem = "netconf"
 	if err := sess.RequestSubsystem(subsystem); err != nil {
+		_ = sess.Close()
 		return nil, fmt.Errorf("failed to start netconf ssh subsytem: %w", err)
 	}
 

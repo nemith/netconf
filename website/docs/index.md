@@ -4,6 +4,8 @@ title: NETCONF for Go
 description: Manage network devices with typed RPCs, streaming XML, and reusable NETCONF sessions in Go.
 ---
 
+import Architecture from '@site/src/components/Architecture';
+
 `nemith.io/netconf` is a Go client for the NETCONF network management protocol.
 Connect over SSH or TLS, work with typed operations, or read reply XML using your
 own parser.
@@ -16,32 +18,7 @@ Start with the [SSH quick start](quick-start.md).
 
 ## How the pieces fit
 
-```mermaid
-flowchart TB
-    operations["rpc<br/>Typed operations"]
-
-    subgraph pooling["pool.Pool — optional"]
-        acquired["pool.Session<br/>Exclusive acquisition"]
-
-        subgraph session["netconf.Session"]
-            messages["Hello exchange · RPC routing · Notifications"]
-
-            subgraph transport["SSH or TLS transport · implements transport.Transport"]
-                framing["transport.Framer<br/>NETCONF 1.0 / 1.1 framing"]
-                connection["SSH channel or TLS connection"]
-                framing --> connection
-            end
-
-            messages --> framing
-        end
-
-        acquired --> messages
-    end
-
-    operations -->|Call| acquired
-    operations -->|Call directly| messages
-    connection --> device["NETCONF server"]
-```
+<Architecture />
 
 Nested boxes show ownership. A pool can own multiple sessions; one is shown.
 Sessions can also be used directly without a pool.

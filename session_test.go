@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/iotest"
 	"testing/synctest"
 	"time"
 
@@ -488,6 +489,274 @@ func TestExecContextCanceled(t *testing.T) {
 	err = session.Exec(ctx, "test-op", nil)
 	be.Nonzero(t, err)
 	be.Equal(t, context.Canceled, err)
+}
+
+// framedInputTransport exercises the actual message framing without a network
+// handshake or the whole-message reads supplied by testutil.Transport.
+type framedInputTransport struct {
+	*transport.Framer
+}
+
+func (*framedInputTransport) Close() error { return nil }
+
+func frameMessage(payload string, chunkSize int) []byte {
+	if chunkSize == 0 {
+		return []byte(payload + "]]>]]>")
+	}
+	var wire bytes.Buffer
+	for len(payload) > 0 {
+		n := min(chunkSize, len(payload))
+		fmt.Fprintf(&wire, "\n#%d\n%s", n, payload[:n])
+		payload = payload[n:]
+	}
+	wire.WriteString("\n##\n")
+	return wire.Bytes()
+}
+
+func TestRecvMsgFragmentedEnvelope(t *testing.T) {
+	for _, notification := range []bool{false, true} {
+		for _, padding := range []int{0, 8192} {
+			for _, chunkSize := range []int{0, 1, 4, 64, 16384} {
+				t.Run(fmt.Sprintf("notification=%t/padding=%d/chunk=%d", notification, padding, chunkSize), func(t *testing.T) {
+					// Include a long attribute and prologue, and verify exact replay of
+					// all bytes read while locating the envelope (including read-ahead).
+					payload := `<?xml version="1.0"?><!--prefix-->` + testutil.OKReply("42")
+					if notification {
+						payload = `<notification xmlns="` + NotificationNamespace + `"><eventTime>2026-01-01T00:00:00Z</eventTime></notification>`
+					}
+					payload = strings.Replace(payload, `xmlns=`, `extra="`+strings.Repeat("x", padding)+`" xmlns=`, 1)
+					tr := &framedInputTransport{transport.NewFramer(bytes.NewReader(frameMessage(payload, chunkSize)), io.Discard)}
+					if chunkSize > 0 {
+						tr.Upgrade()
+					}
+					messages := make(chan *Message, 1)
+					ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+					defer cancel()
+					s := newSession(tr, WithLogger(nil), WithNotifHandlerFunc(func(_ context.Context, msg *Message) {
+						messages <- msg
+						<-ctx.Done() // Keep the handler from closing before the test reads.
+					}))
+					defer s.notifCancel()
+					s.reqs["42"] = &pendingResp{msg: messages, ctx: ctx}
+					done := make(chan error, 1)
+					go func() { done <- s.recvMsg(make([]byte, 4096)) }()
+					select {
+					case msg := <-messages:
+						got, err := io.ReadAll(msg)
+						closeErr := msg.Close()
+						be.NilErr(t, err)
+						be.NilErr(t, closeErr)
+						be.Equal(t, payload, string(got))
+						be.NilErr(t, <-done)
+					case err := <-done:
+						t.Fatalf("dispatch failed: %v", err)
+					case <-ctx.Done():
+						t.Fatal(ctx.Err())
+					}
+				})
+			}
+		}
+	}
+}
+
+func BenchmarkRecvMsg(b *testing.B) {
+	for _, chunkSize := range []int{0, 4096} {
+		for _, size := range []int{200, 128 * 1024} {
+			b.Run(fmt.Sprintf("chunk=%d/bytes=%d", chunkSize, size), func(b *testing.B) {
+				payload := `<notification xmlns="` + NotificationNamespace + `"><data>` + strings.Repeat("x", size) + `</data></notification>`
+				wire := frameMessage(payload, chunkSize)
+				src := bytes.NewReader(wire)
+				tr := &framedInputTransport{transport.NewFramer(src, io.Discard)}
+				if chunkSize > 0 {
+					tr.Upgrade()
+				}
+				var readErr error
+				var n int64
+				s := newSession(tr, WithLogger(nil), WithNotifHandlerFunc(func(_ context.Context, msg *Message) {
+					// recvMsg waits for Close, synchronizing these results.
+					n, readErr = io.Copy(io.Discard, msg)
+				}))
+				defer s.notifCancel()
+				buf := make([]byte, 4096)
+				b.ReportAllocs()
+				b.SetBytes(int64(len(payload)))
+				b.ResetTimer()
+				for i := 0; i < b.N; i++ {
+					src.Reset(wire)
+					if err := s.recvMsg(buf); err != nil {
+						b.Fatal(err)
+					}
+					if readErr != nil || n != int64(len(payload)) {
+						b.Fatalf("Read = %d, %v", n, readErr)
+					}
+				}
+			})
+		}
+	}
+}
+
+func BenchmarkSessionReader(b *testing.B) {
+	for _, bm := range []struct {
+		name       string
+		bodySize   int
+		attrSize   int
+		fragmented bool
+	}{
+		{name: "Small", bodySize: 200},
+		{name: "Large", bodySize: 128 * 1024},
+		{name: "Fragmented", bodySize: 200, fragmented: true},
+		{name: "LargeEnvelope", bodySize: 200, attrSize: 8192},
+	} {
+		b.Run(bm.name, func(b *testing.B) {
+			payload := testutil.Reply("42", "<data>"+strings.Repeat("x", bm.bodySize)+"</data>")
+			if bm.attrSize > 0 {
+				payload = strings.Replace(payload, `message-id=`, `extra="`+strings.Repeat("x", bm.attrSize)+`" message-id=`, 1)
+			}
+			src := strings.NewReader(payload)
+			var r io.Reader = src
+			if bm.fragmented {
+				r = iotest.OneByteReader(src)
+			}
+			buf := make([]byte, 4096)
+			b.ReportAllocs()
+			b.SetBytes(int64(len(payload)))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				src.Reset(payload)
+				reader := &sessionReader{r: r, buf: buf[:0]}
+				start, err := reader.readEnvelope()
+				if err != nil {
+					b.Fatal(err)
+				}
+				if start.Name.Local != "rpc-reply" || getMessageID(start.Attr) != "42" {
+					b.Fatalf("unexpected envelope: %+v", start)
+				}
+				n, err := io.Copy(io.Discard, reader)
+				if err != nil || n != int64(len(payload)) {
+					b.Fatalf("Read = %d, %v; want %d bytes", n, err, len(payload))
+				}
+			}
+		})
+	}
+}
+
+func TestSessionReader(t *testing.T) {
+	for _, size := range []int{0, 1, 4096} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			payload := []byte(strings.Repeat("<data>payload</data>", 1000))
+			r := &sessionReader{
+				r:   iotest.DataErrReader(bytes.NewReader(payload)),
+				buf: make([]byte, 0, size),
+			}
+			be.NilErr(t, iotest.TestReader(r, payload))
+			be.AllEqual(t, payload, r.buf)
+		})
+	}
+	wantErr := errors.New("read failed")
+	r := &sessionReader{r: iotest.ErrReader(wantErr)}
+	_, err := r.ReadByte()
+	be.True(t, errors.Is(err, wantErr))
+	r = &sessionReader{r: emptyReader{}}
+	_, err = r.ReadByte()
+	be.True(t, errors.Is(err, io.ErrNoProgress))
+}
+
+func TestSessionReaderReplay(t *testing.T) {
+	payload := testutil.Reply("42", "<data>"+strings.Repeat("x", 128*1024)+"</data>")
+	for _, size := range []int{0, 1, 4096} {
+		for _, method := range []string{"Read", "ReadByte", "mixed"} {
+			t.Run(fmt.Sprintf("buffer=%d/%s", size, method), func(t *testing.T) {
+				r := &sessionReader{
+					r:   iotest.DataErrReader(strings.NewReader(payload)),
+					buf: make([]byte, 0, size),
+				}
+				start, err := r.readEnvelope()
+				be.NilErr(t, err)
+				be.Equal(t, "rpc-reply", start.Name.Local)
+				be.Equal(t, "42", getMessageID(start.Attr))
+				capacity := cap(r.buf)
+
+				switch method {
+				case "Read":
+					be.NilErr(t, iotest.TestReader(r, []byte(payload)))
+				case "ReadByte":
+					var got []byte
+					for {
+						b, err := r.ReadByte()
+						if err != nil {
+							be.True(t, errors.Is(err, io.EOF))
+							break
+						}
+						got = append(got, b)
+					}
+					be.Equal(t, payload, string(got))
+				case "mixed":
+					got := make([]byte, capacity+17)
+					_, err := io.ReadFull(r, got)
+					be.NilErr(t, err)
+					b, err := r.ReadByte()
+					be.NilErr(t, err)
+					got = append(got, b)
+					rest, err := io.ReadAll(r)
+					be.NilErr(t, err)
+					be.Equal(t, payload, string(append(got, rest...)))
+				}
+				be.Equal(t, capacity, cap(r.buf))
+				_, err = r.ReadByte()
+				be.True(t, errors.Is(err, io.EOF))
+			})
+		}
+	}
+}
+
+func TestSessionReaderBodyError(t *testing.T) {
+	wantErr := errors.New("connection interrupted")
+	payload := testutil.Reply("42", "<data>"+strings.Repeat("x", 8192)+"</data>")
+	r := &sessionReader{
+		r:   iotest.DataErrReader(io.MultiReader(strings.NewReader(payload), iotest.ErrReader(wantErr))),
+		buf: make([]byte, 0, 4096),
+	}
+	_, err := r.readEnvelope()
+	be.NilErr(t, err)
+	got, err := io.ReadAll(r)
+	be.Equal(t, payload, string(got))
+	be.True(t, errors.Is(err, wantErr))
+	_, err = r.Read(make([]byte, 1))
+	be.True(t, errors.Is(err, wantErr))
+	_, err = r.ReadByte()
+	be.True(t, errors.Is(err, wantErr))
+}
+
+type emptyReader struct{}
+
+func (emptyReader) Read([]byte) (int, error) { return 0, nil }
+
+type readerOverrideTransport struct {
+	*framedInputTransport
+	reader io.Reader
+}
+
+func (tr readerOverrideTransport) MsgReader() (io.ReadCloser, error) {
+	return io.NopCloser(tr.reader), nil
+}
+
+func TestRecvMsgPreservesReadError(t *testing.T) {
+	wantErr := errors.New("connection interrupted")
+	payload := `<notification xmlns="` + NotificationNamespace + `"><data>payload</data></notification>`
+	tr := readerOverrideTransport{
+		framedInputTransport: &framedInputTransport{transport.NewFramer(nil, io.Discard)},
+		// Deliver a complete envelope and a read error in the same Read call.
+		reader: iotest.DataErrReader(io.MultiReader(strings.NewReader(payload), iotest.ErrReader(wantErr))),
+	}
+	var got []byte
+	var readErr error
+	s := newSession(tr, WithLogger(nil), WithNotifHandlerFunc(func(_ context.Context, msg *Message) {
+		got, readErr = io.ReadAll(msg)
+	}))
+	defer s.notifCancel()
+	be.NilErr(t, s.recvMsg(make([]byte, 4096)))
+	be.Equal(t, payload, string(got))
+	be.True(t, errors.Is(readErr, wantErr))
 }
 
 func TestRecvMsgMissingMessageID(t *testing.T) {

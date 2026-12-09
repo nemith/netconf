@@ -63,4 +63,4 @@ npm start
 
 `npm run build` produces the static site in `website/build` and checks internal
 links. `npm run serve` previews that production build. The site lives under
-`/netconf/`, matching the Go module's URL.
+`/netconf/` on GitHub Pages.

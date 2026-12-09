@@ -7,7 +7,7 @@
 
 A performant and complete implementation of the NETCONF network device management protocol in Go.
 
-The [documentation site](website/README.md) includes guides for sessions, RPCs,
+The [documentation site](https://nemith.github.io/netconf/) includes guides for sessions, RPCs,
 transports, notifications, and pooling. See the
 [Go reference](https://pkg.go.dev/nemith.io/netconf) for the API documentation.
 

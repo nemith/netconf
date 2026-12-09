@@ -6,7 +6,7 @@ on:
       - 'website/**'
       - '.github/workflows/docs.yaml'
   push:
-    branches: [main]
+    branches: [main, codex/netconf-docs]
     paths:
       - 'website/**'
       - '.github/workflows/docs.yaml'
@@ -30,8 +30,24 @@ jobs:
           cache-dependency-path: website/package-lock.json
       - run: npm ci
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
-          name: netconf-docs
           path: website/build
-          if-no-files-found: error
+
+  deploy:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/netconf-docs')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy documentation
+        id: deployment
+        uses: actions/deploy-pages@v5

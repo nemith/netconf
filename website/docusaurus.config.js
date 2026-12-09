@@ -5,7 +5,7 @@ const config = {
   title: 'netconf',
   tagline: 'NETCONF for Go',
   favicon: 'img/favicon.svg',
-  url: 'https://nemith.io',
+  url: 'https://nemith.github.io',
   baseUrl: '/netconf/',
   trailingSlash: true,
   organizationName: 'nemith',

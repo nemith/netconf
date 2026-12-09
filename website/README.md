@@ -1,6 +1,7 @@
 # Documentation site
 
-Docusaurus 3 documentation for `nemith.io/netconf`. Use Node.js 20 or newer.
+Docusaurus 3 documentation for `nemith.io/netconf`, published at
+<https://nemith.github.io/netconf/>. Use Node.js 20 or newer.
 
 ```sh
 cd website
@@ -11,30 +12,29 @@ npm start
 Open the local URL printed by Docusaurus, under `/netconf/`. For a production
 preview, run `npm run build` followed by `npm run serve`.
 
-## Hosting at nemith.io/netconf
+## GitHub Pages
 
-The production configuration uses `url: 'https://nemith.io'` and
-`baseUrl: '/netconf/'`. Upload the contents of `build/` beneath the host's
-`/netconf/` path. Serve directory index files and redirect `/netconf` to
-`/netconf/`, preserving query strings. This repository's CI builds and uploads
-the static artifact; it does not change the domain's hosting or DNS.
+The Documentation workflow builds the site and checks links on pull requests.
+Changes to `website/` or the workflow on `main` deploy through GitHub Actions.
+The dedicated `codex/netconf-docs` branch also deploys so the documentation can
+be published while the library changes it describes are still under review.
+Once the documentation is merged, remove that branch from the workflow's push
+trigger, deploy condition, and the `github-pages` environment's allowed branches.
 
-The generated HTML includes the existing `go-import` and `go-source` metadata
-pointing to `github.com/nemith/netconf`. Keep those tags in the initial HTML so
-`go get nemith.io/netconf` can discover the repository without JavaScript.
+The repository's Pages source must be **GitHub Actions**. The `github-pages`
+environment permits deployments from `main` and `codex/netconf-docs`. Pull
+requests build but never deploy. The workflow can also be run manually from
+either publishing branch once it exists on the default branch.
 
-The current host responds to `/netconf?go-get=1` with import metadata and redirects
-browsers to pkg.go.dev. When deploying, replace the browser redirect with the
-documentation. Preserve metadata responses for **every** `/netconf/...?...go-get=1`
-package lookup, including paths such as `/netconf/transport/ssh` that have no
-documentation page. The existing vanity-import handler can continue to handle
-those requests ahead of the static-site route. It should return:
+The site uses `url: 'https://nemith.github.io'`, `baseUrl: '/netconf/'`, and no
+custom domain. The Go module remains `nemith.io/netconf`; its existing import
+metadata and pkg.go.dev redirect are served independently by `nemith.io`.
 
-```html
-<meta name="go-import" content="nemith.io/netconf git https://github.com/nemith/netconf">
-```
+## Moving to nemith.io later
 
-Verify `/netconf?go-get=1`, `/netconf/rpc?go-get=1`, and
-`/netconf/transport/ssh?go-get=1` on the deployed host before switching traffic.
-Do not rely on a client-side redirect for Go module discovery. See the
+Change the site URL to `https://nemith.io` and serve the build beneath
+`/netconf/`. The generated HTML already includes the repository's `go-import`
+and `go-source` metadata. Keep the existing vanity-import handler for
+`?go-get=1` requests, including package paths such as `/netconf/transport/ssh`
+that have no documentation page. See the
 [Go module lookup documentation](https://go.dev/ref/mod#vcs-find).

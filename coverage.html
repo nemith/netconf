@@ -57,19 +57,19 @@
 				
 				<option value="file0">nemith.io/netconf/capability.go (77.8%)</option>
 				
-				<option value="file1">nemith.io/netconf/msg.go (51.7%)</option>
+				<option value="file1">nemith.io/netconf/msg.go (60.9%)</option>
 				
-				<option value="file2">nemith.io/netconf/rpc/config.go (79.8%)</option>
+				<option value="file2">nemith.io/netconf/rpc/config.go (73.0%)</option>
 				
 				<option value="file3">nemith.io/netconf/rpc/filter.go (100.0%)</option>
 				
-				<option value="file4">nemith.io/netconf/rpc/notification.go (100.0%)</option>
+				<option value="file4">nemith.io/netconf/rpc/notification.go (92.9%)</option>
 				
-				<option value="file5">nemith.io/netconf/rpc/rpc.go (84.6%)</option>
+				<option value="file5">nemith.io/netconf/rpc/rpc.go (78.6%)</option>
 				
 				<option value="file6">nemith.io/netconf/rpc/session.go (0.0%)</option>
 				
-				<option value="file7">nemith.io/netconf/session.go (92.2%)</option>
+				<option value="file7">nemith.io/netconf/session.go (91.1%)</option>
 				
 				<option value="file8">nemith.io/netconf/testutil/transport.go (63.5%)</option>
 				
@@ -237,18 +237,18 @@ func WithAttributes(attrs ...xml.Attr) RPCOption { <span class="cov0" title="0">
 
 // NewRPC creates a new RPC message with the given operation as the body.
 func NewRPC(op any, opts ...RPCOption) *RPC {
-        <span class="cov9" title="260">rpc := &amp;RPC{
+        <span class="cov9" title="261">rpc := &amp;RPC{
                 Operation: op,
 </span>        }
-        <span class="cov9" title="260">for _, opt := range opts </span>{
+        <span class="cov9" title="261">for _, opt := range opts </span>{
                 <span class="cov0" title="0">opt.apply(rpc)
 </span>        }
-        <span class="cov9" title="260">return rpc</span>
+        <span class="cov9" title="261">return rpc</span>
 }
 
 // Clone does a shallow copy of the RPC.  Operation is not deeply copied.
 func (r *RPC) Clone() *RPC {
-        <span class="cov9" title="262">return &amp;RPC{
+        <span class="cov9" title="263">return &amp;RPC{
                 MessageID:  r.MessageID,
                 Attributes: slices.Clone(r.Attributes),
                 Operation:  r.Operation,
@@ -266,6 +266,16 @@ type RPCReply struct {
         Attributes []xml.Attr `xml:",attr"`
 
         RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
+}
+
+// Err returns the reply's severity-error entries as RPCErrors, or nil if there
+// are none. It leaves RPCErrors unchanged, including any warnings.
+func (r *RPCReply) Err() error {
+        <span class="cov5" title="20">errs := r.RPCErrors.Filter(SevError)
+        if len(errs) == 0 </span>{
+                <span class="cov5" title="16">return nil
+</span>        }
+        <span class="cov3" title="4">return errs</span>
 }
 
 // Error types, severities, and tags as defined in RFC6241 sec 6.4.1
@@ -333,18 +343,18 @@ type RPCErrors []RPCError
 // Filter returns a new RPCErrors slice containing only errors with the given
 // severity.
 func (errs RPCErrors) Filter(severity ErrSeverity) RPCErrors {
-        <span class="cov5" title="15">if len(errs) == 0 </span>{
-                <span class="cov4" title="12">return nil
+        <span class="cov5" title="20">if len(errs) == 0 </span>{
+                <span class="cov5" title="14">return nil
 </span>        }
 
-        <span class="cov2" title="3">filteredErrs := make(RPCErrors, 0, len(errs))
+        <span class="cov3" title="6">filteredErrs := make(RPCErrors, 0, len(errs))
         for _, err := range errs </span>{
-                <span class="cov2" title="3">if err.Severity != severity </span>{
-                        <span class="cov1" title="1">continue</span>
+                <span class="cov4" title="9">if err.Severity != severity </span>{
+                        <span class="cov3" title="4">continue</span>
                 }
-                <span class="cov2" title="2">filteredErrs = append(filteredErrs, err)</span>
+                <span class="cov3" title="5">filteredErrs = append(filteredErrs, err)</span>
         }
-        <span class="cov2" title="3">return filteredErrs</span>
+        <span class="cov3" title="6">return filteredErrs</span>
 }
 
 func (errs RPCErrors) Error() string {
@@ -368,18 +378,18 @@ func (errs RPCErrors) Error() string {
 }
 
 func (errs RPCErrors) Unwrap() error {
-        <span class="cov1" title="1">if len(errs) == 0 </span>{
+        <span class="cov2" title="3">if len(errs) == 0 </span>{
                 <span class="cov0" title="0">return nil
 </span>        }
-        <span class="cov1" title="1">if len(errs) == 1 </span>{
-                <span class="cov1" title="1">return errs[0]
+        <span class="cov2" title="3">if len(errs) == 1 </span>{
+                <span class="cov2" title="2">return errs[0]
 </span>        }
 
-        <span class="cov0" title="0">unboxedErrs := make([]error, len(errs))
+        <span class="cov1" title="1">unboxedErrs := make([]error, len(errs))
         for i, err := range errs </span>{
-                <span class="cov0" title="0">unboxedErrs[i] = err
+                <span class="cov2" title="2">unboxedErrs[i] = err
 </span>        }
-        <span class="cov0" title="0">return errors.Join(unboxedErrs...)</span>
+        <span class="cov1" title="1">return errors.Join(unboxedErrs...)</span>
 }
 
 // Notification maps the xml value of &lt;notification&gt; in RFC5277
@@ -437,10 +447,10 @@ func (d *Message) Read(p []byte) (n int, err error) {
 }
 
 func (d *Message) Close() error {
-        <span class="cov9" title="195">if d.reader == nil </span>{
+        <span class="cov9" title="196">if d.reader == nil </span>{
                 <span class="cov0" title="0">return nil
 </span>        }
-        <span class="cov9" title="195">return d.reader.Close()</span>
+        <span class="cov9" title="196">return d.reader.Close()</span>
 }
 
 // Decode will decode the response XML into the provided value v and then close
@@ -570,9 +580,19 @@ func (op GetConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
         <span class="cov4" title="9">return e.Encode(&amp;req)</span>
 }
 
+// Exec calls [GetConfig.Call].
+//
+// Deprecated: Use [GetConfig.Call] instead.
+//
+//go:fix inline
 func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call retrieves configuration from the source datastore as XML.
+func (rpc GetConfig) Call(ctx context.Context, session *netconf.Session) ([]byte, error) {
         <span class="cov1" title="1">var reply GetConfigReply
-        if err := session.Exec(ctx, rpc, &amp;reply); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;reply); err != nil </span>{
                 <span class="cov0" title="0">return nil, err
 </span>        }
 
@@ -701,9 +721,19 @@ func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
         <span class="cov3" title="5">return e.Encode(&amp;req)</span>
 }
 
+// Exec calls [EditConfig.Call].
+//
+// Deprecated: Use [EditConfig.Call] instead.
+//
+//go:fix inline
 func (rpc EditConfig) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call edits the target datastore configuration.
+func (rpc EditConfig) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -746,9 +776,19 @@ func (rpc CopyConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
         <span class="cov3" title="5">return e.Encode(&amp;req)</span>
 }
 
+// Exec calls [CopyConfig.Call].
+//
+// Deprecated: Use [CopyConfig.Call] instead.
+//
+//go:fix inline
 func (rpc CopyConfig) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call replaces the target configuration with the source configuration.
+func (rpc CopyConfig) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -778,9 +818,19 @@ func (rpc DeleteConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error
         <span class="cov2" title="2">return e.Encode(&amp;req)
 </span>}
 
+// Exec calls [DeleteConfig.Call].
+//
+// Deprecated: Use [DeleteConfig.Call] instead.
+//
+//go:fix inline
 func (rpc DeleteConfig) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call deletes the target configuration.
+func (rpc DeleteConfig) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -810,9 +860,19 @@ func (rpc Lock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
         <span class="cov2" title="2">return e.Encode(&amp;req)
 </span>}
 
+// Exec calls [Lock.Call].
+//
+// Deprecated: Use [Lock.Call] instead.
+//
+//go:fix inline
 func (rpc Lock) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call locks the target datastore.
+func (rpc Lock) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -838,9 +898,19 @@ func (rpc Unlock) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
         <span class="cov2" title="2">return e.Encode(&amp;req)
 </span>}
 
+// Exec calls [Unlock.Call].
+//
+// Deprecated: Use [Unlock.Call] instead.
+//
+//go:fix inline
 func (rpc Unlock) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call unlocks the target datastore.
+func (rpc Unlock) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -890,9 +960,19 @@ type PartialLockReply struct {
         RunningErrors []string `xml:"running&gt;error,omitempty"`
 }
 
+// Exec calls [PartialLock.Call].
+//
+// Deprecated: Use [PartialLock.Call] instead.
+//
+//go:fix inline
 func (rpc PartialLock) Exec(ctx context.Context, session *netconf.Session) (*PartialLockReply, error) {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call requests a partial lock and returns the lock details.
+func (rpc PartialLock) Call(ctx context.Context, session *netconf.Session) (*PartialLockReply, error) {
         <span class="cov1" title="1">var resp PartialLockReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return nil, err
 </span>        }
 
@@ -919,9 +999,19 @@ func (rpc PartialUnlock) MarshalXML(e *xml.Encoder, start xml.StartElement) erro
         <span class="cov2" title="2">return e.Encode(&amp;req)</span>
 }
 
+// Exec calls [PartialUnlock.Call].
+//
+// Deprecated: Use [PartialUnlock.Call] instead.
+//
+//go:fix inline
 func (rpc PartialUnlock) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call releases the partial lock.
+func (rpc PartialUnlock) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -947,9 +1037,19 @@ func (rpc Validate) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
         <span class="cov2" title="2">return e.Encode(&amp;req)
 </span>}
 
+// Exec calls [Validate.Call].
+//
+// Deprecated: Use [Validate.Call] instead.
+//
+//go:fix inline
 func (rpc Validate) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call validates the source configuration.
+func (rpc Validate) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -1011,9 +1111,19 @@ func (rpc Commit) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
         <span class="cov3" title="5">return e.Encode(&amp;req)</span>
 }
 
+// Exec calls [Commit.Call].
+//
+// Deprecated: Use [Commit.Call] instead.
+//
+//go:fix inline
 func (rpc Commit) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call commits the candidate configuration.
+func (rpc Commit) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -1037,9 +1147,19 @@ func (rpc CancelCommit) MarshalXML(e *xml.Encoder, start xml.StartElement) error
         <span class="cov2" title="3">return e.Encode(&amp;req)
 </span>}
 
+// Exec calls [CancelCommit.Call].
+//
+// Deprecated: Use [CancelCommit.Call] instead.
+//
+//go:fix inline
 func (rpc CancelCommit) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call cancels a pending confirmed commit.
+func (rpc CancelCommit) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -1068,9 +1188,19 @@ func (rpc DiscardChanges) MarshalXML(e *xml.Encoder, start xml.StartElement) err
         <span class="cov2" title="2">return e.Encode(&amp;req)
 </span>}
 
+// Exec calls [DiscardChanges.Call].
+//
+// Deprecated: Use [DiscardChanges.Call] instead.
+//
+//go:fix inline
 func (rpc DiscardChanges) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call discards uncommitted changes to the candidate configuration.
+func (rpc DiscardChanges) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov1" title="1">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -1208,7 +1338,17 @@ func (rpc *CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement
         <span class="cov10" title="10">return e.Encode(createSub)
 </span>}
 
+// Exec calls [CreateSubscription.Call].
+//
+// Deprecated: Use [CreateSubscription.Call] instead.
+//
+//go:fix inline
 func (rpc *CreateSubscription) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call creates a notification subscription.
+func (rpc *CreateSubscription) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov8" title="6">if rpc.StopTime != nil </span>{
                 <span class="cov3" title="2">if rpc.StartTime == nil </span>{
                         <span class="cov1" title="1">return fmt.Errorf("create-subscription: StopTime specified without StartTime")
@@ -1219,7 +1359,7 @@ func (rpc *CreateSubscription) Exec(ctx context.Context, session *netconf.Sessio
         }
 
         <span class="cov6" title="4">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov1" title="1">return err
 </span>        }
 
@@ -1293,9 +1433,19 @@ type GetReply struct {
         } `xml:"data"`
 }
 
+// Exec calls [Get.Call].
+//
+// Deprecated: Use [Get.Call] instead.
+//
+//go:fix inline
 func (rpc *Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call retrieves device configuration and state as XML.
+func (rpc *Get) Call(ctx context.Context, session *netconf.Session) ([]byte, error) {
         <span class="cov1" title="1">var resp GetReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return nil, err
 </span>        }
 
@@ -1331,9 +1481,19 @@ func (rpc *KillSession) MarshalXML(e *xml.Encoder, start xml.StartElement) error
         <span class="cov0" title="0">return e.EncodeElement(&amp;req, start)
 </span>}
 
+// Exec calls [KillSession.Call].
+//
+// Deprecated: Use [KillSession.Call] instead.
+//
+//go:fix inline
 func (rpc *KillSession) Exec(ctx context.Context, session *netconf.Session) error {
+        <span class="cov0" title="0">return rpc.Call(ctx, session)
+</span>}
+
+// Call terminates the specified NETCONF session.
+func (rpc *KillSession) Call(ctx context.Context, session *netconf.Session) error {
         <span class="cov0" title="0">var resp OkReply
-        if err := session.Exec(ctx, rpc, &amp;resp); err != nil </span>{
+        if err := session.Call(ctx, rpc, &amp;resp); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
 
@@ -1696,64 +1856,64 @@ type msgReader struct {
 }
 
 func (r *msgReader) Close() error {
-        <span class="cov4" title="198">var err error
+        <span class="cov4" title="199">var err error
         r.once.Do(func() </span>{
-                <span class="cov4" title="176">err = r.closer.Close()
+                <span class="cov4" title="177">err = r.closer.Close()
                 close(r.done)
 </span>        })
-        <span class="cov4" title="198">return err</span>
+        <span class="cov4" title="199">return err</span>
 }
 
 // queueSend queues a message for writing and waits for completion.
 // Returns an error if the write fails or context is cancelled.
 func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) error {
         // Check if we're closed before attempting to send
-        <span class="cov4" title="263">select </span>{
+        <span class="cov4" title="264">select </span>{
         case &lt;-s.closing:
                 <span class="cov2" title="9">return ErrClosed</span>
-        default:<span class="cov4" title="254"></span>
+        default:<span class="cov4" title="255"></span>
         }
 
-        <span class="cov4" title="254">done := make(chan error, 1)
+        <span class="cov4" title="255">done := make(chan error, 1)
         req := &amp;writeReq{
                 writeFn: marshal,
                 done:    done,
                 ctx:     ctx,
 </span>        }
 
-        <span class="cov4" title="254">select </span>{
+        <span class="cov4" title="255">select </span>{
         case s.outQ &lt;- req:
                 // Successfully queued, wait for result
                 <span class="cov4" title="250">select </span>{
                 case err := &lt;-done:
-                        <span class="cov4" title="246">return err</span>
+                        <span class="cov4" title="247">return err</span>
                 case &lt;-s.closing:
                         <span class="cov1" title="2">return ErrClosed</span>
                 case &lt;-ctx.Done():
-                        <span class="cov1" title="2">return ctx.Err()</span>
+                        <span class="cov1" title="1">return ctx.Err()</span>
                 }
         case &lt;-s.closing:
                 // Session is closing, stop accepting sends
                 <span class="cov1" title="1">return ErrClosed</span>
         case &lt;-ctx.Done():
-                <span class="cov1" title="3">return ctx.Err()</span>
+                <span class="cov1" title="4">return ctx.Err()</span>
         }
 }
 
 // sendMsg writes a message to the transport. Only one write is allowed at a time.
 // This method assumes it has exclusive access to MsgWriter().
 func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) {
-        <span class="cov4" title="246">w, err := s.tr.MsgWriter()
+        <span class="cov4" title="247">w, err := s.tr.MsgWriter()
         if err != nil </span>{
                 <span class="cov0" title="0">return fmt.Errorf("failed to get message writer: %w", err)
 </span>        }
-        <span class="cov4" title="246">defer func() </span>{
-                <span class="cov4" title="246">if closeErr := w.Close(); closeErr != nil &amp;&amp; err == nil </span>{
+        <span class="cov4" title="247">defer func() </span>{
+                <span class="cov4" title="247">if closeErr := w.Close(); closeErr != nil &amp;&amp; err == nil </span>{
                         <span class="cov0" title="0">err = fmt.Errorf("failed to flush message: %w", closeErr)
 </span>                }
         }()
 
-        <span class="cov4" title="246">return marshal(w)</span>
+        <span class="cov4" title="247">return marshal(w)</span>
 }
 
 // sendLoop processes the outbound write queue, ensuring only one message
@@ -1776,13 +1936,13 @@ func (s *Session) sendLoop() {
                         <span class="cov0" title="0">outMsg.done &lt;- ErrClosed
                         return</span>
                 case &lt;-outMsg.ctx.Done():
-                        <span class="cov1" title="1">outMsg.done &lt;- outMsg.ctx.Err()
+                        <span class="cov0" title="0">outMsg.done &lt;- outMsg.ctx.Err()
                         continue</span>
-                default:<span class="cov4" title="246"></span>
+                default:<span class="cov4" title="247"></span>
                 }
 
                 // Send the message and report result
-                <span class="cov4" title="246">outMsg.done &lt;- s.sendMsg(outMsg.writeFn)</span>
+                <span class="cov4" title="247">outMsg.done &lt;- s.sendMsg(outMsg.writeFn)</span>
         }
 }
 
@@ -1793,7 +1953,7 @@ func (s *Session) recvLoop() {
         // (i.e &lt;rpc-reply&gt; or &lt;notification&gt;)
         <span class="cov3" title="55">buf := make([]byte, 4096)
         for </span>{
-                <span class="cov4" title="210">if err := s.recvMsg(buf); err != nil </span>{
+                <span class="cov4" title="211">if err := s.recvMsg(buf); err != nil </span>{
                         // Only log errors for unexpected failures (not graceful shutdown)
                         <span class="cov3" title="55">select </span>{
                         case &lt;-s.closing:<span class="cov2" title="16"></span>
@@ -1817,7 +1977,7 @@ func (s *Session) recvLoop() {
         // Final cleanup when the loop exits
         <span class="cov3" title="55">s.mu.Lock()
         for _, req := range s.reqs </span>{
-                <span class="cov4" title="104">close(req.msg)
+                <span class="cov4" title="105">close(req.msg)
 </span>        }
         <span class="cov3" title="55">s.mu.Unlock()
 </span>
@@ -1909,9 +2069,9 @@ func (r *sessionReader) Read(p []byte) (int, error) {
 }
 
 func (s *Session) recvMsg(buf []byte) error {
-        <span class="cov4" title="234">r, err := s.tr.MsgReader()
+        <span class="cov4" title="235">r, err := s.tr.MsgReader()
         if err != nil </span>{
-                <span class="cov3" title="46">return err
+                <span class="cov3" title="47">return err
 </span>        }
         <span class="cov4" title="188">defer func() </span>{
                 <span class="cov4" title="188">if err := r.Close(); err != nil </span>{
@@ -1962,13 +2122,13 @@ func (s *Session) recvMsg(buf []byte) error {
                         Attributes: startElem.Attr,
                 }:
                         // We wait for the user to call Close() on the replyReader.
-                        <span class="cov4" title="152">&lt;-readDone
+                        <span class="cov4" title="153">&lt;-readDone
                         return nil</span>
 
                 case &lt;-req.ctx.Done():
                         <span class="cov1" title="1">return nil</span>
                 case &lt;-s.closing:
-                        <span class="cov1" title="3">close(req.msg)
+                        <span class="cov1" title="2">close(req.msg)
                         return ErrClosed</span>
                 }
 
@@ -2015,67 +2175,78 @@ func (s *Session) handleNotification(reader *msgReader, attrs []xml.Attr) {
 }
 
 func (s *Session) nextMessageID() string {
-        <span class="cov4" title="265">return strconv.FormatUint(s.seq.Add(1), 10)
+        <span class="cov4" title="266">return strconv.FormatUint(s.seq.Add(1), 10)
 </span>}
 
 // Prepare will prepare the given rpc by assigning it a message-id if it
 // doesn't have one already.
 func (s *Session) Prepare(rpc *RPC) *RPC {
-        <span class="cov4" title="266">if rpc.MessageID == "" </span>{
-                <span class="cov4" title="262">rpc = rpc.Clone()
+        <span class="cov4" title="267">if rpc.MessageID == "" </span>{
+                <span class="cov4" title="263">rpc = rpc.Clone()
                 rpc.MessageID = s.nextMessageID()
 </span>        }
 
-        <span class="cov4" title="266">return rpc</span>
+        <span class="cov4" title="267">return rpc</span>
 }
 
 // Do will send the given rpc message and wait for the response message.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
-        <span class="cov4" title="263">rpc = s.Prepare(rpc)
+        <span class="cov4" title="264">rpc = s.Prepare(rpc)
         ch := make(chan *Message)
 </span>
-        <span class="cov4" title="263">s.mu.Lock()
+        <span class="cov4" title="264">s.mu.Lock()
         _, ok := s.reqs[rpc.MessageID]
         if ok </span>{
                 <span class="cov1" title="1">s.mu.Unlock()
                 return nil, fmt.Errorf("rpc with message-id %q is already pending", rpc.MessageID)
 </span>        }
 
-        <span class="cov4" title="262">s.reqs[rpc.MessageID] = &amp;pendingResp{
+        <span class="cov4" title="263">s.reqs[rpc.MessageID] = &amp;pendingResp{
                 msg: ch,
                 ctx: ctx,
 </span>        }
-        <span class="cov4" title="262">s.mu.Unlock()
+        <span class="cov4" title="263">s.mu.Unlock()
 </span>
         // Cleanup if context triggers before send/recv
-        <span class="cov4" title="262">defer func() </span>{
-                <span class="cov4" title="262">s.mu.Lock()
+        <span class="cov4" title="263">defer func() </span>{
+                <span class="cov4" title="263">s.mu.Lock()
                 delete(s.reqs, rpc.MessageID)
                 s.mu.Unlock()
 </span>        }()
 
         // Send through the queue - marshal function avoids buffer allocation
-        <span class="cov4" title="262">if err := s.queueSend(ctx, func(w io.Writer) error </span>{
-                <span class="cov4" title="246">return xml.NewEncoder(w).Encode(rpc)
+        <span class="cov4" title="263">if err := s.queueSend(ctx, func(w io.Writer) error </span>{
+                <span class="cov4" title="247">return xml.NewEncoder(w).Encode(rpc)
 </span>        }); err != nil {
                 <span class="cov2" title="17">return nil, err
 </span>        }
 
         // Wait for the response
-        <span class="cov4" title="245">select </span>{
+        <span class="cov4" title="246">select </span>{
         case resp, ok := &lt;-ch:
-                <span class="cov4" title="245">if !ok </span>{
+                <span class="cov4" title="246">if !ok </span>{
                         <span class="cov4" title="103">return nil, ErrClosed
 </span>                }
-                <span class="cov4" title="142">return resp, nil</span>
+                <span class="cov4" title="143">return resp, nil</span>
         case &lt;-ctx.Done():
                 <span class="cov0" title="0">return nil, ctx.Err()</span>
         }
 }
 
-// Exec issues a rpc message with `op` as the body and decodes the response into
-// a pointer at `reply`. The Reply must include the full &lt;rpc-reply&gt; structure.
+// Exec calls [Session.Call].
+//
+// Deprecated: Use [Session.Call] instead.
+//
+//go:fix inline
 func (s *Session) Exec(ctx context.Context, op any, reply any) error {
+        <span class="cov0" title="0">return s.Call(ctx, op, reply)
+</span>}
+
+// Call sends an RPC with op as its body, checks the reply for NETCONF errors,
+// and decodes it into reply. A non-nil reply must be a pointer representing the
+// full &lt;rpc-reply&gt; structure. If reply is nil, Call still checks for errors.
+// Call consumes and closes the reply before returning.
+func (s *Session) Call(ctx context.Context, op any, reply any) error {
         <span class="cov3" title="25">rpc := NewRPC(op)
         msg, err := s.Do(ctx, rpc)
         if err != nil </span>{
@@ -2094,10 +2265,8 @@ func (s *Session) Exec(ctx context.Context, op any, reply any) error {
         if err := xml.Unmarshal(raw, &amp;rpcReply); err != nil </span>{
                 <span class="cov1" title="1">return fmt.Errorf("failed to parse rpc-reply: %w", err)
 </span>        }
-        // filter out warnings
-        <span class="cov2" title="15">rpcErrors := rpcReply.RPCErrors.Filter(SevError)
-        if len(rpcErrors) &gt; 0 </span>{
-                <span class="cov1" title="2">return rpcErrors
+        <span class="cov2" title="15">if err := rpcReply.Err(); err != nil </span>{
+                <span class="cov1" title="2">return err
 </span>        }
 
         <span class="cov2" title="13">if reply != nil </span>{
@@ -2133,7 +2302,7 @@ func (s *Session) Close(ctx context.Context) error {
 </span>                }
 
                 // Attempt graceful shutdown before closing the underlying transport.
-                <span class="cov3" title="20">closeErr = s.Exec(ctx, &amp;closeSession{}, nil)
+                <span class="cov3" title="20">closeErr = s.Call(ctx, &amp;closeSession{}, nil)
 </span>
                 // Stop senders and the send loop without closing outQ, which may
                 // still have concurrent senders in queueSend's select.

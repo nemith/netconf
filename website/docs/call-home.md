@@ -33,43 +33,19 @@ Use `net.Listen` and `Accept` to receive incoming TCP connections, then start an
 SSH **client** handshake with `ssh.NewClientConn`. NETCONF over SSH Call Home
 uses port 4334 by default.
 
-The example below is for one expected device. `deviceHostKey` is its trusted
-`ssh.PublicKey`, obtained from your inventory or another trusted source, and
-`auth` contains credentials associated with that device:
+This example accepts one expected device. Set `NETCONF_DEVICE_HOST_KEY` to a
+trusted OpenSSH-format public host-key file, plus `NETCONF_USER` and
+`NETCONF_PASSWORD` for that device.
 
-```go
-listener, err := net.Listen("tcp", ":4334")
-if err != nil {
-	return err
-}
-defer listener.Close()
+```go title="main.go"
+package main
 
-config := &ssh.ClientConfig{
-	User:            "admin",
-	Auth:            auth,
-	HostKeyCallback: ssh.FixedHostKey(deviceHostKey),
-}
-for {
-	conn, err := listener.Accept()
-	if err != nil {
-		return err
-	}
-	go func() {
-		if err := handleSSH(conn, config); err != nil {
-			log.Printf("Call Home from %s: %v", conn.RemoteAddr(), err)
-		}
-	}()
-}
-```
-
-Each accepted connection can use the ordinary session and typed RPC APIs:
-
-```go
 import (
 	"context"
 	"errors"
 	"log"
 	"net"
+	"os"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -77,6 +53,56 @@ import (
 	"nemith.io/netconf/rpc"
 	ncssh "nemith.io/netconf/transport/ssh"
 )
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	keyData, err := os.ReadFile(os.Getenv("NETCONF_DEVICE_HOST_KEY"))
+	if err != nil {
+		return err
+	}
+	deviceHostKey, _, _, _, err := ssh.ParseAuthorizedKey(keyData)
+	if err != nil {
+		return err
+	}
+
+	listener, err := net.Listen("tcp", ":4334")
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+
+	verifyHostKey := ssh.FixedHostKey(deviceHostKey)
+	config := &ssh.ClientConfig{
+		User: os.Getenv("NETCONF_USER"),
+		Auth: []ssh.AuthMethod{ssh.Password(os.Getenv("NETCONF_PASSWORD"))},
+		HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+			// Authorize the presented key against your trusted device inventory.
+			// This example accepts only the expected device's pinned host key.
+			return verifyHostKey(hostname, remote, key)
+		},
+	}
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			return err
+		}
+		// Apply your source-IP allowlist here, before starting SSH.
+		// if !authorizedSource(conn.RemoteAddr()) {
+		// 	_ = conn.Close()
+		// 	continue
+		// }
+		go func() {
+			if err := handleSSH(conn, config); err != nil {
+				log.Printf("Call Home from %s: %v", conn.RemoteAddr(), err)
+			}
+		}()
+	}
+}
 
 func handleSSH(conn net.Conn, config *ssh.ClientConfig) (err error) {
 	defer conn.Close()
@@ -116,6 +142,11 @@ func handleSSH(conn net.Conn, config *ssh.ClientConfig) (err error) {
 	return nil
 }
 ```
+
+`authorizedSource` is a placeholder for your application's IP authorization
+policy. Implement it and enable the commented block to reject disallowed peers
+before SSH authentication. IP authorization is an additional check; the host-key
+callback must still validate the device's identity.
 
 The socket deadline bounds SSH authentication, opening the NETCONF subsystem,
 and the hello exchange. Clear it after establishment so it does not become a

@@ -146,42 +146,60 @@ var chunkedTests = []struct {
 	input, want []byte
 	err         error
 }{
-	{"normal",
+	{
+		"normal",
 		[]byte("\n#3\nfoo\n##\n"),
 		[]byte("foo"),
-		nil},
-	{"empty frame",
+		nil,
+	},
+	{
+		"empty frame",
 		[]byte("\n##\n"),
 		[]byte(""),
-		nil},
-	{"multichunk",
+		nil,
+	},
+	{
+		"multichunk",
 		[]byte("\n#3\nfoo\n#3\nbar\n##\n"),
 		[]byte("foobar"),
-		nil},
-	{"missing header",
+		nil,
+	},
+	{
+		"missing header",
 		[]byte("uhoh"),
 		[]byte(""),
-		ErrMalformedChunk},
-	{"eof in header",
+		ErrMalformedChunk,
+	},
+	{
+		"eof in header",
 		[]byte("\n#\n"),
 		[]byte(""),
-		io.ErrUnexpectedEOF},
-	{"no headler",
+		io.ErrUnexpectedEOF,
+	},
+	{
+		"no headler",
 		[]byte("\n00\n"),
 		[]byte(""),
-		ErrMalformedChunk},
-	{"malformed header",
+		ErrMalformedChunk,
+	},
+	{
+		"malformed header",
 		[]byte("\n#big\n"),
 		[]byte(""),
-		ErrMalformedChunk},
-	{"zero len chunk",
+		ErrMalformedChunk,
+	},
+	{
+		"zero len chunk",
 		[]byte("\n#0\n"),
 		[]byte(""),
-		ErrMalformedChunk},
-	{"too big chunk",
+		ErrMalformedChunk,
+	},
+	{
+		"too big chunk",
 		[]byte("\n#4294967296\n"),
 		[]byte(""),
-		ErrMalformedChunk},
+		ErrMalformedChunk,
+	},
 	{"rfc example rpc", rfcChunkedRPC, rfcUnchunkedRPC, nil},
 }
 
@@ -281,29 +299,41 @@ var framedTests = []struct {
 	input, want []byte
 	err         error
 }{
-	{"normal",
+	{
+		"normal",
 		[]byte("foo]]>]]>"),
 		[]byte("foo"),
-		nil},
-	{"empty frame",
+		nil,
+	},
+	{
+		"empty frame",
 		[]byte("]]>]]>"),
 		[]byte(""),
-		nil},
-	{"next message",
+		nil,
+	},
+	{
+		"next message",
 		[]byte("foo]]>]]>bar]]>]]>"),
-		[]byte("foo"), nil},
-	{"no delim",
+		[]byte("foo"), nil,
+	},
+	{
+		"no delim",
 		[]byte("uhohwhathappened"),
 		[]byte("uhohwhathappened"),
-		io.ErrUnexpectedEOF},
-	{"truncated delim",
+		io.ErrUnexpectedEOF,
+	},
+	{
+		"truncated delim",
 		[]byte("foo]]>"),
 		[]byte("foo"),
-		io.ErrUnexpectedEOF},
-	{"partial delim",
+		io.ErrUnexpectedEOF,
+	},
+	{
+		"partial delim",
 		[]byte("foo]]>]]bar]]>]]>"),
 		[]byte("foo]]>]]bar"),
-		nil},
+		nil,
+	},
 	{"rfc example rpc", rfcMarkedRPC, rfcUnframedRPC, nil},
 }
 
@@ -359,6 +389,83 @@ func TestMarkedRead(t *testing.T) {
 				be.NilErr(t, closeErr)
 			}
 		})
+	}
+}
+
+// openMessageReader delivers the supplied fragments without closing the stream.
+// An extra read would block on a live connection, so fail immediately instead.
+type openMessageReader struct {
+	t      *testing.T
+	chunks []string
+}
+
+func (r *openMessageReader) Read(p []byte) (int, error) {
+	if len(r.chunks) == 0 {
+		r.t.Error("read past a complete message on an open stream")
+		return 0, io.ErrNoProgress
+	}
+	n := copy(p, r.chunks[0])
+	r.chunks[0] = r.chunks[0][n:]
+	if len(r.chunks[0]) == 0 {
+		r.chunks = r.chunks[1:]
+	}
+	return n, nil
+}
+
+func TestMarkedReadOpenStream(t *testing.T) {
+	for _, size := range []int{1, 512, 4096, 32768} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			src := &openMessageReader{t: t, chunks: []string{"foo]]>]]>"}}
+			r := &markedReader{r: bufio.NewReader(src)}
+			buf := make([]byte, size)
+			var got []byte
+			for {
+				n, err := r.Read(buf)
+				got = append(got, buf[:n]...)
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				be.NilErr(t, err)
+			}
+			be.Equal(t, "foo", string(got))
+			n, err := r.Read(buf)
+			be.Equal(t, 0, n)
+			be.True(t, errors.Is(err, io.EOF))
+			be.NilErr(t, r.Close())
+		})
+	}
+}
+
+func TestMarkedReadSplitDelimiter(t *testing.T) {
+	// Move the delimiter across the 16-byte bufio buffer boundary and split
+	// every position in the delimiter across separate underlying reads.
+	for padding := 10; padding <= 16; padding++ {
+		for split := 1; split < len(endOfMsg); split++ {
+			t.Run(fmt.Sprintf("padding=%d/split=%d", padding, split), func(t *testing.T) {
+				want := strings.Repeat("x", padding)
+				src := &openMessageReader{t: t, chunks: []string{
+					want + string(endOfMsg[:split]), string(endOfMsg[split:]),
+				}}
+				r := &markedReader{r: bufio.NewReaderSize(src, 16)}
+				got, err := io.ReadAll(r)
+				be.NilErr(t, err)
+				be.Equal(t, want, string(got))
+				be.NilErr(t, r.Close())
+			})
+		}
+	}
+}
+
+func TestMarkedReadNextMessage(t *testing.T) {
+	src := &openMessageReader{t: t, chunks: []string{"foo]]>]]>bar]]>]]>"}}
+	f := NewFramer(src, io.Discard)
+	for _, want := range []string{"foo", "bar"} {
+		r, err := f.MsgReader()
+		be.NilErr(t, err)
+		got, err := io.ReadAll(r)
+		be.NilErr(t, err)
+		be.Equal(t, want, string(got))
+		be.NilErr(t, r.Close())
 	}
 }
 
@@ -523,17 +630,21 @@ func BenchmarkMarkedRead(b *testing.B) {
 			br := bufio.NewReader(src)
 			r := &markedReader{r: br}
 
-			b.SetBytes(int64(len(data)))
+			b.SetBytes(int64(bm.size))
 			b.ResetTimer()
 			b.ReportAllocs()
 
 			for i := 0; i < b.N; i++ {
 				src.Reset(data)
 				br.Reset(src)
+				r.eof = false
 
-				_, err := io.CopyBuffer(dst, r, copyBuf)
+				n, err := io.CopyBuffer(dst, r, copyBuf)
 				if err != nil {
 					b.Fatal(err)
+				}
+				if n != int64(bm.size) {
+					b.Fatalf("read %d bytes, want %d", n, bm.size)
 				}
 			}
 		})
@@ -557,14 +668,16 @@ func BenchmarkMarkedReadByte(b *testing.B) {
 			br := bufio.NewReader(src)
 			r := &markedReader{r: br}
 
-			b.SetBytes(int64(len(data)))
+			b.SetBytes(int64(bm.size))
 			b.ResetTimer()
 			b.ReportAllocs()
 
 			for i := 0; i < b.N; i++ {
 				src.Reset(data)
 				br.Reset(src)
+				r.eof = false
 
+				n := 0
 				for {
 					_, err := r.ReadByte()
 					if err != nil {
@@ -573,6 +686,10 @@ func BenchmarkMarkedReadByte(b *testing.B) {
 						}
 						b.Fatal(err)
 					}
+					n++
+				}
+				if n != bm.size {
+					b.Fatalf("read %d bytes, want %d", n, bm.size)
 				}
 			}
 		})

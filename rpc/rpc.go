@@ -7,6 +7,12 @@ import (
 	"nemith.io/netconf"
 )
 
+// Caller sends an operation, checks the reply for NETCONF errors, and decodes
+// the response. It is implemented by netconf.Session and pool sessions.
+type Caller interface {
+	Call(context.Context, any, any) error
+}
+
 type ExtantBool bool
 
 func (b ExtantBool) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
@@ -71,7 +77,7 @@ func (rpc *Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, err
 }
 
 // Call retrieves device configuration and state as XML.
-func (rpc *Get) Call(ctx context.Context, session *netconf.Session) ([]byte, error) {
+func (rpc *Get) Call(ctx context.Context, session Caller) ([]byte, error) {
 	var resp GetReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err

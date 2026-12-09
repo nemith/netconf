@@ -198,16 +198,29 @@ func newSession(transport transport.Transport, opts ...SessionOption) *Session {
 // NewSession will create a new Session with the given transport and open it with the
 // necessary hello messages.
 func NewSession(transport transport.Transport, opts ...SessionOption) (*Session, error) {
+	return NewSessionContext(context.Background(), transport, opts...)
+}
+
+// NewSessionContext creates a session and exchanges hello messages. The context
+// bounds the handshake, not the lifetime of the resulting session. The session
+// owns transport and closes it if the handshake fails.
+func NewSessionContext(ctx context.Context, transport transport.Transport, opts ...SessionOption) (*Session, error) {
 	s := newSession(transport, opts...)
 
-	ctx := context.Background()
 	if s.helloTimeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeoutCause(ctx, s.helloTimeout, ErrHandshakeTimeout)
 		defer cancel()
 	}
 
-	if err := s.handshake(ctx); err != nil {
+	err := ctx.Err()
+	if err == nil {
+		err = s.handshake(ctx)
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
 		if closeErr := s.closeTransport(); closeErr != nil {
 			s.logger.Warn("failed to close transport after handshake error", "error", closeErr)
 		}
@@ -217,6 +230,11 @@ func NewSession(transport transport.Transport, opts ...SessionOption) (*Session,
 	go s.sendLoop()
 	go s.recvLoop()
 	return s, nil
+}
+
+// Done is closed when the session stops accepting requests.
+func (s *Session) Done() <-chan struct{} {
+	return s.closing
 }
 
 // handshake exchanges handshake messages and reports if there are any errors.

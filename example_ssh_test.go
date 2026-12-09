@@ -6,12 +6,63 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 	"nemith.io/netconf"
+	"nemith.io/netconf/pool"
 	"nemith.io/netconf/rpc"
+	"nemith.io/netconf/transport"
 	ncssh "nemith.io/netconf/transport/ssh"
 )
 
 const sshAddr = "myrouter.example.com:830"
+
+func Example_pool() {
+	hostKeyCallback, err := knownhosts.New("/path/to/known_hosts")
+	if err != nil {
+		panic(err)
+	}
+	config := &ssh.ClientConfig{
+		User:            "admin",
+		Auth:            []ssh.AuthMethod{ssh.Password("secret")},
+		HostKeyCallback: hostKeyCallback,
+	}
+	p, err := pool.New(pool.Config{
+		MaxSessions: 2,
+		OpenTransport: func(ctx context.Context) (transport.Transport, error) {
+			return ncssh.Dial(ctx, "tcp", sshAddr, config)
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = p.Close(ctx)
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	data, err := (&rpc.Get{}).Call(ctx, p)
+	if err != nil {
+		log.Print(err)
+		return
+	}
+	log.Printf("State: %s", data)
+
+	s, err := p.Acquire(ctx)
+	if err != nil {
+		log.Print(err)
+		return
+	}
+	defer s.Release()
+	data, err = rpc.GetConfig{Source: rpc.Running}.Call(ctx, s)
+	if err != nil {
+		log.Print(err)
+		return
+	}
+	log.Printf("Config: %s", data)
+}
 
 func Example_ssh() {
 	config := &ssh.ClientConfig{

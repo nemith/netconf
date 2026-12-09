@@ -1,0 +1,387 @@
+// Package pool manages reusable NETCONF sessions for a single device.
+package pool
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+
+	"nemith.io/netconf"
+	"nemith.io/netconf/transport"
+)
+
+var (
+	ErrClosed   = errors.New("netconf pool: closed")
+	ErrReleased = errors.New("netconf pool: session released")
+)
+
+// Config controls session creation. OpenTransport must honor context
+// cancellation and return a new transport on every successful call. Ownership
+// of that transport passes to the pool, including when the hello exchange fails.
+type Config struct {
+	OpenTransport  func(context.Context) (transport.Transport, error)
+	MaxSessions    int
+	SessionOptions []netconf.SessionOption
+}
+
+// Pool holds sessions for one device and authentication context. It opens
+// connections lazily and never retries an RPC. The zero value is not usable.
+type Pool struct {
+	cfg    Config
+	ctx    context.Context
+	cancel context.CancelFunc
+	slots  chan struct{}
+
+	mu      sync.Mutex
+	idle    []*entry
+	entries map[*entry]struct{}
+	closed  bool
+	opening sync.WaitGroup
+
+	closeOnce sync.Once
+	closeDone chan struct{}
+	closeErr  error
+}
+
+type entry struct {
+	s  *netconf.Session
+	tr *ownedTransport
+
+	closeOnce sync.Once
+	closeDone chan struct{}
+	cancel    context.CancelFunc
+	closeErr  error
+}
+
+func (e *entry) close(ctx context.Context) error {
+	e.closeOnce.Do(func() {
+		var closeCtx context.Context
+		closeCtx, e.cancel = context.WithCancel(ctx)
+		go func() {
+			defer e.cancel()
+			e.closeErr = e.s.Close(closeCtx)
+			close(e.closeDone)
+		}()
+	})
+	select {
+	case <-e.closeDone:
+		return e.closeErr
+	case <-ctx.Done():
+		e.cancel()
+		_ = e.tr.Close()
+		return ctx.Err()
+	}
+}
+
+type ownedTransport struct {
+	transport.Transport
+	closeOnce sync.Once
+	closeErr  error
+}
+
+func (t *ownedTransport) Close() error {
+	t.closeOnce.Do(func() { t.closeErr = t.Transport.Close() })
+	return t.closeErr
+}
+
+func (t *ownedTransport) Upgrade() {
+	if u, ok := t.Transport.(interface{ Upgrade() }); ok {
+		u.Upgrade()
+	}
+}
+
+// New validates cfg without opening a connection. MaxSessions defaults to one.
+func New(cfg Config) (*Pool, error) {
+	if cfg.OpenTransport == nil {
+		return nil, errors.New("netconf pool: OpenTransport is required")
+	}
+	if cfg.MaxSessions < 0 {
+		return nil, errors.New("netconf pool: MaxSessions must not be negative")
+	}
+	if cfg.MaxSessions == 0 {
+		cfg.MaxSessions = 1
+	}
+	cfg.SessionOptions = slices.Clone(cfg.SessionOptions)
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Pool{
+		cfg: cfg, ctx: ctx, cancel: cancel,
+		slots:   make(chan struct{}, cfg.MaxSessions),
+		entries: make(map[*entry]struct{}), closeDone: make(chan struct{}),
+	}, nil
+}
+
+// Acquire reserves one session exclusively until Release or Close. It waits
+// for capacity when the pool is full. ctx bounds waiting, dialing, and hello;
+// canceling it after Acquire returns does not close the acquired session.
+// Failed connection attempts are returned to the caller without retrying.
+func (p *Pool) Acquire(ctx context.Context) (*Session, error) {
+	select {
+	case p.slots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-p.ctx.Done():
+		return nil, ErrClosed
+	}
+	e, err := p.acquire(ctx)
+	if err != nil {
+		<-p.slots
+		return nil, err
+	}
+	return &Session{p: p, e: e}, nil
+}
+
+func (p *Pool) acquire(ctx context.Context) (*entry, error) {
+	for {
+		p.mu.Lock()
+		if p.closed {
+			p.mu.Unlock()
+			return nil, ErrClosed
+		}
+		if err := ctx.Err(); err != nil {
+			p.mu.Unlock()
+			return nil, err
+		}
+		if n := len(p.idle); n > 0 {
+			e := p.idle[n-1]
+			p.idle[n-1] = nil
+			p.idle = p.idle[:n-1]
+			p.mu.Unlock()
+			select {
+			case <-e.s.Done():
+				p.remove(e)
+				_ = e.tr.Close()
+				continue
+			default:
+				return e, nil
+			}
+		}
+		p.opening.Add(1)
+		p.mu.Unlock()
+		break
+	}
+	defer p.opening.Done()
+
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(p.ctx, cancel)
+	defer stop()
+	defer cancel()
+
+	tr, err := p.cfg.OpenTransport(ctx)
+	if err != nil {
+		return nil, p.openError(ctx, err)
+	}
+	if tr == nil {
+		return nil, errors.New("netconf pool: OpenTransport returned a nil transport")
+	}
+	owned := &ownedTransport{Transport: tr}
+	s, err := netconf.NewSessionContext(ctx, owned, p.cfg.SessionOptions...)
+	if err != nil {
+		return nil, p.openError(ctx, err)
+	}
+	e := &entry{s: s, tr: owned, closeDone: make(chan struct{})}
+	p.mu.Lock()
+	if p.closed || ctx.Err() != nil {
+		p.mu.Unlock()
+		_ = owned.Close()
+		return nil, p.openError(ctx, ctx.Err())
+	}
+	p.entries[e] = struct{}{}
+	p.mu.Unlock()
+	return e, nil
+}
+
+func (p *Pool) openError(ctx context.Context, err error) error {
+	if p.ctx.Err() != nil {
+		return ErrClosed
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return fmt.Errorf("netconf pool: open session: %w", err)
+}
+
+func (p *Pool) remove(e *entry) {
+	p.mu.Lock()
+	delete(p.entries, e)
+	p.mu.Unlock()
+}
+
+func (p *Pool) put(e *entry, discard bool) {
+	p.mu.Lock()
+	select {
+	case <-e.s.Done():
+		discard = true
+	default:
+	}
+	if discard || p.closed {
+		delete(p.entries, e)
+		p.mu.Unlock()
+		_ = e.tr.Close()
+	} else {
+		p.idle = append(p.idle, e)
+		p.mu.Unlock()
+	}
+	<-p.slots
+}
+
+// Call acquires a session, performs one RPC, and releases the session after
+// consuming its reply. Use Acquire for operations that depend on session state,
+// such as a lock/edit/unlock sequence. Call never replays a failed RPC.
+func (p *Pool) Call(ctx context.Context, op, reply any) error {
+	s, err := p.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer s.Release()
+	return s.Call(ctx, op, reply)
+}
+
+// Close stops acquisition and cancels pending connection attempts. It closes
+// all sessions, including acquired sessions, using ctx for graceful shutdown.
+// If ctx expires, their transports are closed immediately. OpenTransport must
+// honor cancellation; a late transport is closed rather than handed out.
+func (p *Pool) Close(ctx context.Context) error {
+	p.closeOnce.Do(func() {
+		p.mu.Lock()
+		p.closed = true
+		p.cancel()
+		entries := make([]*entry, 0, len(p.entries))
+		for e := range p.entries {
+			entries = append(entries, e)
+		}
+		p.idle = nil
+		p.mu.Unlock()
+		go func() {
+			var wg sync.WaitGroup
+			var mu sync.Mutex
+			for _, e := range entries {
+				wg.Go(func() {
+					err := e.close(ctx)
+					p.remove(e)
+					mu.Lock()
+					p.closeErr = errors.Join(p.closeErr, err)
+					mu.Unlock()
+				})
+			}
+			wg.Wait()
+			p.opening.Wait()
+			close(p.closeDone)
+		}()
+	})
+	select {
+	case <-p.closeDone:
+		return p.closeErr
+	case <-ctx.Done():
+		p.mu.Lock()
+		entries := make([]*entry, 0, len(p.entries))
+		for e := range p.entries {
+			entries = append(entries, e)
+		}
+		p.mu.Unlock()
+		for _, e := range entries {
+			_ = e.close(ctx)
+		}
+		return ctx.Err()
+	}
+}
+
+// Session is an exclusive acquisition of one NETCONF session. Release returns
+// it to the pool; Close closes it permanently. A Session never reconnects.
+// After Release or Close, Call and Do return ErrReleased.
+type Session struct {
+	p *Pool
+	e *entry
+
+	mu       sync.Mutex
+	active   int
+	released bool
+	discard  bool
+}
+
+func (s *Session) begin() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.released {
+		return ErrReleased
+	}
+	s.active++
+	return nil
+}
+
+func (s *Session) end(err error) {
+	s.mu.Lock()
+	var rpcErrors netconf.RPCErrors
+	if err != nil && !errors.As(err, &rpcErrors) {
+		s.discard = true
+	}
+	s.active--
+	put := s.released && s.active == 0
+	discard := s.discard
+	s.mu.Unlock()
+	if put {
+		s.p.put(s.e, discard)
+	}
+}
+
+// Call sends one RPC on the acquired session. Transport, cancellation, and
+// decoding errors cause the session to be discarded when released. NETCONF
+// rpc-errors do not prevent reuse. No error causes an automatic RPC retry.
+func (s *Session) Call(ctx context.Context, op, reply any) error {
+	if err := s.begin(); err != nil {
+		return err
+	}
+	err := s.e.s.Call(ctx, op, reply)
+	s.end(err)
+	return err
+}
+
+// Do sends one RPC and returns its raw reply. The caller must close the Message
+// before releasing the session. It may use Message.Decode or its own XML parser.
+func (s *Session) Do(ctx context.Context, rpc *netconf.RPC) (*netconf.Message, error) {
+	if err := s.begin(); err != nil {
+		return nil, err
+	}
+	msg, err := s.e.s.Do(ctx, rpc)
+	s.end(err)
+	return msg, err
+}
+
+// Release returns the session to the pool once any active Call or Do invocation
+// has returned. All raw replies must already be closed. The caller is responsible
+// for leaving no locks or other session state for the next user. Release is
+// idempotent and does nothing after Close.
+func (s *Session) Release() {
+	s.mu.Lock()
+	if s.released {
+		s.mu.Unlock()
+		return
+	}
+	s.released = true
+	put := s.active == 0
+	discard := s.discard
+	s.mu.Unlock()
+	if put {
+		s.p.put(s.e, discard)
+	}
+}
+
+// Close closes the underlying session instead of returning it for reuse. It
+// also interrupts active calls when ctx expires. Close is a no-op after Release
+// or an earlier Close.
+func (s *Session) Close(ctx context.Context) error {
+	s.mu.Lock()
+	if s.released {
+		s.mu.Unlock()
+		return nil
+	}
+	s.released = true
+	s.discard = true
+	// Hold a reference until graceful shutdown finishes, even with active calls.
+	s.active++
+	s.mu.Unlock()
+	err := s.e.close(ctx)
+	s.end(err)
+	return err
+}

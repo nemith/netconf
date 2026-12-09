@@ -17,7 +17,7 @@ server; your application is still their client.
 | SSH or TLS | Server handshake | Client handshake |
 | NETCONF | Receives RPCs, sends replies/events | Sends RPCs, receives replies/events |
 
-## Why there is no Call Home package
+## Why is there no nemith.io/netconf/callhome?
 
 Use a normal Go listener so your application controls which devices connect and
 what happens to their sessions. Once a connection is accepted, the existing SSH

@@ -194,7 +194,6 @@ if err != nil {
 Here `tls` is `crypto/tls` and `nctls` is `nemith.io/netconf/transport/tls`.
 The session owns the TLS connection; close the session when finished.
 
-RFC 8071's TLS profile also requires RFC 6520 heartbeat support, which Go's
+[RFC 8071](https://www.rfc-editor.org/rfc/rfc8071.html)'s TLS profile also requires [RFC 6520](https://www.rfc-editor.org/rfc/rfc6520.html) heartbeat support, which Go's
 `crypto/tls` does not implement. The snippet shows connection composition, not
-full compliance with that TLS profile. Call Home is not currently exercised by
-the DUT integration suite.
+full compliance with that TLS profile.

@@ -1,4 +1,6 @@
 // Package pool manages reusable NETCONF sessions for a single device.
+//
+// This package is experimental. Its API may change incompatibly in future releases.
 package pool
 
 import (

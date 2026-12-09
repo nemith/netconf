@@ -639,19 +639,21 @@ func TestMarkedReadOpenStream(t *testing.T) {
 func TestMarkedReadSplitDelimiter(t *testing.T) {
 	// Move the delimiter across the 16-byte bufio buffer boundary and split
 	// every position in the delimiter across separate underlying reads.
-	for padding := 10; padding <= 16; padding++ {
-		for split := 1; split < len(endOfMsg); split++ {
-			t.Run(fmt.Sprintf("padding=%d/split=%d", padding, split), func(t *testing.T) {
-				want := strings.Repeat("x", padding)
-				src := &openMessageReader{t: t, chunks: []string{
-					want + string(endOfMsg[:split]), string(endOfMsg[split:]),
-				}}
-				r := &markedReader{r: bufio.NewReaderSize(src, 16)}
-				got, err := io.ReadAll(r)
-				be.NilErr(t, err)
-				be.Equal(t, want, string(got))
-				be.NilErr(t, r.Close())
-			})
+	for _, pattern := range []string{"x", "x]", "x]]", "x]]>", "x]]>]", "x]]>]]"} {
+		for padding := 10; padding <= 16; padding++ {
+			for split := 1; split < len(endOfMsg); split++ {
+				t.Run(fmt.Sprintf("pattern=%s/padding=%d/split=%d", pattern, padding, split), func(t *testing.T) {
+					want := strings.Repeat(pattern, 16) + strings.Repeat("x", padding)
+					src := &openMessageReader{t: t, chunks: []string{
+						want + string(endOfMsg[:split]), string(endOfMsg[split:]),
+					}}
+					r := &markedReader{r: bufio.NewReaderSize(src, 16)}
+					got, err := io.ReadAll(r)
+					be.NilErr(t, err)
+					be.Equal(t, want, string(got))
+					be.NilErr(t, r.Close())
+				})
+			}
 		}
 	}
 }

@@ -829,7 +829,7 @@ func TestReceiveShutdownLogging(t *testing.T) {
 					// Wait until the receiver is blocked waiting for the next frame.
 					synctest.Wait()
 					if closing {
-						close(s.closing)
+						s.shutdown()
 					}
 					be.NilErr(t, peer.Close())
 					synctest.Wait()
@@ -900,13 +900,101 @@ func TestCloseInvalidReply(t *testing.T) {
 }
 
 func TestCloseAfterDisconnect(t *testing.T) {
-	tr := testutil.NewTransport(echoHandler)
-	session, err := NewSession(tr)
-	be.NilErr(t, err)
-	be.NilErr(t, tr.Close())
+	synctest.Test(t, func(t *testing.T) {
+		tr := testutil.NewTransport(echoHandler)
+		session, err := NewSession(tr)
+		be.NilErr(t, err)
+		be.NilErr(t, tr.Close())
+		synctest.Wait()
 
-	err = session.Close(context.Background())
-	be.True(t, errors.Is(err, io.EOF))
+		be.Equal(t, ErrClosed, session.Close(context.Background()))
+	})
+}
+
+func TestReceiveFailureStopsSession(t *testing.T) {
+	for _, failure := range []string{"disconnect", "invalid envelope"} {
+		t.Run(failure, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				tr := testutil.NewTransport(nil)
+				notifDone := make(chan struct{})
+				session := newSession(tr, WithLogger(nil), WithNotifHandlerFunc(func(ctx context.Context, msg *Message) {
+					be.NilErr(t, msg.Close())
+					<-ctx.Done()
+					close(notifDone)
+				}))
+				defer func() { _ = session.Close(context.Background()) }()
+				go session.sendLoop()
+				go session.recvLoop()
+				tr.Push(`<notification xmlns="` + NotificationNamespace + `"/>`)
+
+				pending := make(chan error, 1)
+				go func() {
+					_, err := session.Do(context.Background(), NewRPC("test-op"))
+					pending <- err
+				}()
+				synctest.Wait()
+				if failure == "disconnect" {
+					be.NilErr(t, tr.Close())
+				} else {
+					tr.Push(`<invalid/>`)
+				}
+				synctest.Wait()
+
+				be.Equal(t, ErrClosed, <-pending)
+				be.Equal(t, context.Canceled, session.notifCtx.Err())
+				select {
+				case <-notifDone:
+				default:
+					t.Error("notification handler was not canceled")
+				}
+				select {
+				case <-session.sendDone:
+				default:
+					t.Error("send loop did not stop")
+				}
+				msg, err := session.Do(context.Background(), NewRPC("after-disconnect"))
+				be.Zero(t, msg)
+				be.Equal(t, ErrClosed, err)
+			})
+		})
+	}
+}
+
+func TestReceiveFailureUnblocksSenders(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		tr := testutil.NewTransport(func(string) []string {
+			<-release
+			return nil
+		})
+		session := newSession(tr, WithLogger(nil))
+		defer func() {
+			close(release)
+			_ = session.Close(context.Background())
+		}()
+		go session.sendLoop()
+		go session.recvLoop()
+
+		done := make(chan error, 2)
+		for range 2 {
+			go func() {
+				_, err := session.Do(context.Background(), NewRPC("test-op"))
+				done <- err
+			}()
+		}
+		synctest.Wait()
+		be.NilErr(t, tr.Close())
+		synctest.Wait()
+
+		for range 2 {
+			select {
+			case err := <-done:
+				be.Equal(t, ErrClosed, err)
+			default:
+				t.Fatal("request remained blocked after receive failure")
+			}
+		}
+	})
 }
 
 type pipeTransport struct {

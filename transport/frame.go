@@ -420,9 +420,6 @@ func (r *markedReader) Read(p []byte) (int, error) {
 
 	var written int
 
-	// get the first byte of the delimiter to match initially
-	delimStart := endOfMsg[0]
-
 	for written < len(p) {
 		// remaining space in p
 		remain := len(p) - written
@@ -441,8 +438,24 @@ func (r *markedReader) Read(p []byte) (int, error) {
 			return written, err
 		}
 
-		// look for that start of the delimiter
-		idx := bytes.IndexByte(peeked, delimStart)
+		idx := bytes.IndexByte(peeked, endOfMsg[0])
+		if idx >= 0 && len(peeked)-idx >= len(endOfMsg) {
+			if i := bytes.Index(peeked[idx:], endOfMsg); i >= 0 {
+				n := copy(p[written:], peeked[:idx+i])
+				if _, err := r.r.Discard(n + len(endOfMsg)); err != nil {
+					return written, err
+				}
+				r.eof = true
+				return written + n, io.EOF
+			}
+			// A marker can still begin in the last five bytes and continue
+			// beyond the peeked data. Check those candidates individually.
+			tail := len(peeked) - len(endOfMsg) + 1
+			idx = bytes.IndexByte(peeked[tail:], endOfMsg[0])
+			if idx >= 0 {
+				idx += tail
+			}
+		}
 		switch {
 		// no delimiter found, copy all we peeked
 		case idx == -1:

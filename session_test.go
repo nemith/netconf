@@ -502,6 +502,132 @@ func TestCallNilReply(t *testing.T) {
 	be.NilErr(t, err)
 }
 
+func benchmarkSession(b *testing.B, payload []byte, chunked bool) *Session {
+	b.Helper()
+	client, server := net.Pipe()
+	tr := &pipeTransport{Framer: transport.NewFramer(client, client), Conn: client}
+	peer := transport.NewFramer(server, server)
+	if chunked {
+		tr.Upgrade()
+		peer.Upgrade()
+	}
+	s := newSession(tr, WithLogger(nil))
+	go s.sendLoop()
+	recvDone := make(chan struct{})
+	go func() {
+		defer close(recvDone)
+		s.recvLoop()
+	}()
+	peerDone := make(chan struct{})
+	go func() {
+		defer close(peerDone)
+		defer func() { _ = server.Close() }()
+		for {
+			r, err := peer.MsgReader()
+			if err != nil {
+				return
+			}
+			_, err = io.Copy(io.Discard, r)
+			closeErr := r.Close()
+			if err != nil || closeErr != nil {
+				return
+			}
+			w, err := peer.MsgWriter()
+			if err != nil {
+				return
+			}
+			_, err = w.Write(payload)
+			closeErr = w.Close()
+			if err != nil || closeErr != nil {
+				return
+			}
+		}
+	}()
+	b.Cleanup(func() {
+		_ = client.Close()
+		_ = server.Close()
+		<-peerDone
+		<-recvDone
+		<-s.sendDone
+	})
+	return s
+}
+
+func BenchmarkCall(b *testing.B) {
+	for _, chunked := range []bool{false, true} {
+		for _, decode := range []bool{false, true} {
+			for _, size := range []int{200, 128 * 1024} {
+				b.Run(fmt.Sprintf("chunked=%t/decode=%t/bytes=%d", chunked, decode, size), func(b *testing.B) {
+					payload := []byte(testutil.Reply("1", "<data>"+strings.Repeat("x", size)+"</data>"))
+					s := benchmarkSession(b, payload, chunked)
+					var response struct {
+						Data string `xml:"data"`
+					}
+					var reply any
+					if decode {
+						reply = &response
+					}
+					op := RawXML("<get/>")
+					b.ReportAllocs()
+					b.SetBytes(int64(len(payload)))
+					b.ResetTimer()
+					for i := 0; i < b.N; i++ {
+						// Keep the reply bytes fixed across iterations.
+						s.seq.Store(0)
+						if err := s.Call(b.Context(), op, reply); err != nil {
+							b.Fatal(err)
+						}
+						if decode && len(response.Data) != size {
+							b.Fatalf("decoded %d bytes, want %d", len(response.Data), size)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+func BenchmarkDo(b *testing.B) {
+	for _, chunked := range []bool{false, true} {
+		for _, decode := range []bool{false, true} {
+			for _, size := range []int{200, 128 * 1024} {
+				b.Run(fmt.Sprintf("chunked=%t/decode=%t/bytes=%d", chunked, decode, size), func(b *testing.B) {
+					payload := []byte(testutil.Reply("1", "<data>"+strings.Repeat("x", size)+"</data>"))
+					s := benchmarkSession(b, payload, chunked)
+					var response struct {
+						Data string `xml:"data"`
+					}
+					rpc := NewRPC(RawXML("<get/>"))
+					b.ReportAllocs()
+					b.SetBytes(int64(len(payload)))
+					b.ResetTimer()
+					for i := 0; i < b.N; i++ {
+						s.seq.Store(0)
+						msg, err := s.Do(b.Context(), rpc)
+						if err != nil {
+							b.Fatal(err)
+						}
+						if decode {
+							if err := msg.Decode(&response); err != nil {
+								b.Fatal(err)
+							}
+							if len(response.Data) != size {
+								b.Fatalf("decoded %d bytes, want %d", len(response.Data), size)
+							}
+						} else {
+							n, err := io.Copy(io.Discard, msg)
+							closeErr := msg.Close()
+							if err != nil || closeErr != nil || n != int64(len(payload)) {
+								b.Fatalf("Read = %d, %v; Close = %v", n, err, closeErr)
+							}
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
 func TestCallContextCanceled(t *testing.T) {
 	tt := testutil.NewTransport(echoHandler)
 

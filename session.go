@@ -1,7 +1,6 @@
 package netconf
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -481,6 +480,81 @@ func getMessageID(attrs []xml.Attr) string {
 	return ""
 }
 
+type sessionReader struct {
+	r      io.Reader
+	buf    []byte
+	offset int
+	err    error
+	replay bool
+}
+
+func (r *sessionReader) readEnvelope() (*xml.StartElement, error) {
+	start, err := startElement(xml.NewDecoder(r))
+	r.offset = 0
+	r.replay = true
+	return start, err
+}
+
+func (r *sessionReader) fill() error {
+	if r.offset < len(r.buf) {
+		return nil
+	}
+	// Preserve a read error until all bytes returned alongside it are used.
+	if r.err != nil {
+		return r.err
+	}
+	if r.replay {
+		r.buf = r.buf[:0]
+		r.offset = 0
+	}
+	r.buf = slices.Grow(r.buf, 1)
+	// Borrowed from bufio.Reader.fill: limit consecutive empty reads.
+	const maxConsecutiveEmptyReads = 100
+	for range maxConsecutiveEmptyReads {
+		n, err := r.r.Read(r.buf[len(r.buf):cap(r.buf)])
+		r.buf = r.buf[:len(r.buf)+n]
+		r.err = err
+		if n > 0 || err != nil {
+			if n > 0 {
+				return nil
+			}
+			return err
+		}
+	}
+	return io.ErrNoProgress
+}
+
+func (r *sessionReader) ReadByte() (byte, error) {
+	if r.offset == len(r.buf) {
+		if err := r.fill(); err != nil {
+			return 0, err
+		}
+	}
+	b := r.buf[r.offset]
+	r.offset++
+	return b, nil
+}
+
+func (r *sessionReader) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if r.replay && r.offset == len(r.buf) {
+		if r.err != nil {
+			return 0, r.err
+		}
+		n, err := r.r.Read(p)
+		r.err = err
+		return n, err
+	}
+	if err := r.fill(); err != nil {
+		return 0, err
+	}
+	n := copy(p, r.buf[r.offset:])
+	r.offset += n
+	return n, nil
+}
+
 func (s *Session) recvMsg(buf []byte) error {
 	r, err := s.tr.MsgReader()
 	if err != nil {
@@ -497,21 +571,11 @@ func (s *Session) recvMsg(buf []byte) error {
 		}
 	}()
 
-	// 3. Peek/Read the start of the message
-	n, err := r.Read(buf)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return err
-	}
-
-	chunk := buf[:n]
-	decoder := xml.NewDecoder(bytes.NewReader(chunk))
-
-	startElem, err := startElement(decoder)
+	reader := &sessionReader{r: r, buf: buf[:0]}
+	startElem, err := reader.readEnvelope()
 	if err != nil {
 		return fmt.Errorf("failed to parse message start: %w", err)
 	}
-
-	combinedReader := io.MultiReader(bytes.NewReader(chunk), r)
 
 	switch startElem.Name {
 	case xml.Name{Space: NetconfNamespace, Local: "rpc-reply"}:
@@ -532,15 +596,15 @@ func (s *Session) recvMsg(buf []byte) error {
 		}
 
 		readDone := make(chan struct{})
-		reader := &msgReader{
-			Reader: combinedReader,
+		replyReader := &msgReader{
+			Reader: reader,
 			closer: r, // The raw transport reader
 			done:   readDone,
 		}
 
 		select {
 		case req.msg <- &Message{
-			reader:     reader,
+			reader:     replyReader,
 			messageID:  &msgID,
 			Attributes: startElem.Attr,
 		}:
@@ -560,14 +624,14 @@ func (s *Session) recvMsg(buf []byte) error {
 
 		// Create a reader for the notification that will close the transport reader
 		readDone := make(chan struct{})
-		reader := &msgReader{
-			Reader: combinedReader,
+		notifReader := &msgReader{
+			Reader: reader,
 			closer: r,
 			done:   readDone,
 		}
 
 		// Call handler asynchronously to avoid blocking the receive loop
-		go s.handleNotification(reader, startElem.Attr)
+		go s.handleNotification(notifReader, startElem.Attr)
 
 		// Wait for handler to finish reading/closing the message
 		<-readDone

@@ -28,13 +28,15 @@ operations stay on one acquired session, and RPCs are never automatically replay
 
 | Standard | Support |
 | --- | --- |
-| [RFC 6241 — NETCONF](https://www.rfc-editor.org/rfc/rfc6241.html) | Base operations, capability exchange, filtering, and RPC errors |
-| [RFC 6242 — NETCONF over SSH](https://www.rfc-editor.org/rfc/rfc6242.html) | SSH transport with NETCONF 1.0 end-marker and 1.1 chunked framing |
-| [RFC 7589 — NETCONF over TLS](https://www.rfc-editor.org/rfc/rfc7589.html) | TLS transport |
-| [RFC 5277 — Event notifications](https://www.rfc-editor.org/rfc/rfc5277.html) | Subscriptions, notification handling, and replay request parameters |
-| [RFC 5717 — Partial locking](https://www.rfc-editor.org/rfc/rfc5717.html) | Partial lock and unlock operations |
-| [RFC 6243 — With-defaults](https://www.rfc-editor.org/rfc/rfc6243.html) | With-defaults retrieval modes |
-| [RFC 8071 — Call Home](https://www.rfc-editor.org/rfc/rfc8071.html) | Planned |
+| [RFC 6241 — NETCONF](https://www.rfc-editor.org/rfc/rfc6241.html) | ✅ Supported |
+| [RFC 6242 — NETCONF over SSH](https://www.rfc-editor.org/rfc/rfc6242.html) | ✅ Supported |
+| [RFC 7589 — NETCONF over TLS](https://www.rfc-editor.org/rfc/rfc7589.html) | ✅ Supported |
+| [RFC 5277 — Event notifications](https://www.rfc-editor.org/rfc/rfc5277.html) | ✅ Supported |
+| [RFC 5717 — Partial locking](https://www.rfc-editor.org/rfc/rfc5717.html) | ✅ Supported |
+| [RFC 6243 — With-defaults](https://www.rfc-editor.org/rfc/rfc6243.html) | ✅ Supported |
+| [RFC 8071 — Call Home](https://www.rfc-editor.org/rfc/rfc8071.html) | 💡 Planned |
+| [RFC 4743 — NETCONF over SOAP](https://www.rfc-editor.org/rfc/rfc4743.html) | ❌ Not planned |
+| [RFC 4744 — NETCONF over BEEP](https://www.rfc-editor.org/rfc/rfc4744.html) | ❌ Not planned |
 
 Optional operations and capabilities depend on the device. Inspect the server's
 advertised capabilities before using features such as candidate configuration,

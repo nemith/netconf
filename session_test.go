@@ -307,47 +307,71 @@ func TestDoDuplicateMessageID(t *testing.T) {
 }
 
 func TestCanceledDoDoesNotStrandReply(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		tr := testutil.NewTransport(nil)
-		s := newSession(tr, WithLogger(nil))
-		defer s.notifCancel()
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		doDone := make(chan error, 1)
-		go func() {
-			_, err := s.Do(ctx, &RPC{MessageID: "42", Operation: RawXML("<get/>")})
-			doDone <- err
-		}()
-
-		// Take the queued write but withhold its completion. A real peer can
-		// reply before the send goroutine has reported a successful flush.
-		<-s.outQ
-		pending := s.reqs["42"]
-		defer func() {
-			// Also clean up if testing an implementation that strands a reply.
-			select {
-			case msg := <-pending.msg:
-				_ = msg.Close()
-			default:
-			}
-		}()
-		tr.Push(testutil.OKReply("42"))
-		recvDone := make(chan error, 1)
-		go func() { recvDone <- s.recvMsg(make([]byte, 4096)) }()
-		synctest.Wait()
-		cancel()
-		err := <-doDone
-		be.True(t, errors.Is(err, context.Canceled))
-		synctest.Wait()
-		released := false
-		select {
-		case err := <-recvDone:
-			be.NilErr(t, err)
-			released = true
-		default:
+	for _, shutdown := range []bool{false, true} {
+		name := "context canceled"
+		if shutdown {
+			name = "session shutdown"
 		}
-		be.True(t, released)
-	})
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				tr := testutil.NewTransport(nil)
+				s := newSession(tr, WithLogger(nil))
+				defer s.notifCancel()
+				ctx := context.Background()
+				cancel := func() {}
+				if !shutdown {
+					ctx, cancel = context.WithCancel(ctx)
+				}
+				defer cancel()
+				doDone := make(chan error, 1)
+				go func() {
+					_, err := s.Do(ctx, &RPC{MessageID: "42", Operation: RawXML("<get/>")})
+					doDone <- err
+				}()
+
+				// Take the queued write but withhold its completion. A real peer can
+				// reply before the send goroutine has reported a successful flush.
+				<-s.outQ
+				pending := s.reqs["42"]
+				defer func() {
+					// Also clean up if testing an implementation that strands a reply.
+					select {
+					case msg := <-pending.msg:
+						_ = msg.Close()
+					default:
+					}
+				}()
+				tr.Push(testutil.OKReply("42"))
+				recvDone := make(chan error, 1)
+				go func() { recvDone <- s.recvMsg(make([]byte, 4096)) }()
+				synctest.Wait()
+
+				wantErr := context.Canceled
+				var wantRecvErr error
+				if shutdown {
+					closeCtx, cancelClose := context.WithTimeout(context.Background(), time.Second)
+					defer cancelClose()
+					be.True(t, errors.Is(s.Close(closeCtx), context.DeadlineExceeded))
+					be.NilErr(t, ctx.Err())
+					be.True(t, tr.Closed())
+					wantErr = ErrClosed
+					wantRecvErr = ErrClosed
+				} else {
+					cancel()
+				}
+				be.True(t, errors.Is(<-doDone, wantErr))
+				synctest.Wait()
+				released := false
+				select {
+				case err := <-recvDone:
+					be.True(t, errors.Is(err, wantRecvErr))
+					released = true
+				default:
+				}
+				be.True(t, released)
+			})
+		})
+	}
 }
 
 func TestDoContextCanceled(t *testing.T) {

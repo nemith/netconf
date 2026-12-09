@@ -621,6 +621,8 @@ func (s *Session) recvMsg(buf []byte) error {
 
 		case <-req.ctx.Done():
 			return nil
+		case <-s.closing:
+			return ErrClosed
 		}
 
 	case xml.Name{Space: NotificationNamespace, Local: "notification"}:

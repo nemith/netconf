@@ -4,9 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"math"
+	"strconv"
 	"sync"
 )
 
@@ -343,8 +343,12 @@ func (w *chunkedWriter) Write(p []byte) (int, error) {
 	for len(p) > 0 {
 		chunkSize := min(len(p), maxChunkSize)
 
-		// Write chunk header
-		if _, err := fmt.Fprintf(w.w, "\n#%d\n", chunkSize); err != nil {
+		// Format directly into the writer's available buffer, avoiding fmt's
+		// per-chunk formatting and interface allocation.
+		header := append(w.w.AvailableBuffer(), '\n', '#')
+		header = strconv.AppendUint(header, uint64(chunkSize), 10)
+		header = append(header, '\n')
+		if _, err := w.w.Write(header); err != nil {
 			return totalWritten, err
 		}
 
@@ -520,13 +524,9 @@ func (r *markedReader) Close() error {
 		return nil
 	}
 
-	var err error
-	for err == nil {
-		_, err = r.ReadByte()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-	}
+	// Use the same buffered delimiter scan as Read rather than visiting every
+	// discarded byte through ReadByte. io.Discard reuses its copy buffer.
+	_, err := io.Copy(io.Discard, r)
 	return err
 }
 

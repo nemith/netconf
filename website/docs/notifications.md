@@ -4,11 +4,10 @@ description: Register a notification handler and subscribe on a dedicated NETCON
 ---
 
 Register a handler when constructing a session, then create the subscription on
-that same session. The example below assumes an established transport `tr` and
-an establishment context `setupCtx`:
+that same session:
 
 ```go
-s, err := netconf.NewSessionContext(setupCtx, tr,
+s, err := netconf.NewSessionContext(ctx, tr,
 	netconf.WithNotifHandlerFunc(func(ctx context.Context, msg *netconf.Message) {
 		var notification netconf.Notification
 		if err := msg.Decode(&notification); err != nil {

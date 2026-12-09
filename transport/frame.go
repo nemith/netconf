@@ -389,7 +389,7 @@ type markedReader struct {
 }
 
 func (r *markedReader) Read(p []byte) (int, error) {
-	for i := 0; i < len(p); i++ {
+	for i := range p {
 		b, err := r.ReadByte()
 		if err != nil {
 			return i, err

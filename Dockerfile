@@ -1,4 +1,4 @@
-ARG GO_VER=1.25
+ARG GO_VER=1.27
 
 FROM golang:${GO_VER} as base
 WORKDIR /src

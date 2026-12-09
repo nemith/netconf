@@ -16,13 +16,50 @@ Start with the [SSH quick start](quick-start.md).
 
 ## How the pieces fit
 
-A **transport** provides framed messages over SSH, TLS, or your own connection.
-A **session** exchanges hellos, negotiates NETCONF 1.0 or 1.1 framing, and routes
-replies and notifications. The **rpc** package supplies typed operations on top
-of the session's `Call` API.
+```mermaid
+flowchart TB
+    operations["rpc<br/>Typed operations"]
 
-The [experimental pool](pool.md) manages session acquisition and reuse. Stateful
-operations stay on one acquired session, and RPCs are never automatically replayed.
+    subgraph pooling["pool.Pool — optional"]
+        acquired["pool.Session<br/>Exclusive acquisition"]
+
+        subgraph session["netconf.Session"]
+            messages["Hello exchange · RPC routing · Notifications"]
+
+            subgraph transport["SSH or TLS transport · implements transport.Transport"]
+                framing["transport.Framer<br/>NETCONF 1.0 / 1.1 framing"]
+                connection["SSH channel or TLS connection"]
+                framing --> connection
+            end
+
+            messages --> framing
+        end
+
+        acquired --> messages
+    end
+
+    operations -->|Call| acquired
+    operations -->|Call directly| messages
+    connection --> device["NETCONF server"]
+```
+
+Nested boxes show ownership. A pool can own multiple sessions; one is shown.
+Sessions can also be used directly without a pool.
+
+### Packages
+
+- **[`netconf`](https://pkg.go.dev/nemith.io/netconf)** — Sessions, XML envelopes,
+  reply routing, and notification delivery.
+- **[`rpc`](https://pkg.go.dev/nemith.io/netconf/rpc)** — Typed operations, filters,
+  and NETCONF error checking through `Call`.
+- **[`transport`](https://pkg.go.dev/nemith.io/netconf/transport)** — The message
+  transport interface and NETCONF 1.0/1.1 framing.
+- **[`transport/ssh`](https://pkg.go.dev/nemith.io/netconf/transport/ssh)** — SSH
+  connections and NETCONF subsystem channels.
+- **[`transport/tls`](https://pkg.go.dev/nemith.io/netconf/transport/tls)** — TLS
+  connections carrying NETCONF messages.
+- **[`pool`](pool.md)** — Experimental session acquisition, reuse, setup retries,
+  and idle expiry. RPCs are never automatically replayed.
 
 ## Compatibility
 

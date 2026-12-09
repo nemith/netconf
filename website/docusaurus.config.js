@@ -12,10 +12,12 @@ const config = {
   projectName: 'netconf',
   onBrokenLinks: 'throw',
   markdown: {
+    mermaid: true,
     hooks: {
       onBrokenMarkdownLinks: 'throw',
     },
   },
+  themes: ['@docusaurus/theme-mermaid'],
   presets: [
     ['classic', {
       docs: {

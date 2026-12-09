@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/carlmjohnson/be"
 	"nemith.io/netconf/testutil"
+	"nemith.io/netconf/transport"
 )
 
 const (
@@ -496,6 +499,61 @@ func TestCloseSuccess(t *testing.T) {
 	err = session.Close(context.Background())
 	be.NilErr(t, err)
 	be.True(t, tt.Closed())
+}
+
+type pipeTransport struct {
+	*transport.Framer
+	net.Conn
+}
+
+func TestClosePartialReplyDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		chunked bool
+	}{
+		{name: "marked"},
+		{name: "chunked", chunked: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				client, server := net.Pipe()
+				defer func() { _ = client.Close() }()
+				defer func() { _ = server.Close() }()
+				tr := &pipeTransport{Framer: transport.NewFramer(client, client), Conn: client}
+				peer := transport.NewFramer(server, server)
+				if tc.chunked {
+					tr.Upgrade()
+					peer.Upgrade()
+				}
+
+				// Start an established session to isolate the close exchange.
+				session := newSession(tr, WithLogger(nil))
+				go session.sendLoop()
+				go session.recvLoop()
+				go func() {
+					r, err := peer.MsgReader()
+					be.NilErr(t, err)
+					req, err := io.ReadAll(r)
+					be.NilErr(t, err)
+					be.NilErr(t, r.Close())
+
+					// Fill recvMsg's initial read, then stall the reply drain
+					// by withholding the frame terminator.
+					reply := fmt.Sprintf(`<rpc-reply xmlns="%s" message-id="%s"><ok/>`,
+						NetconfNamespace, testutil.ExtractMessageID(string(req))) + strings.Repeat(" ", 5000)
+					if tc.chunked {
+						reply = fmt.Sprintf("\n#%d\n%s", len(reply), reply)
+					}
+					_, err = io.WriteString(server, reply)
+					be.NilErr(t, err)
+				}()
+
+				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+				defer cancel()
+				be.True(t, errors.Is(session.Close(ctx), context.DeadlineExceeded))
+			})
+		})
+	}
 }
 
 // closeCountingTransport exposes duplicate closes hidden by testutil.Transport's

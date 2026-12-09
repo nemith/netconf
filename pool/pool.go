@@ -464,6 +464,12 @@ type Session struct {
 	discard  bool
 }
 
+// SessionID returns the NETCONF session ID assigned by the server.
+// It remains available after Release or Close.
+func (s *Session) SessionID() uint64 {
+	return s.e.s.SessionID()
+}
+
 func (s *Session) begin() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

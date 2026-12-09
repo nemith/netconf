@@ -56,17 +56,20 @@ func TestPoolReuse(t *testing.T) {
 	be.Equal(t, int64(0), opened.Load())
 	s, err := p.Acquire(t.Context())
 	be.NilErr(t, err)
+	be.Equal(t, uint64(42), s.SessionID())
 	data, err := (&Get{}).Call(t.Context(), s)
 	be.NilErr(t, err)
 	be.Equal(t, "<value>42</value>", string(data))
 	s.Release()
 	s.Release()
+	be.Equal(t, uint64(42), s.SessionID())
 	be.True(t, errors.Is(s.Call(t.Context(), "<get/>", nil), pool.ErrReleased))
 	_, err = s.Do(t.Context(), netconf.NewRPC("<get/>"))
 	be.True(t, errors.Is(err, pool.ErrReleased))
 
 	s2, err := p.Acquire(t.Context())
 	be.NilErr(t, err)
+	be.Equal(t, s.SessionID(), s2.SessionID())
 	be.NilErr(t, s.Close(t.Context()))
 	be.NilErr(t, s2.Call(t.Context(), "<get/>", nil))
 	s2.Release()
@@ -217,6 +220,7 @@ func TestPoolReplaceSession(t *testing.T) {
 				switch reason {
 				case "close":
 					be.NilErr(t, s.Close(t.Context()))
+					be.Equal(t, uint64(42), s.SessionID())
 					s.Release()
 				case "disconnect":
 					s.Release()

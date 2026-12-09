@@ -247,6 +247,8 @@ func TestSSH(t *testing.T) {
 
 				s, err := p.Acquire(rpcContext(t))
 				be.NilErr(t, err)
+				sessionID := s.SessionID()
+				be.Nonzero(t, sessionID)
 				data, err := (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
 				be.NilErr(t, err)
 				checkXML(t, data)
@@ -255,14 +257,17 @@ func TestSSH(t *testing.T) {
 
 				s, err = p.Acquire(rpcContext(t))
 				be.NilErr(t, err)
+				be.Equal(t, sessionID, s.SessionID())
 				data, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
 				be.NilErr(t, err)
 				checkXML(t, data)
 				be.Equal(t, int64(1), opened.Load())
 				be.NilErr(t, s.Close(rpcContext(t)))
+				be.Equal(t, sessionID, s.SessionID())
 
 				s, err = p.Acquire(rpcContext(t))
 				be.NilErr(t, err)
+				be.Nonzero(t, s.SessionID())
 				data, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
 				be.NilErr(t, err)
 				checkXML(t, data)

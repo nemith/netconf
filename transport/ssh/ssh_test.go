@@ -249,6 +249,37 @@ func TestTransport_Dial_SubsystemFails(t *testing.T) {
 	be.NilErr(t, srv.Wait(t))
 }
 
+func TestTransport_NewTransport_SubsystemFails(t *testing.T) {
+	srv := newTestServer(t)
+	srv.RejectSubsystem = true
+	closed := make(chan struct{})
+	srv.Serve(func(ch ssh.Channel) error {
+		defer close(closed)
+		_, err := io.Copy(io.Discard, ch)
+		return err
+	})
+
+	config := &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+	client, err := ssh.Dial("tcp", srv.Addr(), config)
+	be.NilErr(t, err)
+	t.Cleanup(func() {
+		_ = client.Close()
+		be.NilErr(t, srv.Wait(t))
+	})
+
+	tr, err := NewTransport(client)
+	be.Nonzero(t, err)
+	be.Zero(t, tr)
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("failed subsystem request left the SSH session open")
+	}
+
+	_, _, err = client.SendRequest("keepalive@openssh.com", true, nil)
+	be.NilErr(t, err)
+}
+
 func TestTransport_MultipleMessages(t *testing.T) {
 	srv := newTestServer(t)
 	var serverSeen []byte

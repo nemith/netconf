@@ -567,7 +567,7 @@ func BenchmarkCall(b *testing.B) {
 					if decode {
 						reply = &response
 					}
-					op := RawXML("<get/>")
+					op := "<get/>"
 					b.ReportAllocs()
 					b.SetBytes(int64(len(payload)))
 					b.ResetTimer()
@@ -597,7 +597,7 @@ func BenchmarkDo(b *testing.B) {
 					var response struct {
 						Data string `xml:"data"`
 					}
-					rpc := NewRPC(RawXML("<get/>"))
+					rpc := NewRPC("<get/>")
 					b.ReportAllocs()
 					b.SetBytes(int64(len(payload)))
 					b.ResetTimer()

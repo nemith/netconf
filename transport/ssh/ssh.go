@@ -42,15 +42,11 @@ func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (
 		return nil, err
 	}
 
-	stopped := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
-		defer close(stopped)
 		_ = conn.Close()
 	})
 	defer func() {
-		if !stop() {
-			<-stopped
-		}
+		stop()
 		if err == nil && ctx.Err() != nil {
 			_ = conn.Close()
 			tr = nil

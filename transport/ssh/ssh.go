@@ -46,9 +46,7 @@ func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (
 		_ = conn.Close()
 	})
 	defer func() {
-		stop()
-		if err == nil && ctx.Err() != nil {
-			_ = conn.Close()
+		if !stop() && err == nil {
 			tr = nil
 			err = ctx.Err()
 		}

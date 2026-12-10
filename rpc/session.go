@@ -36,7 +36,7 @@ func (rpc *KillSession) Exec(ctx context.Context, session *netconf.Session) erro
 }
 
 // Call terminates the specified NETCONF session.
-func (rpc *KillSession) Call(ctx context.Context, session *netconf.Session) error {
+func (rpc *KillSession) Call(ctx context.Context, session Caller) error {
 	var resp OkReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err

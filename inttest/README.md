@@ -126,8 +126,9 @@ The suite requires the `inttest` build tag. Missing connection settings fail
 explicitly, so an integration job cannot pass by skipping every test. It performs
 read operations only: hello/close, running/candidate/startup `get-config`, empty
 subtree `get`, XPath, with-defaults, invalid-datastore RPC errors followed by a
-successful request, mixed concurrent success/error replies, and Junos `show
-version`. Both NETCONF 1.0 and 1.1 are exercised by advertising one base version
+successful request, mixed concurrent success/error replies, pooled session reuse
+and replacement after closing an acquired session, and Junos `show version`.
+Both NETCONF 1.0 and 1.1 are exercised by advertising one base version
 at a time. Unsupported versions and optional capabilities are explicitly skipped.
 All connections, requests, and cleanup have deadlines. The process timeout is a
 final guard. This suite does not cover TLS, notifications, or configuration writes.

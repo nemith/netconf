@@ -215,6 +215,34 @@ func TestNewSessionHandshakeFailure(t *testing.T) {
 	be.True(t, tt.Closed())
 }
 
+func TestNewSessionContext(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		tr := testutil.NewTransport(echoHandler)
+		_, err := NewSessionContext(ctx, tr)
+		be.True(t, errors.Is(err, context.Canceled))
+		be.True(t, tr.Closed())
+		be.Equal(t, 0, len(tr.Outputs()))
+
+		ctx, cancel = context.WithCancel(t.Context())
+		defer cancel()
+		tr = testutil.NewTransport(echoHandler)
+		s, err := NewSessionContext(ctx, tr, WithLogger(nil))
+		be.NilErr(t, err)
+		cancel()
+		synctest.Wait()
+		be.NilErr(t, s.Call(t.Context(), "<get/>", nil))
+		select {
+		case <-s.Done():
+			t.Fatal("handshake context cancellation closed the session")
+		default:
+		}
+		be.NilErr(t, s.Close(t.Context()))
+		<-s.Done()
+	})
+}
+
 func TestNextMessageID(t *testing.T) {
 	tt := testutil.NewTransport(nil)
 	session := newSession(tt)

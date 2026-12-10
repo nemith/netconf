@@ -228,6 +228,37 @@ func TestTransport_DialContextCancel(t *testing.T) {
 	be.True(t, time.Since(start) <= 200*time.Millisecond)
 }
 
+func TestTransport_DialContextCancelAfterSuccess(t *testing.T) {
+	srv := newTestServer(t)
+	srv.Serve(func(ch ssh.Channel) error {
+		_, err := io.Copy(ch, ch)
+		return err
+	})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	config := &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+	tr, err := Dial(ctx, "tcp", srv.Addr(), config)
+	be.NilErr(t, err)
+	cancel()
+	t.Cleanup(func() {
+		_ = tr.Close()
+		be.NilErr(t, srv.Wait(t))
+	})
+
+	w, err := tr.MsgWriter()
+	be.NilErr(t, err)
+	_, err = io.WriteString(w, "<get/>")
+	be.NilErr(t, err)
+	be.NilErr(t, w.Close())
+	r, err := tr.MsgReader()
+	be.NilErr(t, err)
+	reply, err := io.ReadAll(r)
+	be.NilErr(t, err)
+	be.NilErr(t, r.Close())
+	be.Equal(t, "<get/>", string(reply))
+}
+
 func TestTransport_Dial_SubsystemFails(t *testing.T) {
 	srv := newTestServer(t)
 	srv.RejectSubsystem = true

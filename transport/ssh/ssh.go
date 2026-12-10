@@ -34,21 +34,27 @@ type Transport struct {
 //	 	t, err := NewTransport(c)
 //
 // When the transport is closed the underlying connection is also closed.
-func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (*Transport, error) {
+// Canceling ctx after Dial succeeds does not close the connection.
+func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (tr *Transport, err error) {
 	d := net.Dialer{Timeout: config.Timeout}
 	conn, err := d.DialContext(ctx, network, addr)
 	if err != nil {
 		return nil, err
 	}
 
-	// Setup a go routine to monitor the context and close the connection.  This
-	// is needed as the ssh library doesn't support contexts for dialing so this
-	// approximates a context based cancelation/timeout for the ssh handshake.
-	//
-	// Since writing this code, Go 1.20 added DialContext to ssh.ClientConn but it doesn't support a custom configuration
 	done := make(chan struct{})
-	defer close(done)
+	stopped := make(chan struct{})
+	defer func() {
+		close(done)
+		<-stopped
+		if err == nil && ctx.Err() != nil {
+			_ = conn.Close()
+			tr = nil
+			err = ctx.Err()
+		}
+	}()
 	go func() {
+		defer close(stopped)
 		select {
 		case <-ctx.Done():
 			_ = conn.Close()

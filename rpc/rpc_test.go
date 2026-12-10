@@ -324,6 +324,57 @@ func TestPoolClose(t *testing.T) {
 	})
 }
 
+func TestPoolReleaseDuringClose(t *testing.T) {
+	for _, mode := range []string{"release", "call", "canceled-call"} {
+		t.Run(mode, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				requests := make(chan string, 1)
+				tr := poolTransport(func(req string) []string {
+					requests <- req
+					return nil
+				})
+				p := testPool(t, func(context.Context) (transport.Transport, error) {
+					return tr, nil
+				})
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				var s *pool.Session
+				var callRequest string
+				called := make(chan error, 1)
+				if mode == "release" {
+					var err error
+					s, err = p.Acquire(ctx)
+					be.NilErr(t, err)
+				} else {
+					go func() { called <- p.Call(ctx, "<get/>", nil) }()
+					callRequest = <-requests
+				}
+
+				closing := make(chan error, 1)
+				go func() { closing <- p.Close(t.Context()) }()
+				closeRequest := <-requests
+				be.In(t, "close-session", closeRequest)
+				switch mode {
+				case "release":
+					s.Release()
+				case "call":
+					tr.Push(testutil.OKReply(testutil.ExtractMessageID(callRequest)))
+					be.NilErr(t, <-called)
+				case "canceled-call":
+					cancel()
+					be.True(t, errors.Is(<-called, context.Canceled))
+				}
+				synctest.Wait()
+				be.Equal(t, 0, len(closing))
+				be.False(t, tr.Closed())
+				tr.Push(testutil.OKReply(testutil.ExtractMessageID(closeRequest)))
+				be.NilErr(t, <-closing)
+				be.True(t, tr.Closed())
+			})
+		})
+	}
+}
+
 func TestPoolClosePendingSetup(t *testing.T) {
 	for _, stage := range []string{"dial", "hello", "late-dial"} {
 		t.Run(stage, func(t *testing.T) {

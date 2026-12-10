@@ -341,12 +341,17 @@ func (p *Pool) remove(e *pooledSession) {
 
 func (p *Pool) put(e *pooledSession, discard bool) {
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		<-p.slots
+		return
+	}
 	select {
 	case <-e.s.Done():
 		discard = true
 	default:
 	}
-	if discard || p.closed {
+	if discard {
 		p.mu.Unlock()
 		e.abort()
 		p.remove(e)

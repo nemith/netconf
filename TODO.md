@@ -19,7 +19,6 @@
 ### Future
 - [ ] benchmark against juniper/netconf / scrapligo
 - [ ] Pool/SessionManager for automatic reconnects, retries, etc.
-- [ ] Call Home support
 - [ ] nccurl command to issue rpc requests from the cli
 - [X] More RFC support 
   - [X] Partial Lock

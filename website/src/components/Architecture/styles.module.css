@@ -1,0 +1,136 @@
+.diagram {
+  --diagram-border: var(--ifm-color-emphasis-300);
+  width: 100%;
+  max-width: 38rem;
+  margin: 1.5rem auto;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.diagram strong {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.diagram span,
+.description {
+  color: var(--ifm-color-emphasis-700);
+}
+
+.endpoint {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: min(100%, 19rem);
+  margin-inline: auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--diagram-border);
+  border-radius: 0.5rem;
+  text-align: center;
+  background: var(--ifm-background-surface-color);
+}
+
+.connector {
+  position: relative;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.connector::before {
+  position: absolute;
+  content: '';
+  inset-block: 0;
+  left: 50%;
+  border-left: 1px solid var(--ifm-color-emphasis-500);
+}
+
+.connector::after {
+  position: absolute;
+  content: '';
+  bottom: 1px;
+  left: calc(50% - 3px);
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid var(--ifm-color-emphasis-500);
+  border-bottom: 1px solid var(--ifm-color-emphasis-500);
+  transform: rotate(45deg);
+}
+
+.connector span {
+  position: relative;
+  padding: 0.15rem 0.5rem;
+  background: var(--ifm-background-color);
+  font-size: 0.75rem;
+}
+
+.layer {
+  padding: 1rem;
+  border: 1px solid var(--diagram-border);
+  border-radius: 0.5rem;
+}
+
+.heading,
+.acquisition {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.pool {
+  border-style: dashed;
+}
+
+.acquisition {
+  margin-block: 0.75rem;
+}
+
+.session {
+  border-color: var(--ifm-color-primary);
+  background: var(--ifm-background-surface-color);
+}
+
+.description {
+  margin-block: 0.25rem 0.75rem;
+}
+
+.transport {
+  background: var(--ifm-background-color);
+}
+
+.framing,
+.connection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem 0.5rem;
+  border: 1px solid var(--diagram-border);
+  border-radius: 0.25rem;
+  text-align: center;
+}
+
+.connections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 480px) {
+  .layer {
+    padding: 0.65rem;
+  }
+
+  .diagram strong {
+    font-size: 0.8rem;
+  }
+
+  .connections {
+    gap: 0.5rem;
+  }
+}

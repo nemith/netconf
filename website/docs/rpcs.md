@@ -1,0 +1,119 @@
+---
+title: RPCs and XML
+description: Choose typed operations, custom XML types, or streaming reply parsing.
+---
+
+## Typed operations
+
+Use the `rpc` package to call standard NETCONF RPCs without writing request or
+reply XML. It provides operations defined by:
+
+- [RFC 6241 — Network Configuration Protocol (NETCONF)](https://www.rfc-editor.org/rfc/rfc6241.html):
+  configuration retrieval and editing, locking, commits, validation, and session control.
+- [RFC 5277 — NETCONF Event Notifications](https://www.rfc-editor.org/rfc/rfc5277.html):
+  notification subscriptions.
+- [RFC 5717 — Partial Lock Remote Procedure Call (RPC) for NETCONF](https://www.rfc-editor.org/rfc/rfc5717.html):
+  partial locking and unlocking.
+
+Retrieval operations also support
+[RFC 6243 — With-defaults Capability for NETCONF](https://www.rfc-editor.org/rfc/rfc6243.html).
+Their `Call` methods encode the request, check NETCONF errors, and return typed
+results.
+
+```go
+data, err := (rpc.GetConfig{Source: rpc.Running}).Call(ctx, s)
+if err != nil {
+	return err
+}
+fmt.Printf("%s\n", data)
+```
+
+Typed operations accept `rpc.Caller`, implemented by `*netconf.Session`,
+`*pool.Session`, and `*pool.Pool`. Use an acquired session for operations that
+depend on session state, such as a lock followed by an edit and unlock.
+
+## Custom operations with Call
+
+Use `Session.Call` for vendor-specific RPCs or your own request and reply types
+while keeping automatic NETCONF error checking.
+
+`Session.Call(ctx, op, reply)` encodes an operation, checks the response for
+severity-error NETCONF errors, and decodes the complete `<rpc-reply>` into
+`reply`. Pass a pointer to your reply type, or `nil` to check errors without
+decoding a result.
+
+```go
+op := struct {
+	XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 get"`
+}{}
+var reply struct {
+	netconf.RPCReply
+	Data struct {
+		XML []byte `xml:",innerxml"`
+	} `xml:"data"`
+}
+if err := s.Call(ctx, &op, &reply); err != nil {
+	return err
+}
+fmt.Printf("%s\n", reply.Data.XML)
+```
+
+Use XML tags or implement `xml.Marshaler` for your operation. You can also pass
+raw operation XML as a string, such as `"<get/>"`. `Call` consumes and closes the
+response before returning.
+
+## Streaming replies with Do
+
+Use `Do` to process a reply as a stream or bring your own XML parser.
+
+`Do` returns a `*netconf.Message`, which implements `io.ReadCloser`. It gives you
+the full reply envelope and lets you use `encoding/xml` or another parser.
+Close every message so the session can process subsequent messages.
+
+```go
+msg, err := s.Do(ctx, netconf.NewRPC("<get/>"))
+if err != nil {
+	return err
+}
+defer msg.Close()
+
+var reply struct {
+	netconf.RPCReply
+	Data netconf.RawXML `xml:"data"`
+}
+if err := xml.NewDecoder(msg).Decode(&reply); err != nil {
+	return err
+}
+if err := msg.Close(); err != nil {
+	return err
+}
+if err := reply.Err(); err != nil {
+	return err
+}
+```
+
+`Message.Decode(&reply)` is a convenience alternative that decodes with
+`encoding/xml` and closes the message, including on decoding failure.
+
+**Neither `Do` nor `Message.Decode` checks NETCONF RPC errors.** Call
+`RPCReply.Err()` after decoding, or inspect the error elements in your own parser.
+`Err()` returns only severity-error entries; warnings remain available in
+`RPCReply.RPCErrors`.
+
+## Inspecting errors
+
+Inspect errors to distinguish device-reported failures from connection,
+deadline, or XML decoding failures.
+
+`Call` can return transport errors, context errors, XML errors, or NETCONF
+`RPCErrors`. Use `errors.As` to inspect a server error:
+
+```go
+var rpcErr netconf.RPCError
+if errors.As(err, &rpcErr) {
+	log.Printf("NETCONF %s: %s", rpcErr.Tag, rpcErr.Message)
+}
+```
+
+A failed or canceled RPC does not prove the device did not execute it. Decide
+whether retrying is appropriate for the operation and its server-side state.

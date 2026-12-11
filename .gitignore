@@ -5,3 +5,6 @@ cover.out
 coverage.out
 *.test
 clab-*/
+website/node_modules/
+website/build/
+website/.docusaurus/

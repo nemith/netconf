@@ -30,6 +30,7 @@ RUN curl -fsSL "https://github.com/CESNET/netopeer2/archive/refs/tags/${NETOPEER
     && rm -rf /tmp/build/*
 
 RUN useradd --create-home netconf && echo netconf:netconf | chpasswd
+COPY netopeer2/netconf-test.yang /usr/local/share/netconf-test.yang
 COPY netopeer2/start.sh /usr/local/bin/start-netopeer2
 WORKDIR /tmp
 EXPOSE 830

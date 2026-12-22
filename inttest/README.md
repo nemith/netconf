@@ -2,8 +2,8 @@
 
 The integration suite talks to real NETCONF servers over SSH. Containerlab 0.83.0
 replaces the old Docker Compose setup and supplies each vendor's management
-bootstrap configuration. Each run starts one disposable DUT, waits for a complete
-NETCONF hello, tests it, saves diagnostics, and destroys the lab.
+bootstrap configuration. Each run starts one device under test (DUT), waits for
+a complete NETCONF hello, runs the tests, saves diagnostics, and destroys the lab.
 
 ## DUTs
 
@@ -33,7 +33,7 @@ README's statement that it did not is obsolete. See the upstream
 Build VM images with [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab) before
 running the tests; the test workflow does not download vendor installation media.
 
-## Run a disposable lab
+## Run the tests with Containerlab
 
 Use a Linux Docker host with Go from `go.mod`, Containerlab 0.83.0, and sudo access.
 VM targets also require Python 3 and usable `/dev/kvm` on an x86_64 host. The KVM
@@ -48,11 +48,13 @@ NETCONF_DUT_IMAGE=vrnetlab/vr-vsrx:YOUR_VERSION bash inttest/run.sh vsrx
 NETCONF_DUT_IMAGE=vrnetlab/vr-c8000v:YOUR_VERSION bash inttest/run.sh c8000v
 ```
 
-`just inttest` runs both public DUTs; `just inttest/vsrx` runs a configured vSRX.
-Additional arguments go to `go test`, for example:
+`just inttest` runs both public DUTs. `just inttest/vsrx` runs a configured vSRX.
+The runner passes extra arguments to `go test`. By default it runs both suites.
 
 ```sh
-bash inttest/run.sh netopeer2 -run 'TestSSH/1.1'
+bash inttest/run.sh netopeer2 -run '^TestRO'
+bash inttest/run.sh netopeer2 -run '^TestRW'
+bash inttest/run.sh netopeer2 -run '^TestRWCommit$/^1[.]1$'
 ```
 
 NETCONF is published on loopback port 1830. Set `NETCONF_DUT_SSHPORT` to use
@@ -63,9 +65,35 @@ Containerlab requires local Docker access; run the script on the Docker host.
 For macOS, use a Linux VM as described in the
 [Containerlab installation guide](https://containerlab.dev/install/).
 
-The shipped credentials and disabled Netopeer2 NACM are only for disposable labs.
-SSH host-key verification is disabled in this test harness. Wire capture is opt-in
-with `NETCONF_DUT_DEBUG=1`; it can contain the device's configuration.
+The harness uses the credentials listed above and disables SSH host-key
+verification. The Netopeer2 image disables NACM. Wire capture is opt-in with
+`NETCONF_DUT_DEBUG=1` and can include the device's configuration.
+
+## RO and RW tests
+
+Each scenario is a top-level Go test with a subtest for each supported NETCONF
+version. Select a suite by prefix or a single scenario by name.
+
+| Selector | Operations |
+| --- | --- |
+| `-run '^TestRO'` | Hello and close, session pooling, reads and filters, validation of running, error handling, concurrent reads, and Junos `show version` |
+| `-run '^TestRW'` | Subscriptions, session termination, locks, candidate edits, commits, rollback, and startup configuration |
+
+RO tests leave configuration unchanged. RW tests open their own sessions.
+`TestRWKillSession` terminates a second session opened by the test and verifies
+the caller can still read configuration. On Netopeer2, `TestRWCreateSubscription`
+also checks the session ID in a session-start notification.
+
+Configuration tests lock candidate and read the original value from running.
+They use the Netopeer2 test module's `marker` leaf.
+Tests that commit a change restore the original value or remove the leaf if it
+was initially absent.
+
+**Startup tests replace the entire startup configuration.** `TestRWCopyConfig`
+copies running to startup. `TestRWDeleteConfig` also deletes startup on Netopeer2.
+Both tests restore the original leaf in running and copy running to startup
+again. Any previous differences between startup and running are lost. To omit
+these two tests, pass `-skip '^TestRW(Copy|Delete)Config$'`.
 
 ## GitHub Actions
 
@@ -99,7 +127,8 @@ workflow. Updating vendor versions only requires changing the repository variabl
 
 ## Test an existing device
 
-No lab tooling is needed to run the suite directly:
+Direct runs use the same [RO and RW tests](#ro-and-rw-tests) as Containerlab.
+This example runs only RO tests.
 
 ```sh
 NETCONF_DUT_SSHHOST=mydut \
@@ -107,7 +136,7 @@ NETCONF_DUT_SSHPORT=830 \
 NETCONF_DUT_SSHUSER=netconf \
 NETCONF_DUT_SSHPASS=password \
 NETCONF_DUT_FLAVOR=junos \
-go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest
+go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest -run '^TestRO'
 ```
 
 | Variable | Meaning |
@@ -117,18 +146,13 @@ go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest
 | `NETCONF_DUT_SSHUSER` | Required username |
 | `NETCONF_DUT_SSHPASS` | Password; supports SSH password and keyboard-interactive authentication |
 | `NETCONF_DUT_SSHKEYFILE` | Unencrypted private key, used when no password is supplied |
-| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test |
+| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test. `netopeer2` selects the test module's datastore fixture |
 | `NETCONF_DUT_READY_TIMEOUT` | Positive Go duration; default 5m directly, 10m for lab boot |
 | `NETCONF_DUT_RPC_TIMEOUT` | Positive Go duration; default 30s for connection, RPC, and cleanup |
 | `NETCONF_DUT_DEBUG` | `1` logs NETCONF wire traffic |
 
 The suite requires the `inttest` build tag. Missing connection settings fail
-explicitly, so an integration job cannot pass by skipping every test. It performs
-read operations only: hello/close, running/candidate/startup `get-config`, empty
-subtree `get`, XPath, with-defaults, invalid-datastore RPC errors followed by a
-successful request, mixed concurrent success/error replies, pooled session reuse
-and replacement after closing an acquired session, and Junos `show version`.
-Both NETCONF 1.0 and 1.1 are exercised by advertising one base version
+explicitly. Both NETCONF 1.0 and 1.1 are exercised by advertising one base version
 at a time. Unsupported versions and optional capabilities are explicitly skipped.
 All connections, requests, and cleanup have deadlines. The process timeout is a
-final guard. This suite does not cover TLS, notifications, or configuration writes.
+final guard. This suite does not cover TLS.

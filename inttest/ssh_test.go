@@ -542,6 +542,9 @@ func setupCandidate(t *testing.T, capability string) *configFixture {
 	case "netopeer2":
 		f.leaf = xml.Name{Space: "urn:nemith:netconf:test", Local: "marker"}
 		f.wrap = "%s"
+	case "srlinux":
+		f.leaf = xml.Name{Space: "urn:nokia.com:srlinux:linux:system-info", Local: "location"}
+		f.wrap = `<system xmlns="urn:nokia.com:srlinux:general:system"><information xmlns="urn:nokia.com:srlinux:linux:system-info">%s</information></system>`
 	default:
 		t.Skipf("no datastore fixture for %q", flavor)
 	}
@@ -675,6 +678,7 @@ func TestRWCopyConfig(t *testing.T) {
 }
 
 func TestRWDeleteConfig(t *testing.T) {
+	// Deleting startup on SR Linux would factory reset the device.
 	if os.Getenv("NETCONF_DUT_FLAVOR") != "netopeer2" {
 		t.Skip("Netopeer2 only")
 	}

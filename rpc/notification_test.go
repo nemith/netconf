@@ -1,44 +1,42 @@
 package rpc
 
 import (
-	"context"
-	"encoding/xml"
 	"testing"
 	"time"
 
 	"github.com/carlmjohnson/be"
 )
 
-func TestCreateSubscriptionMarshalXML(t *testing.T) {
+func TestCreateSubscription_MarshalXML(t *testing.T) {
 	tests := []struct {
 		name    string
-		sub     *CreateSubscription
+		sub     CreateSubscription
 		wantXML string
 	}{
 		{
 			name:    "minimalSubscription",
-			sub:     &CreateSubscription{},
+			sub:     CreateSubscription{},
 			wantXML: `<create-subscription xmlns="urn:ietf:params:xml:ns:netconf:notification:1.0"></create-subscription>`,
 		},
 		{
 			name: "withStream",
-			sub: &CreateSubscription{
+			sub: CreateSubscription{
 				Stream: "NETCONF",
 			},
 			wantXML: `<create-subscription xmlns="urn:ietf:params:xml:ns:netconf:notification:1.0"><stream>NETCONF</stream></create-subscription>`,
 		},
 		{
 			name: "withFilter",
-			sub: &CreateSubscription{
+			sub: CreateSubscription{
 				Filter: SubtreeFilter("<interfaces/>"),
 			},
 			wantXML: `<create-subscription xmlns="urn:ietf:params:xml:ns:netconf:notification:1.0"><filter type="subtree"><interfaces/></filter></create-subscription>`,
 		},
 		{
 			name: "withStartTime",
-			sub: func() *CreateSubscription {
+			sub: func() CreateSubscription {
 				t := time.Date(2024, 1, 5, 12, 34, 56, 0, time.UTC)
-				return &CreateSubscription{
+				return CreateSubscription{
 					StartTime: &t,
 				}
 			}(),
@@ -46,10 +44,10 @@ func TestCreateSubscriptionMarshalXML(t *testing.T) {
 		},
 		{
 			name: "withStartAndStopTime",
-			sub: func() *CreateSubscription {
+			sub: func() CreateSubscription {
 				start := time.Date(2024, 1, 5, 12, 0, 0, 0, time.UTC)
 				stop := time.Date(2024, 1, 5, 13, 0, 0, 0, time.UTC)
-				return &CreateSubscription{
+				return CreateSubscription{
 					StartTime: &start,
 					StopTime:  &stop,
 				}
@@ -58,9 +56,9 @@ func TestCreateSubscriptionMarshalXML(t *testing.T) {
 		},
 		{
 			name: "fullSubscription",
-			sub: func() *CreateSubscription {
+			sub: func() CreateSubscription {
 				start := time.Date(2024, 1, 5, 12, 0, 0, 0, time.UTC)
-				return &CreateSubscription{
+				return CreateSubscription{
 					Stream:    "NETCONF",
 					Filter:    SubtreeFilter("<config/>"),
 					StartTime: &start,
@@ -72,77 +70,30 @@ func TestCreateSubscriptionMarshalXML(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			data, err := xml.Marshal(tt.sub)
-			be.NilErr(t, err)
-			be.Equal(t, tt.wantXML, string(data))
+			checkOperationXML(t, tt.sub, tt.wantXML)
 		})
 	}
 }
 
-func TestCreateSubscriptionCall(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          CreateSubscription
-		serverReply string
-		shouldErr   bool
-	}{
-		{
-			name:        "okReply",
-			op:          CreateSubscription{},
-			serverReply: `<ok/>`,
-		},
-		{
-			name: "stopTimeWithoutStartTime",
-			op: func() CreateSubscription {
-				stopTime := time.Date(2024, 1, 5, 13, 0, 0, 0, time.UTC)
-				return CreateSubscription{
-					StopTime: &stopTime,
-				}
-			}(),
-			shouldErr: true,
-		},
-		{
-			name: "stopTimeBeforeStartTime",
-			op: func() CreateSubscription {
-				startTime := time.Date(2024, 1, 5, 14, 0, 0, 0, time.UTC)
-				stopTime := time.Date(2024, 1, 5, 13, 0, 0, 0, time.UTC)
-				return CreateSubscription{
-					StartTime: &startTime,
-					StopTime:  &stopTime,
-				}
-			}(),
-			shouldErr: true,
-		},
-		{
-			name:        "errorReply",
-			op:          CreateSubscription{},
-			serverReply: `<rpc-error><error-type>application</error-type><error-tag>operation-failed</error-tag><error-severity>error</error-severity><error-message>Subscription failed</error-message></rpc-error>`,
-			shouldErr:   true,
-		},
-		{
-			name:        "rpcErrorReply",
-			op:          CreateSubscription{},
-			serverReply: `<rpc-reply><rpc-error><error-type>application</error-type><error-tag>operation-failed</error-tag><error-severity>error</error-severity><error-message>Subscription failed</error-message></rpc-error></rpc-reply>`,
-			shouldErr:   true,
-		},
-		{
-			name:        "notOkReply",
-			op:          CreateSubscription{},
-			serverReply: `<data></data>`,
-			shouldErr:   true,
-		},
-	}
+func TestCreateSubscription_Call(t *testing.T) {
+	checkOKCall(t, CreateSubscription{})
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			session, _ := mockSession(t, tc.serverReply)
-
-			err := tc.op.Call(context.Background(), session)
-			if tc.shouldErr {
-				be.Nonzero(t, err)
-			} else {
-				be.NilErr(t, err)
-			}
-		})
-	}
+	start := time.Date(2024, 1, 5, 14, 0, 0, 0, time.UTC)
+	stop := start.Add(-time.Hour)
+	t.Run("stopTimeWithoutStartTime", func(t *testing.T) {
+		s, tr := mockSession(t, "<ok/>")
+		err := CreateSubscription{StopTime: &stop}.Call(t.Context(), s)
+		be.Nonzero(t, err)
+		be.Equal(t, 1, len(tr.Outputs()))
+	})
+	t.Run("stopTimeBeforeStartTime", func(t *testing.T) {
+		s, tr := mockSession(t, "<ok/>")
+		err := CreateSubscription{StartTime: &start, StopTime: &stop}.Call(t.Context(), s)
+		be.Nonzero(t, err)
+		be.Equal(t, 1, len(tr.Outputs()))
+	})
+	t.Run("nested rpc-reply", func(t *testing.T) {
+		s, _ := mockSession(t, "<rpc-reply>"+rpcErrorReply+"</rpc-reply>")
+		be.Nonzero(t, CreateSubscription{}.Call(t.Context(), s))
+	})
 }

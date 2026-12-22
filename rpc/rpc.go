@@ -44,7 +44,7 @@ type Get struct {
 	WithDefaults WithDefaultsMode
 }
 
-func (rpc *Get) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+func (rpc Get) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	req := struct {
 		XMLName      xml.Name             `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 get"`
 		Filter       Filter               `xml:"filter,omitempty"`
@@ -72,12 +72,12 @@ type GetReply struct {
 // Deprecated: Use [Get.Call] instead.
 //
 //go:fix inline
-func (rpc *Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
+func (rpc Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, error) {
 	return rpc.Call(ctx, session)
 }
 
 // Call retrieves device configuration and state as XML.
-func (rpc *Get) Call(ctx context.Context, session Caller) ([]byte, error) {
+func (rpc Get) Call(ctx context.Context, session Caller) ([]byte, error) {
 	var resp GetReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err

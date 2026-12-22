@@ -1180,6 +1180,15 @@ func TestCloseSuccess(t *testing.T) {
 	err = session.Close(context.Background())
 	be.NilErr(t, err)
 	be.True(t, tt.Closed())
+
+	requests := tt.Outputs()
+	be.Equal(t, 2, len(requests))
+	var req struct {
+		XMLName   xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 rpc"`
+		Operation xml.Name `xml:",any"`
+	}
+	be.NilErr(t, xml.Unmarshal([]byte(requests[1]), &req))
+	be.Equal(t, xml.Name{Space: req.XMLName.Space, Local: "close-session"}, req.Operation)
 }
 
 func TestCloseRPCError(t *testing.T) {

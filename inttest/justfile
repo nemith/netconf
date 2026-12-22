@@ -1,4 +1,4 @@
-# Run one disposable Containerlab DUT; extra arguments are passed to go test.
+# Run the tests against one DUT in Containerlab. Extra arguments go to go test.
 set dotenv-load
 
 @list:

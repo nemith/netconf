@@ -34,8 +34,8 @@ type CreateSubscription struct {
 	StopTime *time.Time
 }
 
-func (rpc *CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
-	createSub := struct {
+func (rpc CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	req := struct {
 		XMLName   xml.Name   `xml:"urn:ietf:params:xml:ns:netconf:notification:1.0 create-subscription"`
 		Stream    string     `xml:"stream,omitempty"`
 		Filter    Filter     `xml:"filter,omitempty"`
@@ -48,7 +48,7 @@ func (rpc *CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement
 		StopTime:  rpc.StopTime,
 	}
 
-	return e.Encode(createSub)
+	return e.Encode(&req)
 }
 
 // Exec calls [CreateSubscription.Call].
@@ -56,12 +56,12 @@ func (rpc *CreateSubscription) MarshalXML(e *xml.Encoder, start xml.StartElement
 // Deprecated: Use [CreateSubscription.Call] instead.
 //
 //go:fix inline
-func (rpc *CreateSubscription) Exec(ctx context.Context, session *netconf.Session) error {
+func (rpc CreateSubscription) Exec(ctx context.Context, session *netconf.Session) error {
 	return rpc.Call(ctx, session)
 }
 
 // Call creates a notification subscription.
-func (rpc *CreateSubscription) Call(ctx context.Context, session Caller) error {
+func (rpc CreateSubscription) Call(ctx context.Context, session Caller) error {
 	if rpc.StopTime != nil {
 		if rpc.StartTime == nil {
 			return fmt.Errorf("create-subscription: StopTime specified without StartTime")

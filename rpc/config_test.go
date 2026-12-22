@@ -66,45 +66,58 @@ func TestGetConfig_MarshalXML(t *testing.T) {
 			},
 			expected: `<get-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><running/></source><filter type="xpath" select="/interfaces/interface/name"></filter></get-config>`,
 		},
+		{
+			name: "report-all",
+			op: GetConfig{
+				Source:       Running,
+				WithDefaults: DefaultsReportAll,
+			},
+			expected: `<get-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><running/></source><with-defaults xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-with-defaults">report-all</with-defaults></get-config>`,
+		},
+		{
+			name: "trim",
+			op: GetConfig{
+				Source:       Running,
+				WithDefaults: DefaultsTrim,
+			},
+			expected: `<get-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><running/></source><with-defaults xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-with-defaults">trim</with-defaults></get-config>`,
+		},
+		{
+			name: "explicit",
+			op: GetConfig{
+				Source:       Running,
+				WithDefaults: DefaultsExplicit,
+			},
+			expected: `<get-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><running/></source><with-defaults xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-with-defaults">explicit</with-defaults></get-config>`,
+		},
+		{
+			name: "report-all-tagged",
+			op: GetConfig{
+				Source:       Running,
+				WithDefaults: DefaultsReportAllTagged,
+			},
+			expected: `<get-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><running/></source><with-defaults xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-with-defaults">report-all-tagged</with-defaults></get-config>`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
+
 func TestGetConfig_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          GetConfig
-		serverReply string
-		shouldError bool
-		expected    string
-	}{
-		{
-			name: "good reply",
-			op: GetConfig{
-				Source: Datastore("my-datastore"),
-			},
-			serverReply: `<data><top xmlns="http://example.com/schema/1.2/config"><users><user><name>root</name></user></users></top></data>`,
-			shouldError: false,
-			expected:    `<top xmlns="http://example.com/schema/1.2/config"><users><user><name>root</name></user></users></top>`,
-		},
-	}
+	const data = `<top xmlns="http://example.com/schema/1.2/config"><users><user><name>root</name></user></users></top>`
+	op := GetConfig{Source: Datastore("my-datastore")}
+	s, tr := mockSession(t, "<data>"+data+"</data>")
+	got, err := op.Call(t.Context(), s)
+	be.NilErr(t, err)
+	checkRequest(t, tr, op)
+	be.Equal(t, data, string(got))
 
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		got, err := tc.op.Call(t.Context(), session)
-		be.NilErr(t, err)
-		expected := `<top xmlns="http://example.com/schema/1.2/config"><users><user><name>root</name></user></users></top>`
-		be.Equal(t, expected, string(got))
-
-	}
-
+	s, _ = mockSession(t, rpcErrorReply)
+	_, err = op.Call(t.Context(), s)
+	checkRPCError(t, err)
 }
 
 func TestEditConfig_MarshalXML(t *testing.T) {
@@ -132,6 +145,16 @@ func TestEditConfig_MarshalXML(t *testing.T) {
 			expected: `<edit-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><target><running/></target><config><interface><name>eth0</name></interface></config></edit-config>`,
 		},
 		{
+			name: "structConfig",
+			op: EditConfig{
+				Target: Running,
+				Config: struct {
+					Name string `xml:"interface>name"`
+				}{Name: "eth0"},
+			},
+			expected: `<edit-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><target><running/></target><config><interface><name>eth0</name></interface></config></edit-config>`,
+		},
+		{
 			name: "urlConfig",
 			op: EditConfig{
 				Target: Candidate,
@@ -155,42 +178,13 @@ func TestEditConfig_MarshalXML(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestEditConfig_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          EditConfig
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name: "okReply",
-			op: EditConfig{
-				Target: Running,
-				Config: `<interface><name>eth0</name></interface>`,
-			},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, EditConfig{Target: Running, Config: `<interface><name>eth0</name></interface>`})
 }
 
 func TestCopyConfig_MarshalXML(t *testing.T) {
@@ -208,52 +202,40 @@ func TestCopyConfig_MarshalXML(t *testing.T) {
 			expected: `<copy-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><url>ftp://example.com/config.xml</url></source><target><running/></target></copy-config>`,
 		},
 		{
-			name: "withDefault",
+			name: "startupToCandidate",
 			op: CopyConfig{
 				Source: Startup,
 				Target: Candidate,
 			},
 			expected: `<copy-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><startup/></source><target><candidate/></target></copy-config>`,
 		},
+		{
+			name: "runningToStartup",
+			op: CopyConfig{
+				Source: Running,
+				Target: Startup,
+			},
+			expected: `<copy-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><running/></source><target><startup/></target></copy-config>`,
+		},
+		{
+			name: "explicit",
+			op: CopyConfig{
+				Source:       Running,
+				Target:       Startup,
+				WithDefaults: DefaultsExplicit,
+			},
+			expected: `<copy-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><running/></source><target><startup/></target><with-defaults xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-with-defaults">explicit</with-defaults></copy-config>`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestCopyConfig_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          CopyConfig
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name: "okReply",
-			op: CopyConfig{
-				Source: URL("ftp://example.com/config.xml"),
-				Target: Running,
-			},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, CopyConfig{Source: URL("ftp://example.com/config.xml"), Target: Running})
 }
 
 func TestDeleteConfig_MarshalXML(t *testing.T) {
@@ -272,40 +254,13 @@ func TestDeleteConfig_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestDeleteConfig_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          DeleteConfig
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name: "okReply",
-			op: DeleteConfig{
-				Target: Datastore("my-custom-datastore"),
-			},
-			serverReply: `<ok/>`,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, DeleteConfig{Target: Datastore("my-custom-datastore")})
 }
 
 func TestLock_MarshalXML(t *testing.T) {
@@ -324,41 +279,13 @@ func TestLock_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestLock_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          Lock
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name: "okReply",
-			op: Lock{
-				Target: Running,
-			},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, Lock{Target: Running})
 }
 
 func TestUnlock_MarshalXML(t *testing.T) {
@@ -377,41 +304,13 @@ func TestUnlock_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestUnlock_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          Unlock
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name: "okReply",
-			op: Unlock{
-				Target: Running,
-			},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, Unlock{Target: Running})
 }
 
 func TestPartialLock_MarshalXML(t *testing.T) {
@@ -440,44 +339,28 @@ func TestPartialLock_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			be.NilErr(t, err)
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
+	t.Run("missing select", func(t *testing.T) {
+		_, err := xml.Marshal(PartialLock{})
+		be.Nonzero(t, err)
+	})
 }
 
 func TestPartialLock_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          PartialLock
-		serverReply string
-		shouldError bool
-		lockID      uint32
-	}{
-		{
-			name: "success",
-			op: PartialLock{
-				Select: []string{"/interfaces/interface[name='eth0']"},
-			},
-			serverReply: `<lock-id>1234</lock-id><locked-node>/interfaces/interface[name='eth0']</locked-node>`,
-			shouldError: false,
-			lockID:      1234,
-		},
-	}
+	const path = "/interfaces/interface[name='eth0']"
+	op := PartialLock{Select: []string{path}}
+	s, tr := mockSession(t, "<lock-id>1234</lock-id><locked-node>"+path+"</locked-node>")
+	reply, err := op.Call(t.Context(), s)
+	be.NilErr(t, err)
+	checkRequest(t, tr, op)
+	be.Equal(t, uint32(1234), reply.LockID)
+	be.DeepEqual(t, []string{path}, reply.LockedNodes)
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			session, _ := mockSession(t, tc.serverReply)
-			reply, err := tc.op.Call(t.Context(), session)
-			if tc.shouldError {
-				be.Nonzero(t, err)
-			} else {
-				be.NilErr(t, err)
-				be.Equal(t, tc.lockID, reply.LockID)
-			}
-		})
-	}
+	s, _ = mockSession(t, rpcErrorReply)
+	_, err = op.Call(t.Context(), s)
+	checkRPCError(t, err)
 }
 
 func TestPartialUnlock_MarshalXML(t *testing.T) {
@@ -496,39 +379,17 @@ func TestPartialUnlock_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			be.NilErr(t, err)
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
+	t.Run("missing lock ID", func(t *testing.T) {
+		_, err := xml.Marshal(PartialUnlock{})
+		be.Nonzero(t, err)
+	})
 }
 
 func TestPartialUnlock_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          PartialUnlock
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name: "okReply",
-			op: PartialUnlock{
-				LockID: 1234,
-			},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, PartialUnlock{LockID: 1234})
 }
 
 func TestValidate_MarshalXML(t *testing.T) {
@@ -547,41 +408,13 @@ func TestValidate_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestValidate_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          Validate
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name: "okReply",
-			op: Validate{
-				Source: Running,
-			},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, Validate{Source: Running})
 }
 
 func TestCommit_MarshalXML(t *testing.T) {
@@ -621,42 +454,13 @@ func TestCommit_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestCommit_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          Commit
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name: "okReply",
-			op: Commit{
-				Confirmed:      true,
-				ConfirmTimeout: 200,
-			},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, Commit{Confirmed: true, ConfirmTimeout: 200})
 }
 
 func TestCancelCommit_MarshalXML(t *testing.T) {
@@ -680,39 +484,13 @@ func TestCancelCommit_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestCancelCommit_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          CancelCommit
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name:        "okReply",
-			op:          CancelCommit{},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, CancelCommit{})
 }
 
 func TestDiscardChanges_MarshalXML(t *testing.T) {
@@ -729,37 +507,11 @@ func TestDiscardChanges_MarshalXML(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := xml.Marshal(tt.op)
-			if err != nil {
-				t.Fatalf("failed to marshal: %v", err)
-			}
-			be.Equal(t, tt.expected, string(got))
+			checkOperationXML(t, tt.op, tt.expected)
 		})
 	}
 }
 
 func TestDiscardChanges_Call(t *testing.T) {
-	tests := []struct {
-		name        string
-		op          DiscardChanges
-		serverReply string
-		shouldError bool
-	}{
-		{
-			name:        "okReply",
-			op:          DiscardChanges{},
-			serverReply: `<ok/>`,
-			shouldError: false,
-		},
-	}
-
-	for _, tc := range tests {
-		session, _ := mockSession(t, tc.serverReply)
-		err := tc.op.Call(t.Context(), session)
-		if tc.shouldError {
-			be.Nonzero(t, err)
-		} else {
-			be.NilErr(t, err)
-		}
-	}
+	checkOKCall(t, DiscardChanges{})
 }

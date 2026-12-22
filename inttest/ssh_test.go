@@ -466,9 +466,6 @@ func TestRWCreateSubscription(t *testing.T) {
 }
 
 func TestRWKillSession(t *testing.T) {
-	if os.Getenv("NETCONF_DUT_FLAVOR") == "eos" {
-		t.Skip("cEOS requires a follow-up request to detect session shutdown")
-	}
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		// The target should be disconnected by the server, so it cannot use
@@ -488,6 +485,14 @@ func TestRWKillSession(t *testing.T) {
 		}
 		be.NilErr(t, rpc.KillSession{SessionID: uint(id)}.Call(rpcContext(t), s))
 		ctx := rpcContext(t)
+		// cEOS leaves the SSH channel idle until the next request. Verify that
+		// the target no longer serves RPCs and still require session shutdown.
+		if os.Getenv("NETCONF_DUT_FLAVOR") == "eos" {
+			_, err := (rpc.Get{Filter: rpc.SubtreeFilter("")}).Call(ctx, target)
+			if !errors.Is(err, netconf.ErrClosed) {
+				t.Fatalf("expected session %d to be closed after kill-session, got %v", id, err)
+			}
+		}
 		select {
 		case <-target.Done():
 		case <-ctx.Done():
@@ -545,6 +550,9 @@ func setupCandidate(t *testing.T, capability string) *configFixture {
 	case "srlinux":
 		f.leaf = xml.Name{Space: "urn:nokia.com:srlinux:linux:system-info", Local: "location"}
 		f.wrap = `<system xmlns="urn:nokia.com:srlinux:general:system"><information xmlns="urn:nokia.com:srlinux:linux:system-info">%s</information></system>`
+	case "eos":
+		f.leaf = xml.Name{Space: "http://openconfig.net/yang/system", Local: "hostname"}
+		f.wrap = `<system xmlns="http://openconfig.net/yang/system"><config>%s</config></system>`
 	default:
 		t.Skipf("no datastore fixture for %q", flavor)
 	}

@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"encoding/xml"
+	"errors"
 	"testing"
 
 	"github.com/carlmjohnson/be"
@@ -118,6 +119,17 @@ func TestGetConfig_Call(t *testing.T) {
 	s, _ = mockSession(t, rpcErrorReply)
 	_, err = op.Call(t.Context(), s)
 	checkRPCError(t, err)
+}
+
+func TestGetConfigReply_UnmarshalXMLMalformedReply(t *testing.T) {
+	const malformed = `<rpc-reply><data><interfaces/></data></rpc>`
+	var reply GetConfigReply
+	err := xml.Unmarshal([]byte(malformed), &reply)
+	var syntaxErr *xml.SyntaxError
+	if !errors.As(err, &syntaxErr) {
+		t.Fatalf("expected XML syntax error, got %v", err)
+	}
+	be.Equal(t, 0, len(reply.Config))
 }
 
 func TestEditConfig_MarshalXML(t *testing.T) {

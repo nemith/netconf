@@ -82,6 +82,27 @@ func checkOKCall(t *testing.T, op interface {
 	})
 }
 
+func TestExtantBool_MarshalXML(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ok   ExtantBool
+		want string
+	}{
+		{"false", false, "<rpc-reply></rpc-reply>"},
+		{"true", true, "<rpc-reply><ok></ok></rpc-reply>"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reply := struct {
+				XMLName xml.Name   `xml:"rpc-reply"`
+				OK      ExtantBool `xml:"ok"`
+			}{OK: tc.ok}
+			got, err := xml.Marshal(reply)
+			be.NilErr(t, err)
+			be.Equal(t, tc.want, string(got))
+		})
+	}
+}
+
 func TestUnmarshalOk(t *testing.T) {
 	tt := []struct {
 		name  string

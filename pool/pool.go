@@ -514,6 +514,8 @@ func (s *Session) Call(ctx context.Context, op, reply any) error {
 
 // Do sends one RPC and returns its raw reply. The caller must close the Message
 // before releasing the session. It may use Message.Decode or its own XML parser.
+// As with [netconf.Session.Do], canceling ctx before the reply is fully read
+// or closed ends the session. Release then discards it.
 func (s *Session) Do(ctx context.Context, rpc *netconf.RPC) (*netconf.Message, error) {
 	if err := s.begin(); err != nil {
 		return nil, err

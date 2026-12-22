@@ -2,8 +2,8 @@ package ssh
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"io"
 	"net"
 
 	"golang.org/x/crypto/ssh"
@@ -22,6 +22,8 @@ type Transport struct {
 	// and should close it when the transport is closed.  This is is set to true
 	// when used with `Dial`.
 	managedConn bool
+	// For caller-owned clients, Close must interrupt reads locally.
+	stdout *io.PipeReader
 
 	*framer
 }
@@ -108,35 +110,58 @@ func newTransport(client *ssh.Client, managed bool) (*Transport, error) {
 		return nil, fmt.Errorf("failed to start netconf ssh subsytem: %w", err)
 	}
 
-	return &Transport{
+	t := &Transport{
 		c:           client,
 		managedConn: managed,
 		sess:        sess,
-
-		framer: transport.NewFramer(r, w),
-	}, nil
+	}
+	if !managed {
+		// Session.Close sends SSH_MSG_CHANNEL_CLOSE, but a channel read
+		// waits for the peer to respond. Give the framer a local read end
+		// we can close without taking down the caller's other channels.
+		pr, pw := io.Pipe()
+		go func(src io.Reader) {
+			_, err := io.Copy(pw, src)
+			_ = pw.CloseWithError(err)
+		}(r)
+		t.stdout = pr
+		r = pr
+	}
+	t.framer = transport.NewFramer(r, w)
+	return t, nil
 }
 
-// Close will close the underlying transport.  If the connection was created
-// with Dial then then underlying ssh.Client is closed as well.  If not only
-// the sessions is closed.
+// Abort interrupts local reads without waiting for a blocked SSH write.
+// On a caller-owned client, the channel close may remain pending until the
+// connection recovers or the caller closes it.
+func (t *Transport) Abort() {
+	if t.managedConn {
+		_ = t.c.Close()
+		return
+	}
+	_ = t.stdout.Close()
+	go func() { _ = t.sess.Close() }()
+}
+
+// Close interrupts local reads and closes the NETCONF channel. It closes the
+// underlying SSH client only if the transport was created with [Dial].
+// On a caller-owned client, Close waits for the channel close to be written.
 func (t *Transport) Close() error {
+	// Closing the connection also closes the channel. Don't send a channel
+	// close first: it can wait forever behind a write the peer isn't reading.
+	if t.managedConn {
+		if err := t.c.Close(); err != nil {
+			return fmt.Errorf("failed to close ssh connection: %w", err)
+		}
+		return nil
+	}
+
 	// Close the channel directly. Closing stdin first sends SSH EOF through
 	// CloseWrite, which is not safe to call concurrently with an active write.
 	// SSH permits channel close without a preceding EOF (RFC 4254 section 5.3).
-	var retErr error
-
+	_ = t.stdout.Close()
 	if err := t.sess.Close(); err != nil {
-		retErr = errors.Join(retErr, fmt.Errorf("failed to close ssh channel: %w", err))
+		return fmt.Errorf("failed to close ssh channel: %w", err)
 	}
-
-	// If this is a "managed connection" (i.e one created with Dial) then we are
-	// responsible to close the connection.
-	if t.managedConn {
-		if err := t.c.Close(); err != nil {
-			return errors.Join(retErr, fmt.Errorf("failed to close ssh connection: %w", err))
-		}
-	}
-
-	return retErr
+	return nil
 }

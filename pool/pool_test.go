@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,12 +19,14 @@ import (
 	"nemith.io/netconf/transport"
 )
 
+const poolHello = `<hello xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
+<capabilities><capability>urn:ietf:params:netconf:base:1.0</capability></capabilities>
+<session-id>42</session-id></hello>`
+
 func poolTransport(handler testutil.RequestHandler) *testutil.Transport {
 	return testutil.NewTransport(func(req string) []string {
 		if strings.Contains(req, "<hello") {
-			return []string{`<hello xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
-<capabilities><capability>urn:ietf:params:netconf:base:1.0</capability></capabilities>
-<session-id>42</session-id></hello>`}
+			return []string{poolHello}
 		}
 		if handler != nil {
 			return handler(req)
@@ -176,6 +179,60 @@ func TestPoolReleaseDuringCall(t *testing.T) {
 	})
 }
 
+func TestPoolCancelPartialReply(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		type pipeTransport struct {
+			*transport.Framer
+			net.Conn
+		}
+		client, server := net.Pipe()
+		defer func() { _ = server.Close() }()
+		var opened atomic.Int64
+		p := testPool(t, func(context.Context) (transport.Transport, error) {
+			if opened.Add(1) == 1 {
+				return &pipeTransport{transport.NewFramer(client, client), client}, nil
+			}
+			return poolTransport(nil), nil
+		})
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		called := make(chan error, 1)
+		go func() { called <- p.Call(ctx, "<get/>", nil) }()
+
+		peer := transport.NewFramer(server, server)
+		hello, err := peer.MsgReader()
+		be.NilErr(t, err)
+		be.NilErr(t, hello.Close())
+		_, err = io.WriteString(server, poolHello+"]]>]]>")
+		be.NilErr(t, err)
+		r, err := peer.MsgReader()
+		be.NilErr(t, err)
+		req, err := io.ReadAll(r)
+		be.NilErr(t, err)
+		be.NilErr(t, r.Close())
+		// Omit the frame terminator after delivering the reply envelope.
+		reply := testutil.OKReply(testutil.ExtractMessageID(string(req)))
+		_, err = io.WriteString(server, reply+strings.Repeat(" ", 5000))
+		be.NilErr(t, err)
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+		select {
+		case err := <-called:
+			be.True(t, errors.Is(err, context.Canceled))
+		default:
+			t.Fatal("Call remained blocked after cancellation")
+		}
+
+		// The only slot must be available for a fresh session.
+		ctx, cancelNext := context.WithTimeout(t.Context(), time.Second)
+		defer cancelNext()
+		be.NilErr(t, p.Call(ctx, "<get/>", nil))
+		be.Equal(t, int64(2), opened.Load())
+	})
+}
+
 func TestPoolRawReply(t *testing.T) {
 	p := testPool(t, func(context.Context) (transport.Transport, error) {
 		return poolTransport(nil), nil
@@ -190,6 +247,28 @@ func TestPoolRawReply(t *testing.T) {
 	be.NilErr(t, msg.Close())
 	s.Release()
 	be.NilErr(t, p.Call(t.Context(), "<get/>", nil))
+}
+
+func TestPoolDiscardCanceledReply(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var opened atomic.Int64
+		p := testPool(t, func(context.Context) (transport.Transport, error) {
+			opened.Add(1)
+			return poolTransport(nil), nil
+		})
+		s, err := p.Acquire(t.Context())
+		be.NilErr(t, err)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		msg, err := s.Do(ctx, netconf.NewRPC("<get/>"))
+		be.NilErr(t, err)
+		cancel()
+		be.True(t, errors.Is(msg.Close(), context.Canceled))
+		s.Release()
+
+		be.NilErr(t, p.Call(t.Context(), "<get/>", nil))
+		be.Equal(t, int64(2), opened.Load())
+	})
 }
 
 func TestPoolReplaceSession(t *testing.T) {

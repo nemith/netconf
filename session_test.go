@@ -770,6 +770,22 @@ func BenchmarkInterfaces(b *testing.B) {
 	}
 }
 
+func TestCancelAfterCallKeepsSessionOpen(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr := testutil.NewTransport(echoHandler)
+		defer func() { _ = tr.Close() }()
+		s, err := NewSession(tr, WithLogger(nil))
+		be.NilErr(t, err)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		err = s.Call(ctx, RawXML("<get/>"), nil)
+		cancel()
+		be.NilErr(t, err)
+		synctest.Wait()
+		be.NilErr(t, s.Call(t.Context(), RawXML("<get/>"), nil))
+	})
+}
+
 func TestCallContextCanceled(t *testing.T) {
 	tt := testutil.NewTransport(echoHandler)
 
@@ -1336,6 +1352,182 @@ type pipeTransport struct {
 }
 
 func TestClosePartialReplyDeadline(t *testing.T) {
+	testPartialReplyDeadline(t, (*Session).Close)
+}
+
+func TestCallDisconnectMidReply(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// The peer disconnects without sending the frame terminator.
+		// Both reading and draining the reply encounter unexpected EOF.
+		input := strings.NewReader(testutil.OKReply("1"))
+		tr := &framedInputTransport{transport.NewFramer(input, io.Discard)}
+		s := newSession(tr, WithLogger(nil))
+		go s.sendLoop()
+		result := make(chan error, 1)
+		go func() { result <- s.Call(t.Context(), RawXML("<get/>"), nil) }()
+		synctest.Wait() // Let Call register its request before delivering the reply.
+		go s.recvLoop()
+
+		err := <-result
+		be.True(t, errors.Is(err, io.ErrUnexpectedEOF))
+		be.Equal(t, 1, strings.Count(err.Error(), io.ErrUnexpectedEOF.Error()))
+	})
+}
+
+func TestCallPartialReplyDeadline(t *testing.T) {
+	testPartialReplyDeadline(t, func(s *Session, ctx context.Context) error {
+		return s.Call(ctx, RawXML("<get/>"), nil)
+	})
+}
+
+func TestDoPartialReplyDeadline(t *testing.T) {
+	for _, op := range []string{"Read", "Decode", "Close"} {
+		t.Run(op, func(t *testing.T) {
+			testPartialReplyDeadline(t, func(s *Session, ctx context.Context) error {
+				msg, err := s.Do(ctx, NewRPC(RawXML("<get/>")))
+				if err != nil {
+					t.Errorf("Do failed before delivering the reply: %v", err)
+					return err
+				}
+				switch op {
+				case "Read":
+					_, err := io.ReadAll(msg)
+					_ = msg.Close()
+					return err
+				case "Decode":
+					return msg.Decode(&RPCReply{})
+				default:
+					return msg.Close()
+				}
+			})
+		})
+	}
+}
+
+func TestCancelAfterDoReply(t *testing.T) {
+	for _, op := range []string{"EOF", "Decode", "Close"} {
+		t.Run(op, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				tr := testutil.NewTransport(echoHandler)
+				defer func() { _ = tr.Close() }()
+				s, err := NewSession(tr, WithLogger(nil))
+				be.NilErr(t, err)
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				msg, err := s.Do(ctx, NewRPC(RawXML("<get/>")))
+				be.NilErr(t, err)
+				switch op {
+				case "EOF":
+					_, err = io.ReadAll(msg)
+				case "Decode":
+					err = msg.Decode(&RPCReply{})
+				case "Close":
+					err = msg.Close()
+				}
+				be.NilErr(t, err)
+				cancel()
+				synctest.Wait()
+				be.NilErr(t, msg.Close())
+				be.NilErr(t, s.Call(t.Context(), RawXML("<get/>"), nil))
+			})
+		})
+	}
+}
+
+func TestCancelUnreadReply(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr := testutil.NewTransport(echoHandler)
+		defer func() { _ = tr.Close() }()
+		s, err := NewSession(tr, WithLogger(nil))
+		be.NilErr(t, err)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		msg, err := s.Do(ctx, NewRPC(RawXML("<get/>")))
+		be.NilErr(t, err)
+		defer func() { _ = msg.Close() }()
+
+		// The receive loop is waiting for the first reply to be closed.
+		// Cancellation must release it even if nobody is reading the reply.
+		pending := make(chan error, 1)
+		go func() { pending <- s.Call(t.Context(), RawXML("<get/>"), nil) }()
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+		select {
+		case err := <-pending:
+			be.True(t, errors.Is(err, ErrClosed))
+		default:
+			t.Fatal("pending RPC still blocked after cancellation")
+		}
+		_, err = io.ReadAll(msg)
+		be.True(t, errors.Is(err, context.Canceled))
+		be.True(t, errors.Is(msg.Close(), context.Canceled))
+	})
+}
+
+func TestReadAfterMessageClose(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		readAll bool
+		wantErr error
+	}{
+		{"partial", false, transport.ErrInvalidIO},
+		{"complete", true, io.EOF},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tr := testutil.NewTransport(echoHandler)
+			defer func() { _ = tr.Close() }()
+			s, err := NewSession(tr, WithLogger(nil))
+			be.NilErr(t, err)
+			msg, err := s.Do(t.Context(), NewRPC(RawXML("<get/>")))
+			be.NilErr(t, err)
+
+			buf := make([]byte, 1)
+			if tc.readAll {
+				_, err = io.ReadAll(msg)
+				be.NilErr(t, err)
+				// An empty read must not forget that EOF was reached.
+				_, err = msg.Read(nil)
+			} else {
+				_, err = msg.Read(buf)
+			}
+			be.NilErr(t, err)
+			be.NilErr(t, msg.Close())
+
+			n, err := msg.Read(buf)
+			be.Equal(t, 0, n)
+			be.True(t, errors.Is(err, tc.wantErr))
+		})
+	}
+}
+
+func TestMessageCloseInterruptsRead(t *testing.T) {
+	testPartialReply(t, func(s *Session, _ context.Context) error {
+		msg, err := s.Do(context.Background(), NewRPC(RawXML("<get/>")))
+		if err != nil {
+			return err
+		}
+		read := make(chan error, 1)
+		go func() {
+			_, err := io.ReadAll(msg)
+			read <- err
+		}()
+		synctest.Wait()
+		_ = msg.Close()
+		if err := <-read; err == nil {
+			return errors.New("incomplete reply read successfully")
+		}
+		return nil
+	}, nil)
+}
+
+func testPartialReplyDeadline(t *testing.T, call func(*Session, context.Context) error) {
+	t.Helper()
+	testPartialReply(t, call, context.DeadlineExceeded)
+}
+
+func testPartialReply(t *testing.T, call func(*Session, context.Context) error, wantErr error) {
+	t.Helper()
 	for _, tc := range []struct {
 		name    string
 		chunked bool
@@ -1355,7 +1547,7 @@ func TestClosePartialReplyDeadline(t *testing.T) {
 					peer.Upgrade()
 				}
 
-				// Start an established session to isolate the close exchange.
+				// Start an established session to isolate the RPC exchange.
 				session := newSession(tr, WithLogger(nil))
 				go session.sendLoop()
 				go session.recvLoop()
@@ -1379,7 +1571,19 @@ func TestClosePartialReplyDeadline(t *testing.T) {
 
 				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 				defer cancel()
-				be.True(t, errors.Is(session.Close(ctx), context.DeadlineExceeded))
+				// Unblock the reader even if the call ignores its deadline.
+				defer time.AfterFunc(2*time.Second, func() {
+					t.Error("still waiting for the partial reply after the deadline")
+					_ = server.Close()
+				}).Stop()
+				if err := call(session, ctx); !errors.Is(err, wantErr) {
+					t.Fatalf("got %v, want %v", err, wantErr)
+				}
+				select {
+				case <-session.Done():
+				default:
+					t.Error("session still accepting requests after interrupted reply")
+				}
 			})
 		})
 	}
@@ -1396,6 +1600,94 @@ type closeCountingTransport struct {
 func (tr *closeCountingTransport) Close() error {
 	tr.closes.Add(1)
 	return errors.Join(tr.Transport.Close(), tr.closeErr)
+}
+
+type abortCountingTransport struct {
+	*closeCountingTransport
+	aborts atomic.Int32
+	wait   <-chan struct{}
+}
+
+func (tr *abortCountingTransport) Close() error {
+	if tr.wait != nil {
+		<-tr.wait
+	}
+	return tr.closeCountingTransport.Close()
+}
+
+func (tr *abortCountingTransport) Abort() {
+	tr.aborts.Add(1)
+	_ = tr.Transport.Close()
+}
+
+func TestDeadlineDuringTransportClose(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		tr := &abortCountingTransport{
+			closeCountingTransport: &closeCountingTransport{Transport: testutil.NewTransport(echoHandler)},
+			wait:                   release,
+		}
+		s, err := NewSession(tr, WithLogger(nil))
+		be.NilErr(t, err)
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		// The peer replies to close-session, then the transport close stalls.
+		err = s.Close(ctx)
+		close(release)
+		synctest.Wait()
+		be.True(t, errors.Is(err, context.DeadlineExceeded))
+		be.Equal(t, int32(1), tr.closes.Load())
+		be.Equal(t, int32(0), tr.aborts.Load())
+	})
+}
+
+func TestTransportCleanup(t *testing.T) {
+	for _, stage := range []string{"hello timeout", "cancel reply", "cancel close", "graceful close"} {
+		t.Run(stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				handler := echoHandler
+				if stage == "hello timeout" {
+					handler = nil
+				}
+				closeErr := errors.New("transport close failed")
+				tr := &abortCountingTransport{closeCountingTransport: &closeCountingTransport{
+					Transport: testutil.NewTransport(handler),
+					closeErr:  closeErr,
+				}}
+				s, err := NewSession(tr, WithHelloTimeout(time.Second), WithLogger(nil))
+				if stage == "hello timeout" {
+					be.True(t, errors.Is(err, context.DeadlineExceeded))
+				} else {
+					be.NilErr(t, err)
+				}
+				switch stage {
+				case "cancel reply":
+					ctx, cancel := context.WithCancel(t.Context())
+					msg, err := s.Do(ctx, NewRPC(RawXML("<get/>")))
+					be.NilErr(t, err)
+					cancel()
+					<-s.Done()
+					be.True(t, errors.Is(msg.Close(), context.Canceled))
+					_ = s.Close(t.Context())
+				case "cancel close":
+					ctx, cancel := context.WithCancel(t.Context())
+					cancel()
+					be.True(t, errors.Is(s.Close(ctx), context.Canceled))
+				case "graceful close":
+					be.True(t, errors.Is(s.Close(t.Context()), closeErr))
+				}
+				synctest.Wait()
+				be.True(t, tr.Closed())
+				if stage == "graceful close" {
+					be.Equal(t, int32(1), tr.closes.Load())
+					be.Equal(t, int32(0), tr.aborts.Load())
+				} else {
+					be.Equal(t, int32(0), tr.closes.Load())
+					be.Equal(t, int32(1), tr.aborts.Load())
+				}
+			})
+		})
+	}
 }
 
 func TestCloseTransportOnce(t *testing.T) {

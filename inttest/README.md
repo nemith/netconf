@@ -53,7 +53,7 @@ The runner passes extra arguments to `go test`. By default it runs both suites.
 
 ```sh
 bash inttest/run.sh netopeer2 -run '^TestRO'
-bash inttest/run.sh netopeer2 -run '^TestRW'
+bash inttest/run.sh srlinux -run '^TestRW'
 bash inttest/run.sh netopeer2 -run '^TestRWCommit$/^1[.]1$'
 ```
 
@@ -85,7 +85,7 @@ the caller can still read configuration. On Netopeer2, `TestRWCreateSubscription
 also checks the session ID in a session-start notification.
 
 Configuration tests lock candidate and read the original value from running.
-They use the Netopeer2 test module's `marker` leaf.
+They use the Netopeer2 test module's `marker` leaf or SR Linux's system location.
 Tests that commit a change restore the original value or remove the leaf if it
 was initially absent.
 
@@ -146,7 +146,7 @@ go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest -run '^TestRO'
 | `NETCONF_DUT_SSHUSER` | Required username |
 | `NETCONF_DUT_SSHPASS` | Password; supports SSH password and keyboard-interactive authentication |
 | `NETCONF_DUT_SSHKEYFILE` | Unencrypted private key, used when no password is supplied |
-| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test. `netopeer2` selects the test module's datastore fixture |
+| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test. `netopeer2` and `srlinux` select the corresponding datastore fixture |
 | `NETCONF_DUT_READY_TIMEOUT` | Positive Go duration; default 5m directly, 10m for lab boot |
 | `NETCONF_DUT_RPC_TIMEOUT` | Positive Go duration; default 30s for connection, RPC, and cleanup |
 | `NETCONF_DUT_DEBUG` | `1` logs NETCONF wire traffic |

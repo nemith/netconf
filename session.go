@@ -150,9 +150,10 @@ type Session struct {
 	// closeOnce ensures Close() logic only runs once
 	closeOnce sync.Once
 
-	// closeTransport closes the transport once and caches its error across all
-	// cleanup paths, independently of the graceful close exchange.
-	closeTransport func() error
+	// Transport cleanup runs once, independently of the graceful close exchange.
+	trOnce sync.Once
+	trErr  error
+	trDone chan struct{}
 
 	notifHandler NotifHandler
 	notifCtx     context.Context
@@ -175,18 +176,18 @@ func newSession(transport transport.Transport, opts ...SessionOption) *Session {
 	notifCtx, notifCancel := context.WithCancel(context.Background())
 
 	s := &Session{
-		tr:             transport,
-		closeTransport: sync.OnceValue(transport.Close),
-		clientCaps:     NewCapabilitySet(cfg.clientCaps...),
-		reqs:           make(map[string]*pendingResp),
-		outQ:           make(chan *writeReq),
-		closing:        make(chan struct{}),
-		sendDone:       make(chan struct{}),
-		notifHandler:   cfg.notifHandler,
-		notifCtx:       notifCtx,
-		notifCancel:    notifCancel,
-		logger:         cfg.logger,
-		helloTimeout:   cfg.helloTimeout,
+		tr:           transport,
+		trDone:       make(chan struct{}),
+		clientCaps:   NewCapabilitySet(cfg.clientCaps...),
+		reqs:         make(map[string]*pendingResp),
+		outQ:         make(chan *writeReq),
+		closing:      make(chan struct{}),
+		sendDone:     make(chan struct{}),
+		notifHandler: cfg.notifHandler,
+		notifCtx:     notifCtx,
+		notifCancel:  notifCancel,
+		logger:       cfg.logger,
+		helloTimeout: cfg.helloTimeout,
 	}
 	s.shutdown = sync.OnceFunc(func() {
 		close(s.closing)
@@ -221,7 +222,7 @@ func NewSessionContext(ctx context.Context, transport transport.Transport, opts 
 		err = ctx.Err()
 	}
 	if err != nil {
-		if closeErr := s.closeTransport(); closeErr != nil {
+		if closeErr := s.closeTransport(ctx); closeErr != nil {
 			s.logger.Warn("failed to close transport after handshake error", "error", closeErr)
 		}
 		return nil, err
@@ -241,9 +242,7 @@ func (s *Session) Done() <-chan struct{} {
 func (s *Session) handshake(ctx context.Context) error {
 	// If context times out or is cancelled, close the transport to unblock
 	// any pending read/write operations.
-	stop := context.AfterFunc(ctx, func() {
-		_ = s.closeTransport()
-	})
+	stop := context.AfterFunc(ctx, s.abortTransport)
 	defer stop()
 
 	clientMsg := Hello{
@@ -365,15 +364,135 @@ type msgReader struct {
 
 	done chan struct{}
 	once sync.Once
+
+	mu       sync.Mutex // serializes reads and the final drain
+	closeErr error
+	eof      bool // the caller has read the complete message
+
+	// Only RPC replies have a request context and a session to abort.
+	session *Session
+	ctx     context.Context
+	stop    func() bool
+}
+
+func (s *Session) finishTransportClose() {
+	s.trErr = s.tr.Close()
+	close(s.trDone)
+}
+
+func (s *Session) startTransportClose() {
+	s.trOnce.Do(func() { go s.finishTransportClose() })
+}
+
+func (s *Session) abortTransport() {
+	s.trOnce.Do(func() {
+		if tr, ok := s.tr.(interface{ Abort() }); ok {
+			tr.Abort()
+			close(s.trDone)
+			return
+		}
+		s.finishTransportClose()
+	})
+}
+
+// closeTransport returns any available cleanup error. The caller reports
+// cancellation separately, even if cleanup also failed.
+func (s *Session) closeTransport(ctx context.Context) error {
+	if ctx.Err() != nil {
+		// Cancellation may win before the AfterFunc callback runs.
+		s.abortTransport()
+	} else {
+		// If cancellation interrupts a graceful close already in progress,
+		// let that close finish without starting a second one.
+		s.startTransportClose()
+		select {
+		case <-s.trDone:
+			return s.trErr
+		case <-ctx.Done():
+		}
+	}
+	select {
+	case <-s.trDone:
+		return s.trErr
+	default:
+		return nil
+	}
+}
+
+func (s *Session) abort() {
+	s.shutdown()
+	s.abortTransport()
+}
+
+func (r *msgReader) watch(ctx context.Context, s *Session) {
+	r.session = s
+	if ctx.Done() == nil {
+		return
+	}
+	// The callback can run immediately. Publish stop before it can drain
+	// the reader and release the receive loop.
+	r.mu.Lock()
+	r.ctx = ctx
+	r.stop = context.AfterFunc(ctx, func() {
+		s.abort()
+		_ = r.Close()
+	})
+	r.mu.Unlock()
+}
+
+func (r *msgReader) Read(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Reader == nil {
+		if r.closeErr != nil {
+			return 0, r.closeErr
+		}
+		if r.eof {
+			return 0, io.EOF
+		}
+		// EOF here would make a partially read message look complete.
+		return 0, transport.ErrInvalidIO
+	}
+	n, err := r.Reader.Read(p)
+	if r.stop != nil {
+		if err == io.EOF && r.stop() {
+			r.stop = nil
+			r.ctx = nil
+		} else if ctxErr := r.ctx.Err(); ctxErr != nil {
+			return n, ctxErr
+		}
+	}
+	if err == io.EOF {
+		r.eof = true
+	}
+	return n, err
 }
 
 func (r *msgReader) Close() error {
-	var err error
 	r.once.Do(func() {
-		err = r.closer.Close()
+		if !r.mu.TryLock() {
+			// A blocked Read owns the framer. Interrupt the transport
+			// before waiting for exclusive access to drain it.
+			if r.session != nil {
+				r.session.abort()
+			}
+			r.mu.Lock()
+		}
+		defer r.mu.Unlock()
+		r.closeErr = r.closer.Close()
+		if r.stop != nil && !r.stop() {
+			// Cancellation won, but the callback may not yet have marked
+			// the session unusable. Do so before returning it to a pool.
+			r.session.shutdown()
+			r.closeErr = r.ctx.Err()
+		}
+		r.Reader = nil
+		r.session = nil
+		r.ctx = nil
+		r.stop = nil
 		close(r.done)
 	})
-	return err
+	return r.closeErr
 }
 
 // queueSend queues a message for writing and waits for completion.
@@ -493,7 +612,7 @@ func (s *Session) recvLoop() {
 	}
 	s.mu.Unlock()
 
-	_ = s.closeTransport()
+	s.startTransportClose()
 }
 
 func getMessageID(attrs []xml.Attr) string {
@@ -701,7 +820,11 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 	return rpc
 }
 
-// Do will send the given rpc message and wait for the response message.
+// Do sends rpc and returns the reply as a stream. Call [Message.Close] when
+// you're done reading. [Message.Decode] closes the message for you.
+//
+// Keep ctx active until you finish reading or close the reply. Canceling
+// it before then closes the entire session, including other pending RPCs.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	rpc = s.Prepare(rpc)
 	ch := make(chan *Message)
@@ -739,6 +862,7 @@ func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 		if !ok {
 			return nil, ErrClosed
 		}
+		resp.reader.watch(ctx, s)
 		return resp, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -757,20 +881,28 @@ func (s *Session) Exec(ctx context.Context, op any, reply any) error {
 // Call sends an RPC with op as its body, checks the reply for NETCONF errors,
 // and decodes it into reply. A non-nil reply must be a pointer representing the
 // full <rpc-reply> structure. If reply is nil, Call still checks for errors.
-// Call consumes and closes the reply before returning.
+// Call consumes and closes the reply before returning. If ctx is canceled
+// while reading the reply body, Call closes the session to interrupt the read.
 func (s *Session) Call(ctx context.Context, op any, reply any) error {
 	rpc := NewRPC(op)
 	msg, err := s.Do(ctx, rpc)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		_ = msg.Close()
-	}()
-
 	raw, err := io.ReadAll(msg)
 	if err != nil {
-		return fmt.Errorf("failed to read reply: %w", err)
+		err = fmt.Errorf("failed to read reply: %w", err)
+	}
+	if closeErr := msg.Close(); closeErr != nil {
+		if errors.Is(closeErr, ctx.Err()) {
+			return ctx.Err()
+		}
+		if !errors.Is(err, closeErr) {
+			err = errors.Join(err, fmt.Errorf("failed to close reply: %w", closeErr))
+		}
+	}
+	if err != nil {
+		return err
 	}
 
 	var rpcReply RPCReply
@@ -801,9 +933,7 @@ func (s *Session) Close(ctx context.Context) error {
 	s.closeOnce.Do(func() {
 		// Draining the close reply can block on transport I/O. Close the
 		// transport on cancellation so the context also bounds that drain.
-		stop := context.AfterFunc(ctx, func() {
-			_ = s.closeTransport()
-		})
+		stop := context.AfterFunc(ctx, s.abortTransport)
 		defer stop()
 
 		// Cancel notification context to signal handlers to stop
@@ -830,7 +960,7 @@ func (s *Session) Close(ctx context.Context) error {
 		}
 
 		// Close the connection and ignore errors if the remote side hung up first.
-		if err := s.closeTransport(); err != nil &&
+		if err := s.closeTransport(ctx); err != nil &&
 			!errors.Is(err, net.ErrClosed) &&
 			!errors.Is(err, io.EOF) &&
 			!errors.Is(err, syscall.EPIPE) {

@@ -15,12 +15,17 @@ import (
 
 	"github.com/carlmjohnson/be"
 	"golang.org/x/crypto/ssh"
+	"nemith.io/netconf"
+	"nemith.io/netconf/pool"
+	"nemith.io/netconf/testutil"
+	"nemith.io/netconf/transport"
 )
 
 type testServer struct {
 	t               *testing.T // Add this field
 	listener        net.Listener
 	config          *ssh.ServerConfig
+	wrapConn        func(net.Conn) net.Conn
 	errCh           chan error
 	RejectSubsystem bool
 }
@@ -66,6 +71,9 @@ func (s *testServer) Serve(handler func(ssh.Channel) error) {
 			return
 		}
 
+		if s.wrapConn != nil {
+			conn = s.wrapConn(conn)
+		}
 		_, chans, reqs, err := ssh.NewServerConn(conn, s.config)
 		if err != nil {
 			s.errCh <- fmt.Errorf("handshake: %w", err)
@@ -309,6 +317,287 @@ func TestTransport_NewTransport_SubsystemFails(t *testing.T) {
 
 	_, _, err = client.SendRequest("keepalive@openssh.com", true, nil)
 	be.NilErr(t, err)
+}
+
+// Stall the SSH close acknowledgement itself. Pausing just the NETCONF
+// handler would still let the SSH multiplexer answer channel close.
+type stalledConn struct {
+	net.Conn
+	stall, resume <-chan struct{}
+}
+
+func (c stalledConn) Write(p []byte) (int, error) {
+	select {
+	case <-c.stall:
+		<-c.resume
+	default:
+	}
+	return c.Conn.Write(p)
+}
+
+func TestStalledReply(t *testing.T) {
+	for _, tc := range []struct {
+		owner, stage string
+	}{
+		{"shared", "hello"},
+		{"shared", "Call"},
+		{"shared", "Close"},
+		{"managed", "Call"},
+	} {
+		t.Run(tc.owner+"/"+tc.stage, func(t *testing.T) {
+			t.Parallel()
+			stall, resume := make(chan struct{}), make(chan struct{})
+			unblock := sync.OnceFunc(func() { close(resume) })
+			srv := newTestServer(t)
+			srv.wrapConn = func(c net.Conn) net.Conn { return stalledConn{c, stall, resume} }
+			srv.Serve(func(ch ssh.Channel) error {
+				peer := transport.NewFramer(ch, ch)
+				r, err := peer.MsgReader()
+				if err != nil {
+					return err
+				}
+				if err := r.Close(); err != nil {
+					return err
+				}
+				if tc.stage != "hello" {
+					const hello = `<hello xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
+<capabilities><capability>urn:ietf:params:netconf:base:1.0</capability></capabilities>
+<session-id>42</session-id></hello>]]>]]>`
+					if _, err := io.WriteString(ch, hello); err != nil {
+						return err
+					}
+					r, err := peer.MsgReader()
+					if err != nil {
+						return err
+					}
+					req, err := io.ReadAll(r)
+					if err := errors.Join(err, r.Close()); err != nil {
+						return err
+					}
+					// Deliver the envelope but withhold the frame terminator.
+					reply := testutil.OKReply(testutil.ExtractMessageID(string(req)))
+					if _, err := io.WriteString(ch, reply+strings.Repeat(" ", 5000)); err != nil {
+						return err
+					}
+				}
+				close(stall)
+				return nil
+			})
+
+			cfg := &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+			var tr *Transport
+			var err error
+			if tc.owner == "managed" {
+				tr, err = Dial(t.Context(), "tcp", srv.Addr(), cfg)
+			} else {
+				client, dialErr := ssh.Dial("tcp", srv.Addr(), cfg)
+				be.NilErr(t, dialErr)
+				tr, err = NewTransport(client)
+			}
+			be.NilErr(t, err)
+			defer func() {
+				unblock()
+				_ = tr.c.Close()
+				be.NilErr(t, srv.Wait(t))
+			}()
+			const timeout = 250 * time.Millisecond
+			defer time.AfterFunc(2*time.Second, func() {
+				t.Error("timed out waiting for local read to unblock")
+				unblock()
+			}).Stop()
+			s, err := netconf.NewSession(tr, netconf.WithHelloTimeout(timeout), netconf.WithLogger(nil))
+			if tc.stage != "hello" {
+				be.NilErr(t, err)
+				ctx, cancel := context.WithTimeout(t.Context(), timeout)
+				defer cancel()
+				if tc.stage == "Call" {
+					err = s.Call(ctx, netconf.RawXML("<get/>"), nil)
+				} else {
+					err = s.Close(ctx)
+				}
+				select {
+				case <-s.Done():
+				default:
+					t.Fatal("session did not shut down during the partial reply")
+				}
+			}
+			be.True(t, errors.Is(err, context.DeadlineExceeded))
+			if tc.owner == "shared" {
+				// The caller's client must still support other requests.
+				unblock()
+				_, _, err = tr.c.SendRequest("keepalive@netconf.test", true, nil)
+				be.NilErr(t, err)
+			}
+		})
+	}
+}
+
+// blockedWriteConn acts like a peer that stopped reading: once stalled, writes
+// block until the connection is closed.
+type blockedWriteConn struct {
+	net.Conn
+	stall   <-chan struct{}
+	blocked chan struct{}
+	closed  chan struct{}
+	once    sync.Once
+}
+
+func (c *blockedWriteConn) Write(p []byte) (int, error) {
+	select {
+	case <-c.stall:
+		select {
+		case c.blocked <- struct{}{}:
+		default:
+		}
+		<-c.closed
+		return 0, net.ErrClosed
+	default:
+		return c.Conn.Write(p)
+	}
+}
+
+func (c *blockedWriteConn) Close() error {
+	c.once.Do(func() { close(c.closed) })
+	return c.Conn.Close()
+}
+
+func TestManagedCloseInterruptsBlockedWrite(t *testing.T) {
+	srv := newTestServer(t)
+	srv.Serve(func(ch ssh.Channel) error {
+		_, _ = io.Copy(io.Discard, ch)
+		return nil
+	})
+
+	raw, err := net.Dial("tcp", srv.Addr())
+	be.NilErr(t, err)
+	stall := make(chan struct{})
+	conn := &blockedWriteConn{
+		Conn:    raw,
+		stall:   stall,
+		blocked: make(chan struct{}, 1),
+		closed:  make(chan struct{}),
+	}
+	defer func() { _ = conn.Close() }()
+	cfg := &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+	sshConn, chans, reqs, err := ssh.NewClientConn(conn, srv.Addr(), cfg)
+	be.NilErr(t, err)
+	tr, err := newTransport(ssh.NewClient(sshConn, chans, reqs), true)
+	be.NilErr(t, err)
+
+	r, err := tr.MsgReader()
+	be.NilErr(t, err)
+	w, err := tr.MsgWriter()
+	be.NilErr(t, err)
+	close(stall)
+	done := make(chan string, 3)
+	go func() {
+		_, _ = io.ReadAll(r)
+		done <- "read"
+	}()
+	go func() {
+		_, _ = io.WriteString(w, strings.Repeat("x", 64*1024))
+		done <- "write"
+	}()
+
+	timeout := time.After(2 * time.Second)
+	select {
+	case <-conn.blocked:
+	case <-timeout:
+		t.Fatal("write did not reach the stalled connection")
+	}
+	go func() {
+		_ = tr.Close()
+		done <- "close"
+	}()
+	finished := make(map[string]struct{})
+	for range cap(done) {
+		select {
+		case op := <-done:
+			finished[op] = struct{}{}
+		case <-timeout:
+			t.Fatalf("still blocked after Close; finished: %v", finished)
+		}
+	}
+	be.NilErr(t, srv.Wait(t))
+}
+
+func TestSharedBlockedWriteReleasesPool(t *testing.T) {
+	const hello = `<hello xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
+<capabilities><capability>urn:ietf:params:netconf:base:1.0</capability></capabilities>
+<session-id>42</session-id></hello>`
+	srv := newTestServer(t)
+	srv.Serve(func(ch ssh.Channel) error {
+		if _, err := io.WriteString(ch, hello+"]]>]]>"); err != nil {
+			return err
+		}
+		_, _ = io.Copy(io.Discard, ch)
+		return nil
+	})
+
+	raw, err := net.Dial("tcp", srv.Addr())
+	be.NilErr(t, err)
+	stall := make(chan struct{})
+	conn := &blockedWriteConn{
+		Conn:    raw,
+		stall:   stall,
+		blocked: make(chan struct{}, 1),
+		closed:  make(chan struct{}),
+	}
+	defer func() { _ = conn.Close() }()
+	cfg := &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+	sshConn, chans, reqs, err := ssh.NewClientConn(conn, srv.Addr(), cfg)
+	be.NilErr(t, err)
+	client := ssh.NewClient(sshConn, chans, reqs)
+
+	opened := 0
+	p := pool.New(func(context.Context) (transport.Transport, error) {
+		opened++
+		if opened == 1 {
+			return NewTransport(client)
+		}
+		return testutil.NewTransport(func(req string) []string {
+			if strings.Contains(req, "<hello") {
+				return []string{hello}
+			}
+			return []string{testutil.OKReply(testutil.ExtractMessageID(req))}
+		}), nil
+	}, pool.WithSessionOptions(netconf.WithLogger(nil)))
+	s, err := p.Acquire(t.Context())
+	be.NilErr(t, err)
+	s.Release()
+
+	close(stall)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	result := make(chan error, 1)
+	go func() {
+		result <- p.Call(ctx, netconf.RawXML("<x>"+strings.Repeat("x", 64*1024)+"</x>"), nil)
+	}()
+	select {
+	case <-conn.blocked:
+	case <-ctx.Done():
+		t.Fatal("write did not reach the stalled connection")
+	}
+	<-ctx.Done()
+	// Pool.Call releases the session before returning. Neither step should
+	// wait for the SSH channel close on the stalled connection.
+	select {
+	case err := <-result:
+		be.True(t, errors.Is(err, context.DeadlineExceeded))
+	case <-time.After(150 * time.Millisecond):
+		t.Fatal("Pool.Call waited for SSH cleanup after its deadline")
+	}
+
+	// The shared connection is still open and its write is still blocked.
+	ctx, cancelNext := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancelNext()
+	be.NilErr(t, p.Call(ctx, netconf.RawXML("<get/>"), nil))
+	be.NilErr(t, p.Close(ctx))
+	select {
+	case <-conn.closed:
+		t.Fatal("closing the transport closed the caller's connection")
+	default:
+	}
 }
 
 func TestTransport_MultipleMessages(t *testing.T) {

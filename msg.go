@@ -212,18 +212,13 @@ type Hello struct {
 	Capabilities []string `xml:"capabilities>capability"`
 }
 
-// Message represents a generic NETCONF stream message.  This could either be a
-// response to a rpc invokcation (with the envelope og <rpc-reply>) or a
-// notification message (with a envelope of <notification>).
-//
-// Messages MUST BE closed (with a call to Close(), or callind Decode() with
-// will close for you) when no longer needed to release the session to process
-// new messages.
+// Message is a streaming RPC reply or notification. Call [Message.Close]
+// or [Message.Decode] to let the session process the next message.
 type Message struct {
 	// Additional XML attributes from the envelope (rpc-reply or notification)
 	Attributes []xml.Attr // Any other attributes on the envelope
 
-	reader    io.ReadCloser
+	reader    *msgReader
 	messageID *string // cached message-id attribute
 }
 
@@ -253,6 +248,9 @@ func (d *Message) Read(p []byte) (n int, err error) {
 	return d.reader.Read(p)
 }
 
+// Close discards any unread data. For RPC replies, Close can interrupt a
+// concurrent Read by closing the session. Reading a message that was closed
+// before its end returns an error. Close is safe to call repeatedly.
 func (d *Message) Close() error {
 	if d.reader == nil {
 		return nil
@@ -264,7 +262,10 @@ func (d *Message) Close() error {
 // the message releasing the session to process new messages.
 func (d *Message) Decode(v any) (err error) {
 	defer func() {
-		err = errors.Join(err, d.Close())
+		// A canceled read and the final drain can report the same error.
+		if closeErr := d.Close(); closeErr != nil && !errors.Is(err, closeErr) {
+			err = errors.Join(err, closeErr)
+		}
 	}()
 
 	if err := xml.NewDecoder(d).Decode(v); err != nil {

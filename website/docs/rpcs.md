@@ -70,6 +70,11 @@ Use `Do` to process a reply as a stream or bring your own XML parser.
 the full reply envelope and lets you use `encoding/xml` or another parser.
 Close every message so the session can process subsequent messages.
 
+**Keep the context active until you read the reply to EOF or close the message.**
+If you cancel it or the deadline expires before then, the client closes the
+entire NETCONF session. Other RPCs on that session can fail too. If a helper
+returns a message for its caller to read, let the caller manage the context.
+
 ```go
 msg, err := s.Do(ctx, netconf.NewRPC("<get/>"))
 if err != nil {

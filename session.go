@@ -918,7 +918,7 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 // [xml.Decoder] and [Message.Decode]. If you don't trust the server to send a
 // reasonable amount, you have to do three things:
 //
-//   - Limit how much you read, for example with [io.LimitedReader].
+//   - Limit how much you read, for example with [io.LimitReader].
 //   - Give ctx a deadline. Without one, a server that never ends its reply can
 //     block Read, Decode and Close forever.
 //   - Cancel ctx before closing a reply you've given up on. Close alone reads
@@ -935,19 +935,15 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 //	}
 //	defer msg.Close()
 //
-//	body := &io.LimitedReader{R: msg, N: maxSize + 1}
-//	err = xml.NewDecoder(body).Decode(&reply)
-//
-//	// Decode can stop before the end of the message. Read the rest here
-//	// because Close would do so without a limit.
-//	if _, readErr := io.Copy(io.Discard, body); err == nil {
-//		err = readErr
+//	data, err := io.ReadAll(io.LimitReader(msg, maxSize+1))
+//	if err != nil {
+//		return err
 //	}
-//	if body.N == 0 {
+//	if len(data) > maxSize {
 //		cancel() // Closes the session instead of reading the rest.
 //		return netconf.ErrMessageTooLarge
 //	}
-//	return err
+//	return xml.Unmarshal(data, &reply)
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	rpc = s.Prepare(rpc)
 	ch := make(chan *Message)

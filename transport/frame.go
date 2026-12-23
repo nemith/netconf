@@ -348,8 +348,9 @@ func (r *chunkedReader) Close() error {
 }
 
 type chunkedWriter struct {
-	f *Framer
-	w *bufio.Writer
+	f     *Framer
+	w     *bufio.Writer
+	wrote bool
 }
 
 func (w *chunkedWriter) Write(p []byte) (int, error) {
@@ -357,6 +358,7 @@ func (w *chunkedWriter) Write(p []byte) (int, error) {
 		return 0, ErrInvalidIO
 	}
 
+	w.wrote = w.wrote || len(p) > 0
 	totalWritten := 0
 	for len(p) > 0 {
 		chunkSize := min(len(p), maxChunkSize)
@@ -394,6 +396,11 @@ func (w *chunkedWriter) Close() error {
 		w.w = nil
 		w.f.closeWriter()
 	}()
+
+	// An empty message isn't valid, so don't send one.
+	if !w.wrote {
+		return nil
+	}
 
 	// write the end-of-chunks marker
 	if _, err := w.w.Write(endOfChunks); err != nil {
@@ -562,8 +569,9 @@ func (r *markedReader) Close() error {
 }
 
 type markedWriter struct {
-	f *Framer
-	w *bufio.Writer
+	f     *Framer
+	w     *bufio.Writer
+	wrote bool
 }
 
 func (w *markedWriter) Write(p []byte) (int, error) {
@@ -571,6 +579,7 @@ func (w *markedWriter) Write(p []byte) (int, error) {
 		return 0, ErrInvalidIO
 	}
 
+	w.wrote = w.wrote || len(p) > 0
 	return w.w.Write(p)
 }
 
@@ -582,6 +591,11 @@ func (w *markedWriter) Close() error {
 		w.w = nil
 		w.f.closeWriter()
 	}()
+
+	// An empty message isn't valid, so don't send one.
+	if !w.wrote {
+		return nil
+	}
 
 	if _, err := w.w.Write(endOfMsg); err != nil {
 		return err

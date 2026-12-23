@@ -568,13 +568,7 @@ func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) 
 		case err := <-done:
 			return err
 		case <-s.closing:
-			// A failed write closes the session. Report why it failed.
-			select {
-			case err := <-done:
-				return err
-			default:
-				return ErrClosed
-			}
+			return ErrClosed
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -586,38 +580,20 @@ func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) 
 	}
 }
 
-// lazyWriter opens a message on the first write.
-type lazyWriter struct {
-	tr transport.Transport
-	w  io.WriteCloser // nil until the message is open
-}
-
-func (l *lazyWriter) Write(p []byte) (int, error) {
-	if l.w == nil {
-		w, err := l.tr.MsgWriter()
-		if err != nil {
-			return 0, fmt.Errorf("failed to get message writer: %w", err)
+// sendMsg writes a message to the transport. Only one write is allowed at a time.
+// This method assumes it has exclusive access to MsgWriter().
+func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) {
+	w, err := s.tr.MsgWriter()
+	if err != nil {
+		return fmt.Errorf("failed to get message writer: %w", err)
+	}
+	defer func() {
+		if closeErr := w.Close(); closeErr != nil && err == nil {
+			err = fmt.Errorf("failed to flush message: %w", closeErr)
 		}
-		l.w = w
-	}
-	return l.w.Write(p)
-}
+	}()
 
-// sendMsg writes a message to the transport and reports the result to req.
-// It assumes it has exclusive access to MsgWriter().
-func (s *Session) sendMsg(req *writeReq) {
-	w := &lazyWriter{tr: s.tr}
-	err := req.writeFn(w)
-	if err == nil && w.w != nil {
-		if err = w.w.Close(); err != nil {
-			err = fmt.Errorf("failed to flush message: %w", err)
-		}
-	}
-	req.done <- err
-	if err != nil && w.w != nil {
-		// Closing the writer would mark a partial message as complete.
-		s.abort()
-	}
+	return marshal(w)
 }
 
 // sendLoop processes the outbound write queue, ensuring only one message
@@ -646,7 +622,7 @@ func (s *Session) sendLoop() {
 		}
 
 		// Send the message and report result
-		s.sendMsg(outMsg)
+		outMsg.done <- s.sendMsg(outMsg.writeFn)
 	}
 }
 

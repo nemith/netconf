@@ -142,7 +142,7 @@ func (w failingWriter) Write([]byte) (int, error) { return 0, w.err }
 func TestFramerWriteFailure(t *testing.T) {
 	wantErr := errors.New("write failed")
 	for _, chunked := range []bool{false, true} {
-		for _, size := range []int{0, 20, 8192} {
+		for _, size := range []int{1, 20, 8192} {
 			t.Run(fmt.Sprintf("chunked=%t/bytes=%d", chunked, size), func(t *testing.T) {
 				f := NewFramer(nil, failingWriter{wantErr})
 				if chunked {
@@ -177,9 +177,8 @@ func FuzzFramerRoundTrip(f *testing.F) {
 	f.Add([]byte("x]]x]]>x"), uint16(3), uint16(2), uint16(4), false)
 	f.Add(bytes.Repeat([]byte("x"), 8192), uint16(4096), uint16(4095), uint16(4097), false)
 	f.Add([]byte("\x00]]>]]>\xff"), uint16(1), uint16(1), uint16(3), true)
-	f.Add([]byte{}, uint16(4), uint16(4), uint16(0), true)
 	f.Fuzz(func(t *testing.T, payload []byte, writeSize, readSize, skip uint16, chunked bool) {
-		if len(payload) > 64*1024 {
+		if len(payload) == 0 || len(payload) > 64*1024 {
 			t.Skip()
 		}
 		if !chunked {
@@ -1024,6 +1023,38 @@ func BenchmarkMarkedReadByte(b *testing.B) {
 					b.Fatalf("read %d bytes, want %d", n, bm.size)
 				}
 			}
+		})
+	}
+}
+
+func TestWriterCloseWithoutWrite(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		chunked bool
+		want    string
+	}{
+		{name: "end of message", want: "foo]]>]]>"},
+		{name: "chunked", chunked: true, want: "\n#3\nfoo\n##\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			f := NewFramer(nil, &out)
+			if tc.chunked {
+				f.Upgrade()
+			}
+
+			w, err := f.MsgWriter()
+			be.NilErr(t, err)
+			be.NilErr(t, w.Close())
+			be.Equal(t, "", out.String())
+
+			// The writer has been released for the next message.
+			w, err = f.MsgWriter()
+			be.NilErr(t, err)
+			_, err = io.WriteString(w, "foo")
+			be.NilErr(t, err)
+			be.NilErr(t, w.Close())
+			be.Equal(t, tc.want, out.String())
 		})
 	}
 }

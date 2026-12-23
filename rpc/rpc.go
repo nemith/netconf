@@ -3,8 +3,6 @@ package rpc
 import (
 	"context"
 	"encoding/xml"
-	"errors"
-	"fmt"
 
 	"nemith.io/netconf"
 )
@@ -78,30 +76,12 @@ func (rpc Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, erro
 	return rpc.Call(ctx, session)
 }
 
-// Call retrieves device configuration and state as XML. The result is empty if
-// nothing matched the filter.
+// Call retrieves device configuration and state as XML.
 func (rpc Get) Call(ctx context.Context, session Caller) ([]byte, error) {
-	data, err := callData(ctx, session, rpc)
-	if err != nil {
-		return nil, fmt.Errorf("get: %w", err)
-	}
-	return data, nil
-}
-
-// callData sends op and returns the contents of the <data> element, which a
-// server has to send even when it is empty.
-func callData(ctx context.Context, session Caller, op any) ([]byte, error) {
-	var resp struct {
-		netconf.RPCReply
-		Data *struct {
-			XML []byte `xml:",innerxml"`
-		} `xml:"data"`
-	}
-	if err := session.Call(ctx, op, &resp); err != nil {
+	var resp GetReply
+	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err
 	}
-	if resp.Data == nil {
-		return nil, errors.New("operation failed, <data> not received")
-	}
+
 	return resp.Data.XML, nil
 }

@@ -94,14 +94,14 @@ func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte
 	return rpc.Call(ctx, session)
 }
 
-// Call retrieves configuration from the source datastore as XML. The result is
-// empty if the datastore is empty or nothing matched the filter.
+// Call retrieves configuration from the source datastore as XML.
 func (rpc GetConfig) Call(ctx context.Context, session Caller) ([]byte, error) {
-	data, err := callData(ctx, session, rpc)
-	if err != nil {
-		return nil, fmt.Errorf("get-config: %w", err)
+	var reply GetConfigReply
+	if err := session.Call(ctx, rpc, &reply); err != nil {
+		return nil, err
 	}
-	return data, nil
+
+	return reply.Config, nil
 }
 
 type GetConfigReply struct {

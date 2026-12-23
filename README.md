@@ -35,19 +35,25 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 	"nemith.io/netconf"
 	"nemith.io/netconf/rpc"
 	ncssh "nemith.io/netconf/transport/ssh"
 )
 
 func main() {
+	hostKeyCallback, err := knownhosts.New("/path/to/known_hosts")
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	// Configure SSH client
 	config := &ssh.ClientConfig{
 		User: "admin",
 		Auth: []ssh.AuthMethod{
 			ssh.Password("secret"),
 		},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(), // Don't use in production
+		HostKeyCallback: hostKeyCallback,
 	}
 
 	// Connect with timeout
@@ -89,16 +95,22 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 	"nemith.io/netconf"
 	"nemith.io/netconf/rpc"
 	ncssh "nemith.io/netconf/transport/ssh"
 )
 
 func main() {
+	hostKeyCallback, err := knownhosts.New("/path/to/known_hosts")
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	config := &ssh.ClientConfig{
 		User:            "admin",
 		Auth:            []ssh.AuthMethod{ssh.Password("secret")},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: hostKeyCallback,
 	}
 
 	ctx := context.Background()

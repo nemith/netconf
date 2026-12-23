@@ -65,11 +65,16 @@ func Example_pool() {
 }
 
 func Example_ssh() {
+	hostKeyCallback, err := knownhosts.New("/path/to/known_hosts")
+	if err != nil {
+		panic(err)
+	}
 	config := &ssh.ClientConfig{
 		User: "admin",
 		Auth: []ssh.AuthMethod{
 			ssh.Password("secret"),
 		},
+		HostKeyCallback: hostKeyCallback,
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

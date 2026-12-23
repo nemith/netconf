@@ -43,9 +43,8 @@ func Example_tls() {
 
 	// tls transport configuration
 	config := tls.Config{
-		InsecureSkipVerify: true,
-		RootCAs:            caCertPool,
-		Certificates:       []tls.Certificate{cert},
+		RootCAs:      caCertPool,
+		Certificates: []tls.Certificate{cert},
 	}
 
 	// Add a connection establish timeout of 5 seconds.  You can also accomplish

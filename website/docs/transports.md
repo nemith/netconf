@@ -119,9 +119,9 @@ func dialTLS(ctx context.Context, addr string, config *tls.Config) (*netconf.Ses
 }
 ```
 
-Pass a device address such as `router.example.com:6513`. Configure
-`tls.Config.ServerName` for server identity verification, `RootCAs` for the trusted
-server CA, and `Certificates` with your client certificate. The device must map
+Pass a device address such as `router.example.com:6513`. The server's certificate
+must match that host, or `tls.Config.ServerName` if you set it. Configure `RootCAs`
+for the trusted server CA, and `Certificates` with your client certificate. The device must map
 that certificate to an authorized user. Closing the session closes the TLS
 connection.
 

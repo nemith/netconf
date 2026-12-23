@@ -1268,6 +1268,40 @@ func TestCloseInvalidReply(t *testing.T) {
 	be.True(t, tr.Closed())
 }
 
+func TestCloseSilentPeer(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		timeout, want time.Duration
+	}{
+		{name: "no deadline", want: 30 * time.Second},
+		{name: "longer deadline", timeout: time.Minute, want: time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				tr := testutil.NewTransport(func(req string) []string {
+					if strings.Contains(req, "<hello") {
+						return []string{helloGood}
+					}
+					return nil
+				})
+				s, err := NewSession(tr, WithLogger(nil))
+				be.NilErr(t, err)
+
+				ctx := context.Background()
+				if tc.timeout > 0 {
+					var cancel context.CancelFunc
+					ctx, cancel = context.WithTimeout(ctx, tc.timeout)
+					defer cancel()
+				}
+				start := time.Now()
+				err = s.Close(ctx)
+				be.True(t, errors.Is(err, context.DeadlineExceeded))
+				be.Equal(t, tc.want, time.Since(start))
+			})
+		})
+	}
+}
+
 func TestCloseAfterDisconnect(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		tr := testutil.NewTransport(echoHandler)

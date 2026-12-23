@@ -1115,11 +1115,19 @@ func (s *Session) Call(ctx context.Context, op any, reply any) error {
 // operation to the remote and then closing the underlying transport.
 // Errors from the close exchange and transport cleanup are returned together.
 // Cancellation of ctx interrupts the graceful close exchange by closing the
-// transport and is reported in the returned error.
+// transport and is reported in the returned error. If ctx has no deadline, Close
+// gives up on the exchange after 30 seconds.
 func (s *Session) Close(ctx context.Context) error {
 	var closeErr error
 
 	s.closeOnce.Do(func() {
+		if _, ok := ctx.Deadline(); !ok {
+			const closeTimeout = 30 * time.Second
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, closeTimeout)
+			defer cancel()
+		}
+
 		// Draining the close reply can block on transport I/O. Close the
 		// transport on cancellation so the context also bounds that drain.
 		stop := context.AfterFunc(ctx, s.abortTransport)

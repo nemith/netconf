@@ -104,6 +104,14 @@ func newTransport(client *ssh.Client, managed bool) (*Transport, error) {
 		return nil, fmt.Errorf("failed to create stdout pipe: %w", err)
 	}
 
+	stderr, err := sess.StderrPipe()
+	if err != nil {
+		_ = sess.Close()
+		return nil, fmt.Errorf("failed to create stderr pipe: %w", err)
+	}
+	// Unread stderr would fill the flow-control window it shares with stdout.
+	go func() { _, _ = io.Copy(io.Discard, stderr) }()
+
 	const subsystem = "netconf"
 	if err := sess.RequestSubsystem(subsystem); err != nil {
 		_ = sess.Close()

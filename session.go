@@ -915,6 +915,13 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 // ctx before calling Close, which otherwise reads the rest of the reply.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	rpc = s.Prepare(rpc)
+
+	// Encode before opening a message, which can't be withdrawn once started.
+	data, err := xml.Marshal(rpc)
+	if err != nil {
+		return nil, err
+	}
+
 	ch := make(chan *Message)
 
 	s.mu.Lock()
@@ -937,9 +944,9 @@ func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 		s.mu.Unlock()
 	}()
 
-	// Send through the queue - marshal function avoids buffer allocation
 	if err := s.queueSend(ctx, func(w io.Writer) error {
-		return xml.NewEncoder(w).Encode(rpc)
+		_, err := w.Write(data)
+		return err
 	}); err != nil {
 		return nil, err
 	}

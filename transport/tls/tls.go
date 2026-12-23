@@ -3,7 +3,6 @@ package tls
 import (
 	"context"
 	"crypto/tls"
-	"net"
 
 	"nemith.io/netconf/transport"
 )
@@ -24,22 +23,17 @@ type Transport struct {
 //	if err != nil { /* ... handle error ... */ }
 //	t, err := NewTransport(c)
 //
-// When the transport is closed the underlying connection is also closed.
+// If config.ServerName is empty, the server's certificate is checked against the
+// host in addr. When the transport is closed the underlying connection is also
+// closed.
 func Dial(ctx context.Context, network, addr string, config *tls.Config) (*Transport, error) {
-	var d net.Dialer
+	d := tls.Dialer{Config: config}
 	conn, err := d.DialContext(ctx, network, addr)
 	if err != nil {
 		return nil, err
 	}
 
-	tlsConn := tls.Client(conn, config)
-
-	if err := tlsConn.HandshakeContext(ctx); err != nil {
-		_ = tlsConn.Close()
-		return nil, err
-	}
-
-	return NewTransport(tlsConn), nil
+	return NewTransport(conn.(*tls.Conn)), nil
 }
 
 // NewTransport takes an already connected tls transport and returns a new

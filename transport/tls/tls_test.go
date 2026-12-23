@@ -38,7 +38,7 @@ func newTestServer(t *testing.T) *testServer {
 		Certificates: []tls.Certificate{cert},
 	}
 
-	ln, err := net.Listen("tcp", "localhost:0")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	be.NilErr(t, err)
 
 	return &testServer{
@@ -140,9 +140,43 @@ func TestTransport_Dial(t *testing.T) {
 	be.Equal(t, "a man a plan a canal panama]]>]]>", string(serverSeen))
 }
 
+func TestTransport_DialVerifiesServer(t *testing.T) {
+	for _, tc := range []struct {
+		name, host, serverName string
+		wantErr                bool
+	}{
+		{name: "from address", host: "localhost"},
+		{name: "from config", host: "127.0.0.1", serverName: "localhost"},
+		{name: "mismatch", host: "127.0.0.1", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := newTestServer(t)
+			srv.Serve(func(net.Conn) error { return nil })
+			cert, err := x509.ParseCertificate(srv.config.Certificates[0].Certificate[0])
+			be.NilErr(t, err)
+			roots := x509.NewCertPool()
+			roots.AddCert(cert)
+			_, port, err := net.SplitHostPort(srv.Addr())
+			be.NilErr(t, err)
+
+			config := &tls.Config{RootCAs: roots, ServerName: tc.serverName}
+			tr, err := Dial(t.Context(), "tcp", net.JoinHostPort(tc.host, port), config)
+			be.Equal(t, tc.serverName, config.ServerName)
+			if tc.wantErr {
+				_, ok := errors.AsType[x509.HostnameError](err)
+				be.True(t, ok)
+				return
+			}
+			be.NilErr(t, err)
+			_ = tr.Close()
+			srv.Wait(t)
+		})
+	}
+}
+
 func TestTransport_DialContextCancel(t *testing.T) {
 	// Raw TCP listener that accepts but never handshakes
-	ln, err := net.Listen("tcp", "localhost:0")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	be.NilErr(t, err)
 	defer func() {
 		if err := ln.Close(); err != nil {
@@ -233,6 +267,7 @@ func generateSelfSignedCert() (tls.Certificate, error) {
 		KeyUsage:              x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
+		DNSNames:              []string{"localhost"},
 	}
 
 	derBytes, err := x509.CreateCertificate(rand.Reader, &template, &template, &key.PublicKey, key)

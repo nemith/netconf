@@ -206,6 +206,37 @@ func TestTransport_Dial_AuthFailure(t *testing.T) {
 	be.True(t, err != nil && strings.Contains(err.Error(), "no auth passed yet"))
 }
 
+func TestTransport_DrainsStderr(t *testing.T) {
+	for _, managed := range []bool{true, false} {
+		t.Run(fmt.Sprintf("managed=%t", managed), func(t *testing.T) {
+			srv := newTestServer(t)
+			srv.Serve(func(ch ssh.Channel) error {
+				// More than the channel's flow-control window.
+				if _, err := ch.Stderr().Write(make([]byte, 4<<20)); err != nil {
+					return err
+				}
+				_, err := io.WriteString(ch, "muffins]]>]]>")
+				return err
+			})
+
+			client, err := ssh.Dial("tcp", srv.Addr(), &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()})
+			be.NilErr(t, err)
+			defer func() { _ = client.Close() }()
+			// Unblock the test if the message never arrives.
+			defer time.AfterFunc(5*time.Second, func() { _ = client.Close() }).Stop()
+
+			tr, err := newTransport(client, managed)
+			be.NilErr(t, err)
+			r, err := tr.MsgReader()
+			be.NilErr(t, err)
+			got, err := io.ReadAll(r)
+			be.NilErr(t, err)
+			be.Equal(t, "muffins", string(got))
+			be.NilErr(t, srv.Wait(t))
+		})
+	}
+}
+
 func TestTransport_DialContextCancel(t *testing.T) {
 	// Standard hanging listener pattern (no changes needed here)
 	ln, err := net.Listen("tcp", "localhost:0")

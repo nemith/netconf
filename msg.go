@@ -75,10 +75,17 @@ type RPCReply struct {
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
 }
 
-// Err returns the reply's severity-error entries as RPCErrors, or nil if there
-// are none. It leaves RPCErrors unchanged, including any warnings.
+// Err returns every entry that isn't a warning as RPCErrors, or nil if there are
+// none. An entry with a missing or unknown severity counts as an error. Err
+// leaves RPCErrors unchanged, including any warnings.
 func (r *RPCReply) Err() error {
-	errs := r.RPCErrors.Filter(SevError)
+	var errs RPCErrors
+	for _, err := range r.RPCErrors {
+		severity := strings.TrimSpace(string(err.Severity))
+		if ErrSeverity(severity) != SevWarning {
+			errs = append(errs, err)
+		}
+	}
 	if len(errs) == 0 {
 		return nil
 	}

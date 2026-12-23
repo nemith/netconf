@@ -481,6 +481,11 @@ func (rpc PartialLock) Call(ctx context.Context, session Caller) (*PartialLockRe
 		return nil, err
 	}
 
+	// PartialUnlock can't release lock 0, so don't report it as granted either.
+	if resp.LockID == 0 {
+		return nil, fmt.Errorf("partial-lock: operation failed, <lock-id> not received")
+	}
+
 	return &resp, nil
 }
 

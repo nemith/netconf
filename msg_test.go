@@ -222,6 +222,9 @@ func TestRPCReplyErr(t *testing.T) {
 	warning := RPCError{Severity: SevWarning, Message: "warning"}
 	first := RPCError{Severity: SevError, Tag: ErrOperationFailed, Message: "first"}
 	second := RPCError{Severity: SevError, Tag: ErrInvalidValue, Message: "second"}
+	missing := RPCError{Tag: ErrAccesDenied}
+	unknown := RPCError{Severity: "fatal", Tag: ErrAccesDenied}
+	padded := RPCError{Severity: "\nerror\n", Tag: ErrAccesDenied}
 	for _, tc := range []struct {
 		name string
 		errs RPCErrors
@@ -232,6 +235,8 @@ func TestRPCReplyErr(t *testing.T) {
 		{name: "warning", errs: RPCErrors{warning}},
 		{name: "error", errs: RPCErrors{first}, want: RPCErrors{first}},
 		{name: "mixed", errs: RPCErrors{warning, first, warning, second}, want: RPCErrors{first, second}},
+		{name: "padded warning", errs: RPCErrors{{Severity: "\nwarning\n"}}},
+		{name: "not a warning", errs: RPCErrors{missing, unknown, padded}, want: RPCErrors{missing, unknown, padded}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reply := RPCReply{RPCErrors: slices.Clone(tc.errs)}

@@ -57,7 +57,7 @@
 				
 				<option value="file0">nemith.io/netconf/capability.go (77.8%)</option>
 				
-				<option value="file1">nemith.io/netconf/msg.go (60.9%)</option>
+				<option value="file1">nemith.io/netconf/msg.go (61.5%)</option>
 				
 				<option value="file2">nemith.io/netconf/pool/pool.go (95.2%)</option>
 				
@@ -71,13 +71,13 @@
 				
 				<option value="file7">nemith.io/netconf/rpc/session.go (88.9%)</option>
 				
-				<option value="file8">nemith.io/netconf/session.go (91.3%)</option>
+				<option value="file8">nemith.io/netconf/session.go (93.1%)</option>
 				
 				<option value="file9">nemith.io/netconf/testutil/transport.go (63.5%)</option>
 				
 				<option value="file10">nemith.io/netconf/transport/frame.go (92.1%)</option>
 				
-				<option value="file11">nemith.io/netconf/transport/ssh/ssh.go (83.0%)</option>
+				<option value="file11">nemith.io/netconf/transport/ssh/ssh.go (85.7%)</option>
 				
 				<option value="file12">nemith.io/netconf/transport/tls/tls.go (90.9%)</option>
 				
@@ -139,12 +139,12 @@ var DefaultCapabilities = []string{
 // ExpandCapability will automatically add the standard capability prefix of
 // `urn:ietf:params:netconf:capability` if not already present.
 func ExpandCapability(s string) string {
-        <span class="cov10" title="385">if s == "" </span>{
+        <span class="cov10" title="475">if s == "" </span>{
                 <span class="cov0" title="0">return ""
 </span>        }
 
-        <span class="cov10" title="385">if s[0] != ':' </span>{
-                <span class="cov10" title="385">return s
+        <span class="cov10" title="475">if s[0] != ':' </span>{
+                <span class="cov10" title="475">return s
 </span>        }
 
         <span class="cov0" title="0">return stdCapPrefix + s</span>
@@ -157,14 +157,14 @@ type CapabilitySet struct {
 // NewCapabilitySet creates a new CapabilitySet and adds any provided
 // capabilities.
 func NewCapabilitySet(capabilities ...string) CapabilitySet {
-        <span class="cov8" title="142">cs := CapabilitySet{
+        <span class="cov8" title="176">cs := CapabilitySet{
                 caps: make(map[string]struct{}),
 </span>        }
-        <span class="cov8" title="142">for _, cap := range capabilities </span>{
-                <span class="cov9" title="282">cap = ExpandCapability(cap)
+        <span class="cov8" title="176">for _, cap := range capabilities </span>{
+                <span class="cov9" title="350">cap = ExpandCapability(cap)
                 cs.caps[cap] = struct{}{}
 </span>        }
-        <span class="cov8" title="142">return cs</span>
+        <span class="cov8" title="176">return cs</span>
 }
 
 // Len returns the number of capabilities in the set.
@@ -175,9 +175,9 @@ func (cs CapabilitySet) Len() int {
 // All returns an iterator over all capabilities in the set.  If you want a
 // slice use `slices.Collect(cs.All())`.
 func (cs CapabilitySet) All() iter.Seq[string] {
-        <span class="cov7" title="54">return func(yield func(string) bool) </span>{
-                <span class="cov7" title="54">for cap := range cs.caps </span>{
-                        <span class="cov8" title="107">if !yield(cap) </span>{
+        <span class="cov7" title="66">return func(yield func(string) bool) </span>{
+                <span class="cov7" title="66">for cap := range cs.caps </span>{
+                        <span class="cov8" title="131">if !yield(cap) </span>{
                                 <span class="cov0" title="0">return
 </span>                        }
                 }
@@ -187,7 +187,7 @@ func (cs CapabilitySet) All() iter.Seq[string] {
 // Has will return true if the capability is present in the set.  The given
 // capability is expanded with `ExpandCapability` if needed.
 func (cs CapabilitySet) Has(s string) bool {
-        <span class="cov8" title="103">s = ExpandCapability(s)
+        <span class="cov8" title="125">s = ExpandCapability(s)
         _, ok := cs.caps[s]
         return ok
 </span>}
@@ -239,18 +239,18 @@ func WithAttributes(attrs ...xml.Attr) RPCOption { <span class="cov0" title="0">
 
 // NewRPC creates a new RPC message with the given operation as the body.
 func NewRPC(op any, opts ...RPCOption) *RPC {
-        <span class="cov9" title="270">rpc := &amp;RPC{
+        <span class="cov9" title="293">rpc := &amp;RPC{
                 Operation: op,
 </span>        }
-        <span class="cov9" title="270">for _, opt := range opts </span>{
+        <span class="cov9" title="293">for _, opt := range opts </span>{
                 <span class="cov0" title="0">opt.apply(rpc)
 </span>        }
-        <span class="cov9" title="270">return rpc</span>
+        <span class="cov9" title="293">return rpc</span>
 }
 
 // Clone does a shallow copy of the RPC.  Operation is not deeply copied.
 func (r *RPC) Clone() *RPC {
-        <span class="cov9" title="272">return &amp;RPC{
+        <span class="cov9" title="295">return &amp;RPC{
                 MessageID:  r.MessageID,
                 Attributes: slices.Clone(r.Attributes),
                 Operation:  r.Operation,
@@ -273,9 +273,9 @@ type RPCReply struct {
 // Err returns the reply's severity-error entries as RPCErrors, or nil if there
 // are none. It leaves RPCErrors unchanged, including any warnings.
 func (r *RPCReply) Err() error {
-        <span class="cov5" title="22">errs := r.RPCErrors.Filter(SevError)
+        <span class="cov5" title="29">errs := r.RPCErrors.Filter(SevError)
         if len(errs) == 0 </span>{
-                <span class="cov5" title="18">return nil
+                <span class="cov5" title="25">return nil
 </span>        }
         <span class="cov3" title="4">return errs</span>
 }
@@ -345,8 +345,8 @@ type RPCErrors []RPCError
 // Filter returns a new RPCErrors slice containing only errors with the given
 // severity.
 func (errs RPCErrors) Filter(severity ErrSeverity) RPCErrors {
-        <span class="cov5" title="22">if len(errs) == 0 </span>{
-                <span class="cov5" title="16">return nil
+        <span class="cov5" title="29">if len(errs) == 0 </span>{
+                <span class="cov5" title="23">return nil
 </span>        }
 
         <span class="cov3" title="6">filteredErrs := make(RPCErrors, 0, len(errs))
@@ -407,18 +407,13 @@ type Hello struct {
         Capabilities []string `xml:"capabilities&gt;capability"`
 }
 
-// Message represents a generic NETCONF stream message.  This could either be a
-// response to a rpc invokcation (with the envelope og &lt;rpc-reply&gt;) or a
-// notification message (with a envelope of &lt;notification&gt;).
-//
-// Messages MUST BE closed (with a call to Close(), or callind Decode() with
-// will close for you) when no longer needed to release the session to process
-// new messages.
+// Message is a streaming RPC reply or notification. Call [Message.Close]
+// or [Message.Decode] to let the session process the next message.
 type Message struct {
         // Additional XML attributes from the envelope (rpc-reply or notification)
         Attributes []xml.Attr // Any other attributes on the envelope
 
-        reader    io.ReadCloser
+        reader    *msgReader
         messageID *string // cached message-id attribute
 }
 
@@ -442,31 +437,37 @@ func (d *Message) MessageID() string {
 }
 
 func (d *Message) Read(p []byte) (n int, err error) {
-        <span class="cov10" title="358">if d.reader == nil </span>{
+        <span class="cov10" title="440">if d.reader == nil </span>{
                 <span class="cov0" title="0">return 0, io.EOF
 </span>        }
-        <span class="cov10" title="358">return d.reader.Read(p)</span>
+        <span class="cov10" title="440">return d.reader.Read(p)</span>
 }
 
+// Close discards any unread data. For RPC replies, Close can interrupt a
+// concurrent Read by closing the session. Reading a message that was closed
+// before its end returns an error. Close is safe to call repeatedly.
 func (d *Message) Close() error {
-        <span class="cov9" title="205">if d.reader == nil </span>{
+        <span class="cov9" title="228">if d.reader == nil </span>{
                 <span class="cov0" title="0">return nil
 </span>        }
-        <span class="cov9" title="205">return d.reader.Close()</span>
+        <span class="cov9" title="228">return d.reader.Close()</span>
 }
 
 // Decode will decode the response XML into the provided value v and then close
 // the message releasing the session to process new messages.
 func (d *Message) Decode(v any) (err error) {
-        <span class="cov1" title="1">defer func() </span>{
-                <span class="cov1" title="1">err = errors.Join(err, d.Close())
-</span>        }()
+        <span class="cov3" title="4">defer func() </span>{
+                // A canceled read and the final drain can report the same error.
+                <span class="cov3" title="4">if closeErr := d.Close(); closeErr != nil &amp;&amp; !errors.Is(err, closeErr) </span>{
+                        <span class="cov0" title="0">err = errors.Join(err, closeErr)
+</span>                }
+        }()
 
-        <span class="cov1" title="1">if err := xml.NewDecoder(d).Decode(v); err != nil </span>{
-                <span class="cov0" title="0">return fmt.Errorf("failed to decode response: %w", err)
+        <span class="cov3" title="4">if err := xml.NewDecoder(d).Decode(v); err != nil </span>{
+                <span class="cov2" title="2">return fmt.Errorf("failed to decode response: %w", err)
 </span>        }
 
-        <span class="cov1" title="1">return err</span>
+        <span class="cov2" title="2">return err</span>
 }
 
 // RawXML is a helper type for getting innerxml content as a byte slice.
@@ -486,12 +487,12 @@ func (x *RawXML) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 }
 
 func (x RawXML) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
-        <span class="cov3" title="4">inner := struct {
+        <span class="cov5" title="28">inner := struct {
                 Data []byte `xml:",innerxml"`
         }{
                 Data: []byte(x),
 </span>        }
-        <span class="cov3" title="4">return e.EncodeElement(&amp;inner, start)
+        <span class="cov5" title="28">return e.EncodeElement(&amp;inner, start)
 </span>}
 </pre>
 		
@@ -567,7 +568,7 @@ func WithAcquireRetry(policy func(attempt int, err error) (delay time.Duration, 
 type idleTimeoutOpt time.Duration
 
 func (o idleTimeoutOpt) apply(cfg *config) {
-        <span class="cov4" title="4">cfg.idleTimeout = time.Duration(o)
+        <span class="cov3" title="4">cfg.idleTimeout = time.Duration(o)
 </span>}
 
 // WithIdleTimeout closes sessions that remain unused for d after Release.
@@ -577,18 +578,18 @@ func WithIdleTimeout(d time.Duration) Option {
         <span class="cov4" title="5">if d &lt; 0 </span>{
                 <span class="cov1" title="1">panic("netconf pool: negative idle timeout")</span>
         }
-        <span class="cov4" title="4">return idleTimeoutOpt(d)</span>
+        <span class="cov3" title="4">return idleTimeoutOpt(d)</span>
 }
 
 type sessionOptionsOpt []netconf.SessionOption
 
 func (o sessionOptionsOpt) apply(cfg *config) {
-        <span class="cov8" title="31">cfg.sessionOptions = append(cfg.sessionOptions, o...)
+        <span class="cov8" title="33">cfg.sessionOptions = append(cfg.sessionOptions, o...)
 </span>}
 
 // WithSessionOptions appends options used when constructing each NETCONF session.
 func WithSessionOptions(opts ...netconf.SessionOption) Option {
-        <span class="cov8" title="31">return sessionOptionsOpt(slices.Clone(opts))
+        <span class="cov8" title="33">return sessionOptionsOpt(slices.Clone(opts))
 </span>}
 
 // Pool holds sessions for one device and authentication context. It opens
@@ -626,24 +627,24 @@ type shutdown struct {
 }
 
 func startShutdown(closeSession func(context.Context) error) *shutdown {
-        <span class="cov10" title="60">ctx, cancel := context.WithCancel(context.Background())
+        <span class="cov10" title="66">ctx, cancel := context.WithCancel(context.Background())
         s := &amp;shutdown{
                 done:   make(chan struct{}),
                 cancel: cancel,
 </span>        }
-        <span class="cov10" title="60">go func() </span>{
-                <span class="cov10" title="60">defer cancel()
+        <span class="cov10" title="66">go func() </span>{
+                <span class="cov10" title="66">defer cancel()
                 s.err = closeSession(ctx)
                 close(s.done)
 </span>        }()
-        <span class="cov10" title="60">return s</span>
+        <span class="cov10" title="66">return s</span>
 }
 
 func (e *pooledSession) close(ctx context.Context) error {
-        <span class="cov8" title="25">s := e.shutdown()
+        <span class="cov8" title="27">s := e.shutdown()
         select </span>{
         case &lt;-s.done:
-                <span class="cov7" title="24">return s.err</span>
+                <span class="cov7" title="26">return s.err</span>
         case &lt;-ctx.Done():
                 <span class="cov1" title="1">s.cancel()
                 &lt;-s.done
@@ -652,7 +653,7 @@ func (e *pooledSession) close(ctx context.Context) error {
 }
 
 func (e *pooledSession) abort() {
-        <span class="cov5" title="7">s := e.shutdown()
+        <span class="cov5" title="9">s := e.shutdown()
         s.cancel()
         &lt;-s.done
 </span>}
@@ -662,16 +663,16 @@ func (e *pooledSession) abort() {
 // transport on each successful call. The pool owns the returned transport,
 // including when the hello exchange fails.
 func New(newTransport func(context.Context) (transport.Transport, error), opts ...Option) *Pool {
-        <span class="cov8" title="32">if newTransport == nil </span>{
+        <span class="cov8" title="34">if newTransport == nil </span>{
                 <span class="cov1" title="1">panic("netconf pool: nil transport factory")</span>
         }
-        <span class="cov8" title="31">cfg := config{
+        <span class="cov8" title="33">cfg := config{
                 maxSessions: 1,
 </span>        }
-        <span class="cov8" title="31">for _, opt := range opts </span>{
-                <span class="cov9" title="43">opt.apply(&amp;cfg)
+        <span class="cov8" title="33">for _, opt := range opts </span>{
+                <span class="cov9" title="45">opt.apply(&amp;cfg)
 </span>        }
-        <span class="cov8" title="31">ctx, cancel := context.WithCancel(context.Background())
+        <span class="cov8" title="33">ctx, cancel := context.WithCancel(context.Background())
         p := &amp;Pool{
                 cfg:          cfg,
                 newTransport: newTransport,
@@ -680,7 +681,7 @@ func New(newTransport func(context.Context) (transport.Transport, error), opts .
                 slots:        make(chan struct{}, cfg.maxSessions),
                 sessions:     make(map[*pooledSession]struct{}),
 </span>        }
-        <span class="cov8" title="31">p.shutdown = sync.OnceValue(p.startShutdown)
+        <span class="cov8" title="33">p.shutdown = sync.OnceValue(p.startShutdown)
         return p</span>
 }
 
@@ -689,24 +690,24 @@ func New(newTransport func(context.Context) (transport.Transport, error), opts .
 // retry delays. WithAcquireRetry controls retries of connection failures;
 // canceling it after Acquire returns does not close the acquired session.
 func (p *Pool) Acquire(ctx context.Context) (*Session, error) {
-        <span class="cov9" title="50">select </span>{
-        case p.slots &lt;- struct{}{}:<span class="cov9" title="47"></span>
+        <span class="cov9" title="54">select </span>{
+        case p.slots &lt;- struct{}{}:<span class="cov9" title="51"></span>
         case &lt;-ctx.Done():
                 <span class="cov1" title="1">return nil, ctx.Err()</span>
         case &lt;-p.ctx.Done():
                 <span class="cov2" title="2">return nil, ErrClosed</span>
         }
-        <span class="cov9" title="47">acquired := false
+        <span class="cov9" title="51">acquired := false
         defer func() </span>{
-                <span class="cov9" title="47">if !acquired </span>{
-                        <span class="cov6" title="10">&lt;-p.slots
+                <span class="cov9" title="51">if !acquired </span>{
+                        <span class="cov5" title="10">&lt;-p.slots
 </span>                }
         }()
-        <span class="cov9" title="47">e, err := p.acquireWithRetry(ctx)
+        <span class="cov9" title="51">e, err := p.acquireWithRetry(ctx)
         if err != nil </span>{
-                <span class="cov6" title="10">return nil, err
+                <span class="cov5" title="10">return nil, err
 </span>        }
-        <span class="cov8" title="37">acquired = true
+        <span class="cov8" title="41">acquired = true
         return &amp;Session{
                 p: p,
                 e: e,
@@ -714,12 +715,12 @@ func (p *Pool) Acquire(ctx context.Context) (*Session, error) {
 }
 
 func (p *Pool) acquireWithRetry(ctx context.Context) (*pooledSession, error) {
-        <span class="cov9" title="47">for attempt := 1; ; attempt++ </span>{
-                <span class="cov9" title="53">e, err := p.acquire(ctx)
+        <span class="cov9" title="51">for attempt := 1; ; attempt++ </span>{
+                <span class="cov9" title="57">e, err := p.acquire(ctx)
                 if err == nil </span>{
-                        <span class="cov8" title="37">return e, nil
+                        <span class="cov8" title="41">return e, nil
 </span>                }
-                <span class="cov7" title="16">if p.ctx.Err() != nil </span>{
+                <span class="cov6" title="16">if p.ctx.Err() != nil </span>{
                         <span class="cov3" title="3">return nil, ErrClosed
 </span>                }
                 <span class="cov6" title="13">if ctx.Err() != nil </span>{
@@ -728,7 +729,7 @@ func (p *Pool) acquireWithRetry(ctx context.Context) (*pooledSession, error) {
                 <span class="cov6" title="11">if p.cfg.acquireRetry == nil </span>{
                         <span class="cov1" title="1">return nil, err
 </span>                }
-                <span class="cov6" title="10">delay, retry := p.cfg.acquireRetry(attempt, err)
+                <span class="cov5" title="10">delay, retry := p.cfg.acquireRetry(attempt, err)
                 if !retry </span>{
                         <span class="cov1" title="1">return nil, err
 </span>                }
@@ -749,17 +750,17 @@ func (p *Pool) acquireWithRetry(ctx context.Context) (*pooledSession, error) {
 }
 
 func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
-        <span class="cov9" title="53">for </span>{
-                <span class="cov9" title="54">p.mu.Lock()
+        <span class="cov9" title="57">for </span>{
+                <span class="cov9" title="58">p.mu.Lock()
                 if p.closed </span>{
                         <span class="cov0" title="0">p.mu.Unlock()
                         return nil, ErrClosed
 </span>                }
-                <span class="cov9" title="54">if err := ctx.Err(); err != nil </span>{
+                <span class="cov9" title="58">if err := ctx.Err(); err != nil </span>{
                         <span class="cov0" title="0">p.mu.Unlock()
                         return nil, err
 </span>                }
-                <span class="cov9" title="54">if n := len(p.idle); n &gt; 0 </span>{
+                <span class="cov9" title="58">if n := len(p.idle); n &gt; 0 </span>{
                         <span class="cov5" title="9">e := p.idle[n-1]
                         p.idle[n-1] = nil
                         p.idle = p.idle[:n-1]
@@ -781,47 +782,47 @@ func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
                         }
                         <span class="cov5" title="8">return e, nil</span>
                 }
-                <span class="cov9" title="45">p.opening.Add(1)
+                <span class="cov9" title="49">p.opening.Add(1)
                 p.mu.Unlock()
                 break</span>
         }
-        <span class="cov9" title="45">defer p.opening.Done()
+        <span class="cov9" title="49">defer p.opening.Done()
 </span>
-        <span class="cov9" title="45">ctx, cancel := context.WithCancel(ctx)
+        <span class="cov9" title="49">ctx, cancel := context.WithCancel(ctx)
         stop := context.AfterFunc(p.ctx, cancel)
         defer stop()
         defer cancel()
 </span>
-        <span class="cov9" title="45">tr, err := p.newTransport(ctx)
+        <span class="cov9" title="49">tr, err := p.newTransport(ctx)
         if err != nil </span>{
                 <span class="cov6" title="11">return nil, p.openError(ctx, err)
 </span>        }
-        <span class="cov8" title="34">if tr == nil </span>{
+        <span class="cov8" title="38">if tr == nil </span>{
                 <span class="cov0" title="0">return nil, errors.New("netconf pool: transport factory returned a nil transport")
 </span>        }
-        <span class="cov8" title="34">s, err := netconf.NewSessionContext(ctx, tr, p.cfg.sessionOptions...)
+        <span class="cov8" title="38">s, err := netconf.NewSessionContext(ctx, tr, p.cfg.sessionOptions...)
         if err != nil </span>{
                 <span class="cov4" title="5">return nil, p.openError(ctx, err)
 </span>        }
-        <span class="cov8" title="29">e := &amp;pooledSession{
+        <span class="cov8" title="33">e := &amp;pooledSession{
                 s: s,
                 shutdown: sync.OnceValue(func() *shutdown </span>{
-                        <span class="cov8" title="29">return startShutdown(s.Close)
+                        <span class="cov8" title="33">return startShutdown(s.Close)
 </span>                }),
         }
-        <span class="cov8" title="29">p.mu.Lock()
+        <span class="cov8" title="33">p.mu.Lock()
         if p.closed || ctx.Err() != nil </span>{
                 <span class="cov0" title="0">p.mu.Unlock()
                 e.abort()
                 return nil, p.openError(ctx, ctx.Err())
 </span>        }
-        <span class="cov8" title="29">p.sessions[e] = struct{}{}
+        <span class="cov8" title="33">p.sessions[e] = struct{}{}
         p.mu.Unlock()
         return e, nil</span>
 }
 
 func (p *Pool) openError(ctx context.Context, err error) error {
-        <span class="cov7" title="16">if p.ctx.Err() != nil </span>{
+        <span class="cov6" title="16">if p.ctx.Err() != nil </span>{
                 <span class="cov3" title="3">return ErrClosed
 </span>        }
         <span class="cov6" title="13">if ctx.Err() != nil </span>{
@@ -831,29 +832,29 @@ func (p *Pool) openError(ctx context.Context, err error) error {
 }
 
 func (p *Pool) remove(e *pooledSession) {
-        <span class="cov8" title="29">p.mu.Lock()
+        <span class="cov8" title="33">p.mu.Lock()
         delete(p.sessions, e)
         p.mu.Unlock()
 </span>}
 
 func (p *Pool) put(e *pooledSession, discard bool) {
-        <span class="cov8" title="37">p.mu.Lock()
+        <span class="cov8" title="41">p.mu.Lock()
         if p.closed </span>{
                 <span class="cov4" title="5">p.mu.Unlock()
                 &lt;-p.slots
                 return
 </span>        }
-        <span class="cov8" title="32">select </span>{
+        <span class="cov8" title="36">select </span>{
         case &lt;-e.s.Done():
-                <span class="cov2" title="2">discard = true</span>
-        default:<span class="cov8" title="30"></span>
+                <span class="cov3" title="4">discard = true</span>
+        default:<span class="cov8" title="32"></span>
         }
-        <span class="cov8" title="32">if discard </span>{
-                <span class="cov3" title="3">p.mu.Unlock()
+        <span class="cov8" title="36">if discard </span>{
+                <span class="cov4" title="5">p.mu.Unlock()
                 e.abort()
                 p.remove(e)
 </span>        } else {
-                <span class="cov8" title="29">e.idleAt = time.Now()
+                <span class="cov8" title="31">e.idleAt = time.Now()
                 if p.cfg.idleTimeout &gt; 0 </span>{
                         <span class="cov4" title="5">e.idleVersion++
                         version := e.idleVersion
@@ -861,10 +862,10 @@ func (p *Pool) put(e *pooledSession, discard bool) {
                                 <span class="cov2" title="2">p.expire(e, version)
 </span>                        })
                 }
-                <span class="cov8" title="29">p.idle = append(p.idle, e)
+                <span class="cov8" title="31">p.idle = append(p.idle, e)
                 p.mu.Unlock()</span>
         }
-        <span class="cov8" title="32">&lt;-p.slots</span>
+        <span class="cov8" title="36">&lt;-p.slots</span>
 }
 
 func (p *Pool) expire(e *pooledSession, version uint64) {
@@ -892,11 +893,11 @@ func (p *Pool) expire(e *pooledSession, version uint64) {
 // consuming its reply. Use Acquire for operations that depend on session state,
 // such as a lock/edit/unlock sequence. Call never replays a failed RPC.
 func (p *Pool) Call(ctx context.Context, op, reply any) error {
-        <span class="cov7" title="17">s, err := p.Acquire(ctx)
+        <span class="cov7" title="20">s, err := p.Acquire(ctx)
         if err != nil </span>{
                 <span class="cov3" title="3">return err
 </span>        }
-        <span class="cov6" title="14">defer s.Release()
+        <span class="cov7" title="17">defer s.Release()
         return s.Call(ctx, op, reply)</span>
 }
 
@@ -905,10 +906,10 @@ func (p *Pool) Call(ctx context.Context, op, reply any) error {
 // If ctx expires, their transports are closed immediately. The transport factory
 // must honor cancellation; a late transport is closed rather than handed out.
 func (p *Pool) Close(ctx context.Context) error {
-        <span class="cov9" title="45">s := p.shutdown()
+        <span class="cov9" title="47">s := p.shutdown()
         select </span>{
         case &lt;-s.done:
-                <span class="cov9" title="43">return s.err</span>
+                <span class="cov9" title="45">return s.err</span>
         case &lt;-ctx.Done():
                 <span class="cov2" title="2">s.cancel()
                 p.mu.Lock()
@@ -925,29 +926,29 @@ func (p *Pool) Close(ctx context.Context) error {
 }
 
 func (p *Pool) startShutdown() *shutdown {
-        <span class="cov8" title="31">p.mu.Lock()
+        <span class="cov8" title="33">p.mu.Lock()
         p.closed = true
         p.cancel()
         sessions := make([]*pooledSession, 0, len(p.sessions))
         for e := range p.sessions </span>{
-                <span class="cov7" title="23">sessions = append(sessions, e)
+                <span class="cov7" title="25">sessions = append(sessions, e)
                 if e.idleTimer != nil </span>{
                         <span class="cov2" title="2">e.idleTimer.Stop()
                         e.idleTimer = nil
 </span>                }
         }
-        <span class="cov8" title="31">p.idle = nil
+        <span class="cov8" title="33">p.idle = nil
         p.mu.Unlock()
         return startShutdown(func(ctx context.Context) error </span>{
-                <span class="cov8" title="31">errs := make([]error, len(sessions))
+                <span class="cov8" title="33">errs := make([]error, len(sessions))
                 var wg sync.WaitGroup
                 for i, e := range sessions </span>{
-                        <span class="cov7" title="23">wg.Go(func() </span>{
-                                <span class="cov7" title="23">errs[i] = e.close(ctx)
+                        <span class="cov7" title="25">wg.Go(func() </span>{
+                                <span class="cov7" title="25">errs[i] = e.close(ctx)
                                 p.remove(e)
 </span>                        })
                 }
-                <span class="cov8" title="31">wg.Wait()
+                <span class="cov8" title="33">wg.Wait()
                 p.opening.Wait()
                 return errors.Join(errs...)</span>
         })
@@ -973,22 +974,22 @@ func (s *Session) SessionID() uint64 {
 </span>}
 
 func (s *Session) begin() error {
-        <span class="cov8" title="25">s.mu.Lock()
+        <span class="cov8" title="29">s.mu.Lock()
         defer s.mu.Unlock()
         if s.released </span>{
                 <span class="cov2" title="2">return ErrReleased
 </span>        }
-        <span class="cov7" title="23">s.active++
+        <span class="cov8" title="27">s.active++
         return nil</span>
 }
 
 func (s *Session) end(err error) {
-        <span class="cov8" title="25">s.mu.Lock()
+        <span class="cov8" title="29">s.mu.Lock()
         var rpcErrors netconf.RPCErrors
         if err != nil &amp;&amp; !errors.As(err, &amp;rpcErrors) </span>{
-                <span class="cov4" title="6">s.discard = true
+                <span class="cov5" title="7">s.discard = true
 </span>        }
-        <span class="cov8" title="25">s.active--
+        <span class="cov8" title="29">s.active--
         put := s.released &amp;&amp; s.active == 0
         discard := s.discard
         s.mu.Unlock()
@@ -1001,21 +1002,23 @@ func (s *Session) end(err error) {
 // decoding errors cause the session to be discarded when released. NETCONF
 // rpc-errors do not prevent reuse. No error causes an automatic RPC retry.
 func (s *Session) Call(ctx context.Context, op, reply any) error {
-        <span class="cov7" title="23">if err := s.begin(); err != nil </span>{
+        <span class="cov7" title="26">if err := s.begin(); err != nil </span>{
                 <span class="cov1" title="1">return err
 </span>        }
-        <span class="cov7" title="22">err := s.e.s.Call(ctx, op, reply)
+        <span class="cov7" title="25">err := s.e.s.Call(ctx, op, reply)
         s.end(err)
         return err</span>
 }
 
 // Do sends one RPC and returns its raw reply. The caller must close the Message
 // before releasing the session. It may use Message.Decode or its own XML parser.
+// As with [netconf.Session.Do], canceling ctx before the reply is fully read
+// or closed ends the session. Release then discards it.
 func (s *Session) Do(ctx context.Context, rpc *netconf.RPC) (*netconf.Message, error) {
-        <span class="cov2" title="2">if err := s.begin(); err != nil </span>{
+        <span class="cov3" title="3">if err := s.begin(); err != nil </span>{
                 <span class="cov1" title="1">return nil, err
 </span>        }
-        <span class="cov1" title="1">msg, err := s.e.s.Do(ctx, rpc)
+        <span class="cov2" title="2">msg, err := s.e.s.Do(ctx, rpc)
         s.end(err)
         return msg, err</span>
 }
@@ -1025,17 +1028,17 @@ func (s *Session) Do(ctx context.Context, rpc *netconf.RPC) (*netconf.Message, e
 // for leaving no locks or other session state for the next user. Release is
 // idempotent and does nothing after Close.
 func (s *Session) Release() {
-        <span class="cov8" title="38">s.mu.Lock()
+        <span class="cov9" title="42">s.mu.Lock()
         if s.released </span>{
                 <span class="cov3" title="3">s.mu.Unlock()
                 return
 </span>        }
-        <span class="cov8" title="35">s.released = true
+        <span class="cov8" title="39">s.released = true
         put := s.active == 0
         discard := s.discard
         s.mu.Unlock()
         if put </span>{
-                <span class="cov8" title="34">s.p.put(s.e, discard)
+                <span class="cov8" title="38">s.p.put(s.e, discard)
 </span>        }
 }
 
@@ -2152,17 +2155,17 @@ type loggerOpt struct {
 }
 
 func (o loggerOpt) apply(cfg *sessionConfig) {
-        <span class="cov3" title="37">cfg.logger = o.logger
+        <span class="cov3" title="60">cfg.logger = o.logger
 </span>}
 
 // WithLogger sets a custom slog.Logger for the session.
 // If not provided, slog.Default() will be used.
 // To disable logging, pass slog.New(slog.NewTextHandler(io.Discard, nil)).
 func WithLogger(logger *slog.Logger) SessionOption {
-        <span class="cov3" title="37">if logger == nil </span>{
-                <span class="cov3" title="31">logger = slog.New(slog.DiscardHandler)
+        <span class="cov3" title="60">if logger == nil </span>{
+                <span class="cov3" title="54">logger = slog.New(slog.DiscardHandler)
 </span>        }
-        <span class="cov3" title="37">return loggerOpt{logger: logger}</span>
+        <span class="cov3" title="60">return loggerOpt{logger: logger}</span>
 }
 
 type notifHandlerOpt struct {
@@ -2190,14 +2193,14 @@ func WithNotifHandlerFunc(handlerFunc func(context.Context, *Message)) SessionOp
 type helloTimeoutOpt time.Duration
 
 func (o helloTimeoutOpt) apply(cfg *sessionConfig) {
-        <span class="cov1" title="4">cfg.helloTimeout = time.Duration(o)
+        <span class="cov2" title="8">cfg.helloTimeout = time.Duration(o)
 </span>}
 
 // WithHelloTimeout sets the timeout for the hello handshake exchange.
 // If not set, DefaultHelloTimeout (30 seconds) is used.
 // Set to 0 to disable the timeout (not recommended).
 func WithHelloTimeout(d time.Duration) SessionOption {
-        <span class="cov1" title="4">return helloTimeoutOpt(d)
+        <span class="cov2" title="8">return helloTimeoutOpt(d)
 </span>}
 
 // Session is represents a netconf session to a one given device.
@@ -2228,9 +2231,10 @@ type Session struct {
         // closeOnce ensures Close() logic only runs once
         closeOnce sync.Once
 
-        // closeTransport closes the transport once and caches its error across all
-        // cleanup paths, independently of the graceful close exchange.
-        closeTransport func() error
+        // Transport cleanup runs once, independently of the graceful close exchange.
+        trOnce sync.Once
+        trErr  error
+        trDone chan struct{}
 
         notifHandler NotifHandler
         notifCtx     context.Context
@@ -2240,96 +2244,94 @@ type Session struct {
 }
 
 func newSession(transport transport.Transport, opts ...SessionOption) *Session {
-        <span class="cov4" title="94">cfg := sessionConfig{
+        <span class="cov4" title="117">cfg := sessionConfig{
                 clientCaps:   DefaultCapabilities,
                 logger:       slog.Default(),
                 helloTimeout: DefaultHelloTimeout,
 </span>        }
 
-        <span class="cov4" title="94">for _, opt := range opts </span>{
-                <span class="cov3" title="73">opt.apply(&amp;cfg)
+        <span class="cov4" title="117">for _, opt := range opts </span>{
+                <span class="cov4" title="100">opt.apply(&amp;cfg)
 </span>        }
 
-        <span class="cov4" title="94">notifCtx, notifCancel := context.WithCancel(context.Background())
+        <span class="cov4" title="117">notifCtx, notifCancel := context.WithCancel(context.Background())
 </span>
-        <span class="cov4" title="94">s := &amp;Session{
-                tr:             transport,
-                closeTransport: sync.OnceValue(transport.Close),
-                clientCaps:     NewCapabilitySet(cfg.clientCaps...),
-                reqs:           make(map[string]*pendingResp),
-                outQ:           make(chan *writeReq),
-                closing:        make(chan struct{}),
-                sendDone:       make(chan struct{}),
-                notifHandler:   cfg.notifHandler,
-                notifCtx:       notifCtx,
-                notifCancel:    notifCancel,
-                logger:         cfg.logger,
-                helloTimeout:   cfg.helloTimeout,
+        <span class="cov4" title="117">s := &amp;Session{
+                tr:           transport,
+                trDone:       make(chan struct{}),
+                clientCaps:   NewCapabilitySet(cfg.clientCaps...),
+                reqs:         make(map[string]*pendingResp),
+                outQ:         make(chan *writeReq),
+                closing:      make(chan struct{}),
+                sendDone:     make(chan struct{}),
+                notifHandler: cfg.notifHandler,
+                notifCtx:     notifCtx,
+                notifCancel:  notifCancel,
+                logger:       cfg.logger,
+                helloTimeout: cfg.helloTimeout,
 </span>        }
-        <span class="cov4" title="94">s.shutdown = sync.OnceFunc(func() </span>{
-                <span class="cov3" title="58">close(s.closing)
+        <span class="cov4" title="117">s.shutdown = sync.OnceFunc(func() </span>{
+                <span class="cov4" title="80">close(s.closing)
                 s.notifCancel()
 </span>        })
-        <span class="cov4" title="94">return s</span>
+        <span class="cov4" title="117">return s</span>
 }
 
 // NewSession will create a new Session with the given transport and open it with the
 // necessary hello messages.
 func NewSession(transport transport.Transport, opts ...SessionOption) (*Session, error) {
-        <span class="cov3" title="49">return NewSessionContext(context.Background(), transport, opts...)
+        <span class="cov3" title="61">return NewSessionContext(context.Background(), transport, opts...)
 </span>}
 
 // NewSessionContext creates a session and exchanges hello messages. The context
 // bounds the handshake, not the lifetime of the resulting session. The session
 // owns transport and closes it if the handshake fails.
 func NewSessionContext(ctx context.Context, transport transport.Transport, opts ...SessionOption) (*Session, error) {
-        <span class="cov3" title="51">s := newSession(transport, opts...)
+        <span class="cov3" title="63">s := newSession(transport, opts...)
 </span>
-        <span class="cov3" title="51">if s.helloTimeout &gt; 0 </span>{
-                <span class="cov3" title="50">var cancel context.CancelFunc
+        <span class="cov3" title="63">if s.helloTimeout &gt; 0 </span>{
+                <span class="cov3" title="62">var cancel context.CancelFunc
                 ctx, cancel = context.WithTimeoutCause(ctx, s.helloTimeout, ErrHandshakeTimeout)
                 defer cancel()
 </span>        }
 
-        <span class="cov3" title="51">err := ctx.Err()
+        <span class="cov3" title="63">err := ctx.Err()
         if err == nil </span>{
-                <span class="cov3" title="50">err = s.handshake(ctx)
+                <span class="cov3" title="62">err = s.handshake(ctx)
 </span>        }
-        <span class="cov3" title="51">if err == nil </span>{
-                <span class="cov3" title="47">err = ctx.Err()
+        <span class="cov3" title="63">if err == nil </span>{
+                <span class="cov3" title="58">err = ctx.Err()
 </span>        }
-        <span class="cov3" title="51">if err != nil </span>{
-                <span class="cov1" title="4">if closeErr := s.closeTransport(); closeErr != nil </span>{
+        <span class="cov3" title="63">if err != nil </span>{
+                <span class="cov2" title="5">if closeErr := s.closeTransport(ctx); closeErr != nil </span>{
                         <span class="cov0" title="0">s.logger.Warn("failed to close transport after handshake error", "error", closeErr)
 </span>                }
-                <span class="cov1" title="4">return nil, err</span>
+                <span class="cov2" title="5">return nil, err</span>
         }
 
-        <span class="cov3" title="47">go s.sendLoop()
+        <span class="cov3" title="58">go s.sendLoop()
         go s.recvLoop()
         return s, nil</span>
 }
 
 // Done is closed when the session stops accepting requests.
 func (s *Session) Done() &lt;-chan struct{} {
-        <span class="cov1" title="2">return s.closing
+        <span class="cov2" title="15">return s.closing
 </span>}
 
 // handshake exchanges handshake messages and reports if there are any errors.
 func (s *Session) handshake(ctx context.Context) error {
         // If context times out or is cancelled, close the transport to unblock
         // any pending read/write operations.
-        <span class="cov3" title="54">stop := context.AfterFunc(ctx, func() </span>{
-                <span class="cov1" title="2">_ = s.closeTransport()
-</span>        })
-        <span class="cov3" title="54">defer stop()
+        <span class="cov3" title="66">stop := context.AfterFunc(ctx, s.abortTransport)
+        defer stop()
 </span>
-        <span class="cov3" title="54">clientMsg := Hello{
+        <span class="cov3" title="66">clientMsg := Hello{
                 Capabilities: slices.Collect(s.clientCaps.All()),
 </span>        }
 
         // Handshake happens before sendLoop starts, so we write directly
-        <span class="cov3" title="54">w, err := s.tr.MsgWriter()
+        <span class="cov3" title="66">w, err := s.tr.MsgWriter()
         if err != nil </span>{
                 <span class="cov0" title="0">if ctx.Err() != nil </span>{
                         <span class="cov0" title="0">return fmt.Errorf("hello handshake: %w", ctx.Err())
@@ -2337,7 +2339,7 @@ func (s *Session) handshake(ctx context.Context) error {
                 <span class="cov0" title="0">return fmt.Errorf("failed to get hello message writer: %w", err)</span>
         }
 
-        <span class="cov3" title="54">if err := xml.NewEncoder(w).Encode(&amp;clientMsg); err != nil </span>{
+        <span class="cov3" title="66">if err := xml.NewEncoder(w).Encode(&amp;clientMsg); err != nil </span>{
                 <span class="cov0" title="0">_ = w.Close()
                 if ctx.Err() != nil </span>{
                         <span class="cov0" title="0">return fmt.Errorf("hello handshake: %w", ctx.Err())
@@ -2345,25 +2347,25 @@ func (s *Session) handshake(ctx context.Context) error {
                 <span class="cov0" title="0">return fmt.Errorf("failed to write hello message: %w", err)</span>
         }
 
-        <span class="cov3" title="54">if err := w.Close(); err != nil </span>{
+        <span class="cov3" title="66">if err := w.Close(); err != nil </span>{
                 <span class="cov0" title="0">if ctx.Err() != nil </span>{
                         <span class="cov0" title="0">return fmt.Errorf("hello handshake: %w", ctx.Err())
 </span>                }
                 <span class="cov0" title="0">return fmt.Errorf("failed to close hello message writer: %w", err)</span>
         }
 
-        <span class="cov3" title="54">r, err := s.tr.MsgReader()
+        <span class="cov3" title="66">r, err := s.tr.MsgReader()
         if err != nil </span>{
-                <span class="cov1" title="2">if ctx.Err() != nil </span>{
-                        <span class="cov1" title="2">return fmt.Errorf("hello handshake: %w", ctx.Err())
+                <span class="cov1" title="3">if ctx.Err() != nil </span>{
+                        <span class="cov1" title="3">return fmt.Errorf("hello handshake: %w", ctx.Err())
 </span>                }
                 <span class="cov0" title="0">return fmt.Errorf("failed to get hello message reader: %w", err)</span>
         }
-        <span class="cov3" title="52">defer func() </span>{
-                <span class="cov3" title="52">_ = r.Close()
+        <span class="cov3" title="63">defer func() </span>{
+                <span class="cov3" title="63">_ = r.Close()
 </span>        }()
 
-        <span class="cov3" title="52">var serverMsg Hello
+        <span class="cov3" title="63">var serverMsg Hello
         if err := xml.NewDecoder(r).Decode(&amp;serverMsg); err != nil </span>{
                 <span class="cov1" title="2">if ctx.Err() != nil </span>{
                         <span class="cov0" title="0">return fmt.Errorf("hello handshake: %w", ctx.Err())
@@ -2371,26 +2373,26 @@ func (s *Session) handshake(ctx context.Context) error {
                 <span class="cov1" title="2">return fmt.Errorf("failed to read server hello message: %w", err)</span>
         }
 
-        <span class="cov3" title="50">if serverMsg.SessionID == 0 </span>{
+        <span class="cov3" title="61">if serverMsg.SessionID == 0 </span>{
                 <span class="cov1" title="1">return fmt.Errorf("server did not return a session-id")
 </span>        }
 
-        <span class="cov3" title="49">if len(serverMsg.Capabilities) == 0 </span>{
+        <span class="cov3" title="60">if len(serverMsg.Capabilities) == 0 </span>{
                 <span class="cov1" title="1">return fmt.Errorf("server did not return any capabilities")
 </span>        }
 
-        <span class="cov3" title="48">s.serverCaps = NewCapabilitySet(serverMsg.Capabilities...)
+        <span class="cov3" title="59">s.serverCaps = NewCapabilitySet(serverMsg.Capabilities...)
         s.sessionID = serverMsg.SessionID
 </span>
         // upgrade the transport if we are on a larger version and the transport
         // supports it.
-        <span class="cov3" title="48">if s.serverCaps.Has(CapNetConf11) &amp;&amp; s.clientCaps.Has(CapNetConf11) </span>{
-                <span class="cov3" title="45">if upgrader, ok := s.tr.(interface{ Upgrade() }); ok </span>{
+        <span class="cov3" title="59">if s.serverCaps.Has(CapNetConf11) &amp;&amp; s.clientCaps.Has(CapNetConf11) </span>{
+                <span class="cov3" title="56">if upgrader, ok := s.tr.(interface{ Upgrade() }); ok </span>{
                         <span class="cov1" title="1">upgrader.Upgrade()
 </span>                }
         }
 
-        <span class="cov3" title="48">return nil</span>
+        <span class="cov3" title="59">return nil</span>
 }
 
 // SessionID returns the current session ID exchanged in the hello messages.
@@ -2413,14 +2415,14 @@ func (s *Session) ServerCaps() *CapabilitySet {
 // startElement will walk though a xml.Decode until it finds a start element
 // and returns it.
 func startElement(d *xml.Decoder) (*xml.StartElement, error) {
-        <span class="cov4" title="210">for </span>{
-                <span class="cov4" title="234">tok, err := d.Token()
+        <span class="cov4" title="241">for </span>{
+                <span class="cov4" title="265">tok, err := d.Token()
                 if err != nil </span>{
-                        <span class="cov2" title="8">return nil, err
+                        <span class="cov2" title="18">return nil, err
 </span>                }
 
-                <span class="cov4" title="226">if start, ok := tok.(xml.StartElement); ok </span>{
-                        <span class="cov4" title="202">return &amp;start, nil
+                <span class="cov4" title="247">if start, ok := tok.(xml.StartElement); ok </span>{
+                        <span class="cov4" title="223">return &amp;start, nil
 </span>                }
         }
 }
@@ -2443,44 +2445,164 @@ type msgReader struct {
 
         done chan struct{}
         once sync.Once
+
+        mu       sync.Mutex // serializes reads and the final drain
+        closeErr error
+        eof      bool // the caller has read the complete message
+
+        // Only RPC replies have a request context and a session to abort.
+        session *Session
+        ctx     context.Context
+        stop    func() bool
+}
+
+func (s *Session) finishTransportClose() {
+        <span class="cov4" title="81">s.trErr = s.tr.Close()
+        close(s.trDone)
+</span>}
+
+func (s *Session) startTransportClose() {
+        <span class="cov4" title="100">s.trOnce.Do(func() </span>{ <span class="cov3" title="64">go s.finishTransportClose() }</span>)
+}
+
+func (s *Session) abortTransport() {
+        <span class="cov3" title="37">s.trOnce.Do(func() </span>{
+                <span class="cov3" title="20">if tr, ok := s.tr.(interface{ Abort() }); ok </span>{
+                        <span class="cov1" title="3">tr.Abort()
+                        close(s.trDone)
+                        return
+</span>                }
+                <span class="cov2" title="17">s.finishTransportClose()</span>
+        })
+}
+
+// closeTransport returns any available cleanup error. The caller reports
+// cancellation separately, even if cleanup also failed.
+func (s *Session) closeTransport(ctx context.Context) error {
+        <span class="cov3" title="30">if ctx.Err() != nil </span>{
+                // Cancellation may win before the AfterFunc callback runs.
+                <span class="cov2" title="8">s.abortTransport()
+</span>        } else {
+                // If cancellation interrupts a graceful close already in progress,
+                // let that close finish without starting a second one.
+                <span class="cov3" title="22">s.startTransportClose()
+                select </span>{
+                case &lt;-s.trDone:
+                        <span class="cov3" title="21">return s.trErr</span>
+                case &lt;-ctx.Done():<span class="cov1" title="1"></span>
+                }
+        }
+        <span class="cov2" title="9">select </span>{
+        case &lt;-s.trDone:
+                <span class="cov2" title="8">return s.trErr</span>
+        default:
+                <span class="cov1" title="1">return nil</span>
+        }
+}
+
+func (s *Session) abort() {
+        <span class="cov3" title="21">s.shutdown()
+        s.abortTransport()
+</span>}
+
+func (r *msgReader) watch(ctx context.Context, s *Session) {
+        <span class="cov4" title="172">r.session = s
+        if ctx.Done() == nil </span>{
+                <span class="cov3" title="41">return
+</span>        }
+        // The callback can run immediately. Publish stop before it can drain
+        // the reader and release the receive loop.
+        <span class="cov4" title="131">r.mu.Lock()
+        r.ctx = ctx
+        r.stop = context.AfterFunc(ctx, func() </span>{
+                <span class="cov2" title="12">s.abort()
+                _ = r.Close()
+</span>        })
+        <span class="cov4" title="131">r.mu.Unlock()</span>
+}
+
+func (r *msgReader) Read(p []byte) (int, error) {
+        <span class="cov5" title="440">r.mu.Lock()
+        defer r.mu.Unlock()
+        if r.Reader == nil </span>{
+                <span class="cov1" title="3">if r.closeErr != nil </span>{
+                        <span class="cov1" title="1">return 0, r.closeErr
+</span>                }
+                <span class="cov1" title="2">if r.eof </span>{
+                        <span class="cov1" title="1">return 0, io.EOF
+</span>                }
+                // EOF here would make a partially read message look complete.
+                <span class="cov1" title="1">return 0, transport.ErrInvalidIO</span>
+        }
+        <span class="cov5" title="437">n, err := r.Reader.Read(p)
+        if r.stop != nil </span>{
+                <span class="cov4" title="84">if err == io.EOF &amp;&amp; r.stop() </span>{
+                        <span class="cov2" title="12">r.stop = nil
+                        r.ctx = nil
+</span>                } else <span class="cov3" title="72">if ctxErr := r.ctx.Err(); ctxErr != nil </span>{
+                        <span class="cov2" title="8">return n, ctxErr
+</span>                }
+        }
+        <span class="cov5" title="429">if err == io.EOF </span>{
+                <span class="cov3" title="47">r.eof = true
+</span>        }
+        <span class="cov5" title="429">return n, err</span>
 }
 
 func (r *msgReader) Close() error {
-        <span class="cov4" title="208">var err error
-        r.once.Do(func() </span>{
-                <span class="cov4" title="186">err = r.closer.Close()
-                close(r.done)
-</span>        })
-        <span class="cov4" title="208">return err</span>
+        <span class="cov4" title="243">r.once.Do(func() </span>{
+                <span class="cov4" title="206">if !r.mu.TryLock() </span>{
+                        // A blocked Read owns the framer. Interrupt the transport
+                        // before waiting for exclusive access to drain it.
+                        <span class="cov2" title="9">if r.session != nil </span>{
+                                <span class="cov2" title="9">r.session.abort()
+</span>                        }
+                        <span class="cov2" title="9">r.mu.Lock()</span>
+                }
+                <span class="cov4" title="206">defer r.mu.Unlock()
+                r.closeErr = r.closer.Close()
+                if r.stop != nil &amp;&amp; !r.stop() </span>{
+                        // Cancellation won, but the callback may not yet have marked
+                        // the session unusable. Do so before returning it to a pool.
+                        <span class="cov2" title="12">r.session.shutdown()
+                        r.closeErr = r.ctx.Err()
+</span>                }
+                <span class="cov4" title="206">r.Reader = nil
+                r.session = nil
+                r.ctx = nil
+                r.stop = nil
+                close(r.done)</span>
+        })
+        <span class="cov4" title="243">return r.closeErr</span>
 }
 
 // queueSend queues a message for writing and waits for completion.
 // Returns an error if the write fails or context is cancelled.
 func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) error {
         // Check if we're closed before attempting to send
-        <span class="cov4" title="273">select </span>{
+        <span class="cov4" title="296">select </span>{
         case &lt;-s.closing:
-                <span class="cov2" title="9">return ErrClosed</span>
-        default:<span class="cov4" title="264"></span>
+                <span class="cov2" title="10">return ErrClosed</span>
+        default:<span class="cov4" title="286"></span>
         }
 
-        <span class="cov4" title="264">done := make(chan error, 1)
+        <span class="cov4" title="286">done := make(chan error, 1)
         req := &amp;writeReq{
                 writeFn: marshal,
                 done:    done,
                 ctx:     ctx,
 </span>        }
 
-        <span class="cov4" title="264">select </span>{
+        <span class="cov4" title="286">select </span>{
         case s.outQ &lt;- req:
                 // Successfully queued, wait for result
-                <span class="cov4" title="259">select </span>{
+                <span class="cov4" title="281">select </span>{
                 case err := &lt;-done:
-                        <span class="cov4" title="256">return err</span>
+                        <span class="cov4" title="277">return err</span>
                 case &lt;-s.closing:
                         <span class="cov1" title="2">return ErrClosed</span>
                 case &lt;-ctx.Done():
-                        <span class="cov1" title="1">return ctx.Err()</span>
+                        <span class="cov1" title="2">return ctx.Err()</span>
                 }
         case &lt;-s.closing:
                 // Session is closing, stop accepting sends
@@ -2493,46 +2615,46 @@ func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) 
 // sendMsg writes a message to the transport. Only one write is allowed at a time.
 // This method assumes it has exclusive access to MsgWriter().
 func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) {
-        <span class="cov4" title="256">w, err := s.tr.MsgWriter()
+        <span class="cov4" title="277">w, err := s.tr.MsgWriter()
         if err != nil </span>{
                 <span class="cov0" title="0">return fmt.Errorf("failed to get message writer: %w", err)
 </span>        }
-        <span class="cov4" title="256">defer func() </span>{
-                <span class="cov4" title="256">if closeErr := w.Close(); closeErr != nil &amp;&amp; err == nil </span>{
+        <span class="cov4" title="277">defer func() </span>{
+                <span class="cov4" title="277">if closeErr := w.Close(); closeErr != nil &amp;&amp; err == nil </span>{
                         <span class="cov0" title="0">err = fmt.Errorf("failed to flush message: %w", closeErr)
 </span>                }
         }()
 
-        <span class="cov4" title="256">return marshal(w)</span>
+        <span class="cov4" title="277">return marshal(w)</span>
 }
 
 // sendLoop processes the outbound write queue, ensuring only one message
 // is written to the transport at a time.
 func (s *Session) sendLoop() {
-        <span class="cov3" title="52">defer close(s.sendDone)
+        <span class="cov3" title="74">defer close(s.sendDone)
 </span>
-        <span class="cov3" title="52">for </span>{
-                <span class="cov4" title="308">var outMsg *writeReq
+        <span class="cov3" title="74">for </span>{
+                <span class="cov5" title="352">var outMsg *writeReq
                 select </span>{
                 case &lt;-s.closing:
-                        <span class="cov3" title="52">return</span>
-                case outMsg = &lt;-s.outQ:<span class="cov4" title="256"></span>
+                        <span class="cov3" title="74">return</span>
+                case outMsg = &lt;-s.outQ:<span class="cov4" title="278"></span>
                 }
 
                 // Shutdown and a queued send can both be ready. Reject the request
                 // if shutdown won the race before starting the write.
-                <span class="cov4" title="256">select </span>{
+                <span class="cov4" title="278">select </span>{
                 case &lt;-s.closing:
                         <span class="cov0" title="0">outMsg.done &lt;- ErrClosed
                         return</span>
                 case &lt;-outMsg.ctx.Done():
-                        <span class="cov0" title="0">outMsg.done &lt;- outMsg.ctx.Err()
+                        <span class="cov1" title="1">outMsg.done &lt;- outMsg.ctx.Err()
                         continue</span>
-                default:<span class="cov4" title="256"></span>
+                default:<span class="cov4" title="277"></span>
                 }
 
                 // Send the message and report result
-                <span class="cov4" title="256">outMsg.done &lt;- s.sendMsg(outMsg.writeFn)</span>
+                <span class="cov4" title="277">outMsg.done &lt;- s.sendMsg(outMsg.writeFn)</span>
         }
 }
 
@@ -2541,43 +2663,43 @@ func (s *Session) sendLoop() {
 func (s *Session) recvLoop() {
         // buffer used to "peel" into the message enough to read the first element
         // (i.e &lt;rpc-reply&gt; or &lt;notification&gt;)
-        <span class="cov3" title="56">buf := make([]byte, 4096)
+        <span class="cov3" title="78">buf := make([]byte, 4096)
         for </span>{
-                <span class="cov4" title="221">if err := s.recvMsg(buf); err != nil </span>{
+                <span class="cov4" title="263">if err := s.recvMsg(buf); err != nil </span>{
                         // Only log errors for unexpected failures (not graceful shutdown)
-                        <span class="cov3" title="56">select </span>{
-                        case &lt;-s.closing:<span class="cov2" title="17"></span>
+                        <span class="cov3" title="78">select </span>{
+                        case &lt;-s.closing:<span class="cov3" title="31"></span>
                                 // Graceful shutdown, don't log
                         default:
-                                <span class="cov3" title="39">if !errors.Is(err, io.EOF) </span>{
-                                        <span class="cov1" title="4">s.logger.Error("failed to receive message", "error", err)
+                                <span class="cov3" title="47">if !errors.Is(err, io.EOF) </span>{
+                                        <span class="cov2" title="5">s.logger.Error("failed to receive message", "error", err)
 </span>                                }
                         }
-                        <span class="cov3" title="56">break</span>
+                        <span class="cov3" title="78">break</span>
                 }
         }
 
-        <span class="cov3" title="56">select </span>{
-        case &lt;-s.closing:<span class="cov2" title="17"></span>
+        <span class="cov3" title="78">select </span>{
+        case &lt;-s.closing:<span class="cov3" title="32"></span>
         default:
-                <span class="cov3" title="39">s.logger.Warn("connection closed unexpectedly")</span>
+                <span class="cov3" title="46">s.logger.Warn("connection closed unexpectedly")</span>
         }
-        <span class="cov3" title="56">s.shutdown()
+        <span class="cov3" title="78">s.shutdown()
 </span>
         // Final cleanup when the loop exits
-        <span class="cov3" title="56">s.mu.Lock()
+        <span class="cov3" title="78">s.mu.Lock()
         for _, req := range s.reqs </span>{
                 <span class="cov4" title="105">close(req.msg)
 </span>        }
-        <span class="cov3" title="56">s.mu.Unlock()
+        <span class="cov3" title="78">s.mu.Unlock()
 </span>
-        <span class="cov3" title="56">_ = s.closeTransport()</span>
+        <span class="cov3" title="78">s.startTransportClose()</span>
 }
 
 func getMessageID(attrs []xml.Attr) string {
-        <span class="cov4" title="178">for _, attr := range attrs </span>{
-                <span class="cov5" title="365">if attr.Name.Local == "message-id" </span>{
-                        <span class="cov4" title="176">return attr.Value
+        <span class="cov4" title="199">for _, attr := range attrs </span>{
+                <span class="cov5" title="407">if attr.Name.Local == "message-id" </span>{
+                        <span class="cov4" title="197">return attr.Value
 </span>                }
         }
         <span class="cov1" title="2">return ""</span>
@@ -2592,133 +2714,133 @@ type sessionReader struct {
 }
 
 func (r *sessionReader) readEnvelope() (*xml.StartElement, error) {
-        <span class="cov4" title="208">start, err := startElement(xml.NewDecoder(r))
+        <span class="cov4" title="239">start, err := startElement(xml.NewDecoder(r))
         r.offset = 0
         r.replay = true
         return start, err
 </span>}
 
 func (r *sessionReader) fill() error {
-        <span class="cov8" title="54519">if r.offset &lt; len(r.buf) </span>{
-                <span class="cov8" title="30750">return nil
+        <span class="cov8" title="54606">if r.offset &lt; len(r.buf) </span>{
+                <span class="cov8" title="30806">return nil
 </span>        }
         // Preserve a read error until all bytes returned alongside it are used.
-        <span class="cov7" title="23769">if r.err != nil </span>{
+        <span class="cov7" title="23800">if r.err != nil </span>{
                 <span class="cov3" title="19">return r.err
 </span>        }
-        <span class="cov7" title="23750">if r.replay </span>{
+        <span class="cov7" title="23781">if r.replay </span>{
                 <span class="cov6" title="2179">r.buf = r.buf[:0]
                 r.offset = 0
 </span>        }
-        <span class="cov7" title="23750">r.buf = slices.Grow(r.buf, 1)
+        <span class="cov7" title="23781">r.buf = slices.Grow(r.buf, 1)
 </span>        // Borrowed from bufio.Reader.fill: limit consecutive empty reads.
-        <span class="cov7" title="23750">const maxConsecutiveEmptyReads = 100
+        <span class="cov7" title="23781">const maxConsecutiveEmptyReads = 100
         for range maxConsecutiveEmptyReads </span>{
-                <span class="cov7" title="23849">n, err := r.r.Read(r.buf[len(r.buf):cap(r.buf)])
+                <span class="cov7" title="23880">n, err := r.r.Read(r.buf[len(r.buf):cap(r.buf)])
                 r.buf = r.buf[:len(r.buf)+n]
                 r.err = err
                 if n &gt; 0 || err != nil </span>{
-                        <span class="cov7" title="23749">if n &gt; 0 </span>{
-                                <span class="cov7" title="23741">return nil
+                        <span class="cov7" title="23780">if n &gt; 0 </span>{
+                                <span class="cov7" title="23762">return nil
 </span>                        }
-                        <span class="cov2" title="8">return err</span>
+                        <span class="cov2" title="18">return err</span>
                 }
         }
         <span class="cov1" title="1">return io.ErrNoProgress</span>
 }
 
 func (r *sessionReader) ReadByte() (byte, error) {
-        <span class="cov10" title="490820">if r.offset == len(r.buf) </span>{
-                <span class="cov7" title="23675">if err := r.fill(); err != nil </span>{
-                        <span class="cov3" title="22">return 0, err
+        <span class="cov10" title="492376">if r.offset == len(r.buf) </span>{
+                <span class="cov7" title="23706">if err := r.fill(); err != nil </span>{
+                        <span class="cov3" title="32">return 0, err
 </span>                }
         }
-        <span class="cov9" title="490798">b := r.buf[r.offset]
+        <span class="cov9" title="492344">b := r.buf[r.offset]
         r.offset++
         return b, nil</span>
 }
 
 func (r *sessionReader) Read(p []byte) (int, error) {
-        <span class="cov9" title="228010">if len(p) == 0 </span>{
-                <span class="cov2" title="6">return 0, nil
+        <span class="cov9" title="228089">if len(p) == 0 </span>{
+                <span class="cov2" title="7">return 0, nil
 </span>        }
-        <span class="cov9" title="228004">if r.replay &amp;&amp; r.offset == len(r.buf) </span>{
-                <span class="cov9" title="197160">if r.err != nil </span>{
-                        <span class="cov2" title="9">return 0, r.err
+        <span class="cov9" title="228082">if r.replay &amp;&amp; r.offset == len(r.buf) </span>{
+                <span class="cov9" title="197182">if r.err != nil </span>{
+                        <span class="cov2" title="10">return 0, r.err
 </span>                }
-                <span class="cov9" title="197151">n, err := r.r.Read(p)
+                <span class="cov9" title="197172">n, err := r.r.Read(p)
                 r.err = err
                 return n, err</span>
         }
-        <span class="cov8" title="30844">if err := r.fill(); err != nil </span>{
+        <span class="cov8" title="30900">if err := r.fill(); err != nil </span>{
                 <span class="cov2" title="6">return 0, err
 </span>        }
-        <span class="cov8" title="30838">n := copy(p, r.buf[r.offset:])
+        <span class="cov8" title="30894">n := copy(p, r.buf[r.offset:])
         r.offset += n
         return n, nil</span>
 }
 
 func (s *Session) recvMsg(buf []byte) error {
-        <span class="cov4" title="245">r, err := s.tr.MsgReader()
+        <span class="cov4" title="287">r, err := s.tr.MsgReader()
         if err != nil </span>{
-                <span class="cov3" title="47">return err
+                <span class="cov3" title="58">return err
 </span>        }
-        <span class="cov4" title="198">defer func() </span>{
-                <span class="cov4" title="198">if err := r.Close(); err != nil </span>{
-                        <span class="cov2" title="6">select </span>{
-                        case &lt;-s.closing:<span class="cov1" title="4"></span>
+        <span class="cov4" title="229">defer func() </span>{
+                <span class="cov4" title="229">if err := r.Close(); err != nil </span>{
+                        <span class="cov2" title="17">select </span>{
+                        case &lt;-s.closing:<span class="cov2" title="14"></span>
                                 // Closing the transport can interrupt the reader's framing cleanup.
                         default:
-                                <span class="cov1" title="2">s.logger.Warn("failed to close message reader", "error", err)</span>
+                                <span class="cov1" title="3">s.logger.Warn("failed to close message reader", "error", err)</span>
                         }
                 }
         }()
 
-        <span class="cov4" title="198">reader := &amp;sessionReader{r: r, buf: buf[:0]}
+        <span class="cov4" title="229">reader := &amp;sessionReader{r: r, buf: buf[:0]}
         startElem, err := reader.readEnvelope()
         if err != nil </span>{
-                <span class="cov2" title="7">return fmt.Errorf("failed to parse message start: %w", err)
+                <span class="cov2" title="17">return fmt.Errorf("failed to parse message start: %w", err)
 </span>        }
 
-        <span class="cov4" title="191">switch startElem.Name </span>{
+        <span class="cov4" title="212">switch startElem.Name </span>{
         case xml.Name{Space: NetconfNamespace, Local: "rpc-reply"}:
-                <span class="cov4" title="167">msgID := getMessageID(startElem.Attr)
+                <span class="cov4" title="188">msgID := getMessageID(startElem.Attr)
                 if msgID == "" </span>{
                         <span class="cov1" title="1">s.logger.Warn("rpc-reply missing message-id")
                         return nil // Continue loop
 </span>                }
 
-                <span class="cov4" title="166">s.mu.Lock()
+                <span class="cov4" title="187">s.mu.Lock()
                 req, ok := s.reqs[msgID]
                 delete(s.reqs, msgID)
                 s.mu.Unlock()
 </span>
-                <span class="cov4" title="166">if !ok </span>{
+                <span class="cov4" title="187">if !ok </span>{
                         <span class="cov1" title="1">s.logger.Warn("unexpected rpc-reply", "message-id", msgID, "note", "possible timeout")
                         return nil // Continue loop
 </span>                }
 
-                <span class="cov4" title="165">readDone := make(chan struct{})
+                <span class="cov4" title="186">readDone := make(chan struct{})
                 replyReader := &amp;msgReader{
                         Reader: reader,
                         closer: r, // The raw transport reader
                         done:   readDone,
 </span>                }
 
-                <span class="cov4" title="165">select </span>{
+                <span class="cov4" title="186">select </span>{
                 case req.msg &lt;- &amp;Message{
                         reader:     replyReader,
                         messageID:  &amp;msgID,
                         Attributes: startElem.Attr,
                 }:
                         // We wait for the user to call Close() on the replyReader.
-                        <span class="cov4" title="162">&lt;-readDone
+                        <span class="cov4" title="182">&lt;-readDone
                         return nil</span>
 
                 case &lt;-req.ctx.Done():
                         <span class="cov1" title="1">return nil</span>
                 case &lt;-s.closing:
-                        <span class="cov1" title="2">close(req.msg)
+                        <span class="cov1" title="3">close(req.msg)
                         return ErrClosed</span>
                 }
 
@@ -2765,59 +2887,64 @@ func (s *Session) handleNotification(reader *msgReader, attrs []xml.Attr) {
 }
 
 func (s *Session) nextMessageID() string {
-        <span class="cov4" title="275">return strconv.FormatUint(s.seq.Add(1), 10)
+        <span class="cov4" title="298">return strconv.FormatUint(s.seq.Add(1), 10)
 </span>}
 
 // Prepare will prepare the given rpc by assigning it a message-id if it
 // doesn't have one already.
 func (s *Session) Prepare(rpc *RPC) *RPC {
-        <span class="cov4" title="276">if rpc.MessageID == "" </span>{
-                <span class="cov4" title="272">rpc = rpc.Clone()
+        <span class="cov4" title="299">if rpc.MessageID == "" </span>{
+                <span class="cov4" title="295">rpc = rpc.Clone()
                 rpc.MessageID = s.nextMessageID()
 </span>        }
 
-        <span class="cov4" title="276">return rpc</span>
+        <span class="cov4" title="299">return rpc</span>
 }
 
-// Do will send the given rpc message and wait for the response message.
+// Do sends rpc and returns the reply as a stream. Call [Message.Close] when
+// you're done reading. [Message.Decode] closes the message for you.
+//
+// Keep ctx active until you finish reading or close the reply. Canceling
+// it before then closes the entire session, including other pending RPCs.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
-        <span class="cov4" title="273">rpc = s.Prepare(rpc)
+        <span class="cov4" title="296">rpc = s.Prepare(rpc)
         ch := make(chan *Message)
 </span>
-        <span class="cov4" title="273">s.mu.Lock()
+        <span class="cov4" title="296">s.mu.Lock()
         _, ok := s.reqs[rpc.MessageID]
         if ok </span>{
                 <span class="cov1" title="1">s.mu.Unlock()
                 return nil, fmt.Errorf("rpc with message-id %q is already pending", rpc.MessageID)
 </span>        }
 
-        <span class="cov4" title="272">s.reqs[rpc.MessageID] = &amp;pendingResp{
+        <span class="cov4" title="295">s.reqs[rpc.MessageID] = &amp;pendingResp{
                 msg: ch,
                 ctx: ctx,
 </span>        }
-        <span class="cov4" title="272">s.mu.Unlock()
+        <span class="cov4" title="295">s.mu.Unlock()
 </span>
         // Cleanup if context triggers before send/recv
-        <span class="cov4" title="272">defer func() </span>{
-                <span class="cov4" title="272">s.mu.Lock()
+        <span class="cov4" title="295">defer func() </span>{
+                <span class="cov4" title="295">s.mu.Lock()
                 delete(s.reqs, rpc.MessageID)
                 s.mu.Unlock()
 </span>        }()
 
         // Send through the queue - marshal function avoids buffer allocation
-        <span class="cov4" title="272">if err := s.queueSend(ctx, func(w io.Writer) error </span>{
-                <span class="cov4" title="256">return xml.NewEncoder(w).Encode(rpc)
+        <span class="cov4" title="295">if err := s.queueSend(ctx, func(w io.Writer) error </span>{
+                <span class="cov4" title="277">return xml.NewEncoder(w).Encode(rpc)
 </span>        }); err != nil {
-                <span class="cov2" title="17">return nil, err
+                <span class="cov3" title="19">return nil, err
 </span>        }
 
         // Wait for the response
-        <span class="cov4" title="255">select </span>{
+        <span class="cov4" title="276">select </span>{
         case resp, ok := &lt;-ch:
-                <span class="cov4" title="255">if !ok </span>{
-                        <span class="cov4" title="103">return nil, ErrClosed
+                <span class="cov4" title="276">if !ok </span>{
+                        <span class="cov4" title="104">return nil, ErrClosed
 </span>                }
-                <span class="cov4" title="152">return resp, nil</span>
+                <span class="cov4" title="172">resp.reader.watch(ctx, s)
+                return resp, nil</span>
         case &lt;-ctx.Done():
                 <span class="cov0" title="0">return nil, ctx.Err()</span>
         }
@@ -2835,37 +2962,45 @@ func (s *Session) Exec(ctx context.Context, op any, reply any) error {
 // Call sends an RPC with op as its body, checks the reply for NETCONF errors,
 // and decodes it into reply. A non-nil reply must be a pointer representing the
 // full &lt;rpc-reply&gt; structure. If reply is nil, Call still checks for errors.
-// Call consumes and closes the reply before returning.
+// Call consumes and closes the reply before returning. If ctx is canceled
+// while reading the reply body, Call closes the session to interrupt the read.
 func (s *Session) Call(ctx context.Context, op any, reply any) error {
-        <span class="cov3" title="27">rpc := NewRPC(op)
+        <span class="cov3" title="40">rpc := NewRPC(op)
         msg, err := s.Do(ctx, rpc)
         if err != nil </span>{
-                <span class="cov2" title="7">return err
+                <span class="cov2" title="10">return err
 </span>        }
-        <span class="cov3" title="20">defer func() </span>{
-                <span class="cov3" title="20">_ = msg.Close()
-</span>        }()
-
-        <span class="cov3" title="20">raw, err := io.ReadAll(msg)
+        <span class="cov3" title="30">raw, err := io.ReadAll(msg)
         if err != nil </span>{
-                <span class="cov1" title="2">return fmt.Errorf("failed to read reply: %w", err)
+                <span class="cov2" title="5">err = fmt.Errorf("failed to read reply: %w", err)
+</span>        }
+        <span class="cov3" title="30">if closeErr := msg.Close(); closeErr != nil </span>{
+                <span class="cov2" title="5">if errors.Is(closeErr, ctx.Err()) </span>{
+                        <span class="cov1" title="4">return ctx.Err()
+</span>                }
+                <span class="cov1" title="1">if !errors.Is(err, closeErr) </span>{
+                        <span class="cov0" title="0">err = errors.Join(err, fmt.Errorf("failed to close reply: %w", closeErr))
+</span>                }
+        }
+        <span class="cov3" title="26">if err != nil </span>{
+                <span class="cov1" title="1">return err
 </span>        }
 
-        <span class="cov2" title="18">var rpcReply RPCReply
+        <span class="cov3" title="25">var rpcReply RPCReply
         if err := xml.Unmarshal(raw, &amp;rpcReply); err != nil </span>{
                 <span class="cov1" title="1">return fmt.Errorf("failed to parse rpc-reply: %w", err)
 </span>        }
-        <span class="cov2" title="17">if err := rpcReply.Err(); err != nil </span>{
+        <span class="cov3" title="24">if err := rpcReply.Err(); err != nil </span>{
                 <span class="cov1" title="2">return err
 </span>        }
 
-        <span class="cov2" title="15">if reply != nil </span>{
+        <span class="cov3" title="22">if reply != nil </span>{
                 <span class="cov1" title="1">if err := xml.Unmarshal(raw, reply); err != nil </span>{
                         <span class="cov0" title="0">return fmt.Errorf("failed to decode response: %w", err)
 </span>                }
         }
 
-        <span class="cov2" title="15">return nil</span>
+        <span class="cov3" title="22">return nil</span>
 }
 
 // Close will gracefully close the sessions first by sending a `close-session`
@@ -2874,33 +3009,31 @@ func (s *Session) Call(ctx context.Context, op any, reply any) error {
 // Cancellation of ctx interrupts the graceful close exchange by closing the
 // transport and is reported in the returned error.
 func (s *Session) Close(ctx context.Context) error {
-        <span class="cov3" title="21">var closeErr error
+        <span class="cov3" title="25">var closeErr error
 </span>
-        <span class="cov3" title="21">s.closeOnce.Do(func() </span>{
+        <span class="cov3" title="25">s.closeOnce.Do(func() </span>{
                 // Draining the close reply can block on transport I/O. Close the
                 // transport on cancellation so the context also bounds that drain.
-                <span class="cov3" title="21">stop := context.AfterFunc(ctx, func() </span>{
-                        <span class="cov1" title="3">_ = s.closeTransport()
-</span>                })
-                <span class="cov3" title="21">defer stop()
+                <span class="cov3" title="25">stop := context.AfterFunc(ctx, s.abortTransport)
+                defer stop()
 </span>
                 // Cancel notification context to signal handlers to stop
-                <span class="cov3" title="21">s.notifCancel()
+                <span class="cov3" title="25">s.notifCancel()
 </span>
-                <span class="cov3" title="21">type closeSession struct {
+                <span class="cov3" title="25">type closeSession struct {
                         XMLName xml.Name `xml:"close-session"`
 </span>                }
 
                 // Attempt graceful shutdown before closing the underlying transport.
-                <span class="cov3" title="21">closeErr = s.Call(ctx, &amp;closeSession{}, nil)
+                <span class="cov3" title="25">closeErr = s.Call(ctx, &amp;closeSession{}, nil)
 </span>
                 // Stop senders and the send loop without closing outQ, which may
                 // still have concurrent senders in queueSend's select.
-                <span class="cov3" title="21">s.shutdown()
+                <span class="cov3" title="25">s.shutdown()
 </span>
                 // Wait for sendLoop to exit
-                <span class="cov3" title="21">select </span>{
-                case &lt;-s.sendDone:<span class="cov2" title="18"></span>
+                <span class="cov3" title="25">select </span>{
+                case &lt;-s.sendDone:<span class="cov3" title="22"></span>
                         // sendLoop finished cleanly
                 case &lt;-ctx.Done():
                         // Context expired - close transport immediately
@@ -2908,18 +3041,18 @@ func (s *Session) Close(ctx context.Context) error {
                 }
 
                 // Close the connection and ignore errors if the remote side hung up first.
-                <span class="cov3" title="21">if err := s.closeTransport(); err != nil &amp;&amp;
+                <span class="cov3" title="25">if err := s.closeTransport(ctx); err != nil &amp;&amp;
                         !errors.Is(err, net.ErrClosed) &amp;&amp;
                         !errors.Is(err, io.EOF) &amp;&amp;
                         !errors.Is(err, syscall.EPIPE) </span>{
-                        <span class="cov1" title="3">closeErr = errors.Join(closeErr, err)
+                        <span class="cov1" title="4">closeErr = errors.Join(closeErr, err)
 </span>                }
-                <span class="cov3" title="21">if err := ctx.Err(); err != nil &amp;&amp; !errors.Is(closeErr, err) </span>{
-                        <span class="cov1" title="2">closeErr = errors.Join(err, closeErr)
+                <span class="cov3" title="25">if err := ctx.Err(); err != nil &amp;&amp; !errors.Is(closeErr, err) </span>{
+                        <span class="cov1" title="1">closeErr = errors.Join(err, closeErr)
 </span>                }
         })
 
-        <span class="cov3" title="21">return closeErr</span>
+        <span class="cov3" title="25">return closeErr</span>
 }
 </pre>
 		
@@ -3748,8 +3881,8 @@ func (w *markedWriter) Close() error {
 
 import (
         "context"
-        "errors"
         "fmt"
+        "io"
         "net"
 
         "golang.org/x/crypto/ssh"
@@ -3768,6 +3901,8 @@ type Transport struct {
         // and should close it when the transport is closed.  This is is set to true
         // when used with `Dial`.
         managedConn bool
+        // For caller-owned clients, Close must interrupt reads locally.
+        stdout *io.PipeReader
 
         *framer
 }
@@ -3782,23 +3917,23 @@ type Transport struct {
 // When the transport is closed the underlying connection is also closed.
 // Canceling ctx after Dial succeeds does not close the connection.
 func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (tr *Transport, err error) {
-        <span class="cov10" title="11">d := net.Dialer{Timeout: config.Timeout}
+        <span class="cov9" title="12">d := net.Dialer{Timeout: config.Timeout}
         conn, err := d.DialContext(ctx, network, addr)
         if err != nil </span>{
                 <span class="cov1" title="1">return nil, err
 </span>        }
 
-        <span class="cov9" title="10">stop := context.AfterFunc(ctx, func() </span>{
+        <span class="cov8" title="11">stop := context.AfterFunc(ctx, func() </span>{
                 <span class="cov1" title="1">_ = conn.Close()
 </span>        })
-        <span class="cov9" title="10">defer func() </span>{
-                <span class="cov9" title="10">if !stop() &amp;&amp; err == nil </span>{
+        <span class="cov8" title="11">defer func() </span>{
+                <span class="cov8" title="11">if !stop() &amp;&amp; err == nil </span>{
                         <span class="cov0" title="0">tr = nil
                         err = ctx.Err()
 </span>                }
         }()
 
-        <span class="cov9" title="10">sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
+        <span class="cov8" title="11">sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
         if err != nil </span>{
                 // ssh.NewClientConn closes the underlying connection so no need to call conn.Close()
                 <span class="cov3" title="2">if ctx.Err() != nil </span>{
@@ -3807,9 +3942,9 @@ func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (
                 <span class="cov1" title="1">return nil, err</span>
         }
 
-        <span class="cov8" title="8">client := ssh.NewClient(sshConn, chans, reqs)
+        <span class="cov8" title="9">client := ssh.NewClient(sshConn, chans, reqs)
 </span>
-        <span class="cov8" title="8">t, err := newTransport(client, true)
+        <span class="cov8" title="9">t, err := newTransport(client, true)
         if err != nil </span>{
                 // Close the client to not leak it on transport failure.
                 <span class="cov1" title="1">_ = client.Close()
@@ -3819,7 +3954,7 @@ func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (
                 <span class="cov1" title="1">return nil, err</span>
         }
 
-        <span class="cov8" title="7">return t, nil</span>
+        <span class="cov7" title="8">return t, nil</span>
 }
 
 // NewTransport will create a new ssh transport as defined in RFC6242 for use
@@ -3827,64 +3962,87 @@ func Dial(ctx context.Context, network, addr string, config *ssh.ClientConfig) (
 // closed when the transport is closed (however any sessions and subsystems
 // are still closed).
 func NewTransport(client *ssh.Client) (*Transport, error) {
-        <span class="cov3" title="2">return newTransport(client, false)
+        <span class="cov6" title="6">return newTransport(client, false)
 </span>}
 
 func newTransport(client *ssh.Client, managed bool) (*Transport, error) {
-        <span class="cov9" title="10">sess, err := client.NewSession()
+        <span class="cov10" title="16">sess, err := client.NewSession()
         if err != nil </span>{
                 <span class="cov0" title="0">return nil, fmt.Errorf("failed to create ssh session: %w", err)
 </span>        }
 
-        <span class="cov9" title="10">w, err := sess.StdinPipe()
+        <span class="cov10" title="16">w, err := sess.StdinPipe()
         if err != nil </span>{
                 <span class="cov0" title="0">_ = sess.Close()
                 return nil, fmt.Errorf("failed to create stdin pipe: %w", err)
 </span>        }
 
-        <span class="cov9" title="10">r, err := sess.StdoutPipe()
+        <span class="cov10" title="16">r, err := sess.StdoutPipe()
         if err != nil </span>{
                 <span class="cov0" title="0">_ = sess.Close()
                 return nil, fmt.Errorf("failed to create stdout pipe: %w", err)
 </span>        }
 
-        <span class="cov9" title="10">const subsystem = "netconf"
+        <span class="cov10" title="16">const subsystem = "netconf"
         if err := sess.RequestSubsystem(subsystem); err != nil </span>{
                 <span class="cov3" title="2">_ = sess.Close()
                 return nil, fmt.Errorf("failed to start netconf ssh subsytem: %w", err)
 </span>        }
 
-        <span class="cov8" title="8">return &amp;Transport{
+        <span class="cov9" title="14">t := &amp;Transport{
                 c:           client,
                 managedConn: managed,
                 sess:        sess,
-
-                framer: transport.NewFramer(r, w),
-        }, nil</span>
+</span>        }
+        <span class="cov9" title="14">if !managed </span>{
+                // Session.Close sends SSH_MSG_CHANNEL_CLOSE, but a channel read
+                // waits for the peer to respond. Give the framer a local read end
+                // we can close without taking down the caller's other channels.
+                <span class="cov6" title="5">pr, pw := io.Pipe()
+                go func(src io.Reader) </span>{
+                        <span class="cov6" title="5">_, err := io.Copy(pw, src)
+                        _ = pw.CloseWithError(err)
+</span>                }(r)
+                <span class="cov6" title="5">t.stdout = pr
+                r = pr</span>
+        }
+        <span class="cov9" title="14">t.framer = transport.NewFramer(r, w)
+        return t, nil</span>
 }
 
-// Close will close the underlying transport.  If the connection was created
-// with Dial then then underlying ssh.Client is closed as well.  If not only
-// the sessions is closed.
+// Abort interrupts local reads without waiting for a blocked SSH write.
+// On a caller-owned client, the channel close may remain pending until the
+// connection recovers or the caller closes it.
+func (t *Transport) Abort() {
+        <span class="cov6" title="5">if t.managedConn </span>{
+                <span class="cov1" title="1">_ = t.c.Close()
+                return
+</span>        }
+        <span class="cov5" title="4">_ = t.stdout.Close()
+        go func() </span>{ <span class="cov5" title="4">_ = t.sess.Close() }</span>()
+}
+
+// Close interrupts local reads and closes the NETCONF channel. It closes the
+// underlying SSH client only if the transport was created with [Dial].
+// On a caller-owned client, Close waits for the channel close to be written.
 func (t *Transport) Close() error {
+        // Closing the connection also closes the channel. Don't send a channel
+        // close first: it can wait forever behind a write the peer isn't reading.
+        <span class="cov8" title="10">if t.managedConn </span>{
+                <span class="cov8" title="9">if err := t.c.Close(); err != nil </span>{
+                        <span class="cov1" title="1">return fmt.Errorf("failed to close ssh connection: %w", err)
+</span>                }
+                <span class="cov7" title="8">return nil</span>
+        }
+
         // Close the channel directly. Closing stdin first sends SSH EOF through
         // CloseWrite, which is not safe to call concurrently with an active write.
         // SSH permits channel close without a preceding EOF (RFC 4254 section 5.3).
-        <span class="cov9" title="9">var retErr error
-</span>
-        <span class="cov9" title="9">if err := t.sess.Close(); err != nil </span>{
-                <span class="cov1" title="1">retErr = errors.Join(retErr, fmt.Errorf("failed to close ssh channel: %w", err))
+        <span class="cov1" title="1">_ = t.stdout.Close()
+        if err := t.sess.Close(); err != nil </span>{
+                <span class="cov0" title="0">return fmt.Errorf("failed to close ssh channel: %w", err)
 </span>        }
-
-        // If this is a "managed connection" (i.e one created with Dial) then we are
-        // responsible to close the connection.
-        <span class="cov9" title="9">if t.managedConn </span>{
-                <span class="cov8" title="8">if err := t.c.Close(); err != nil </span>{
-                        <span class="cov1" title="1">return errors.Join(retErr, fmt.Errorf("failed to close ssh connection: %w", err))
-</span>                }
-        }
-
-        <span class="cov8" title="8">return retErr</span>
+        <span class="cov1" title="1">return nil</span>
 }
 </pre>
 		

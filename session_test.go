@@ -1019,6 +1019,26 @@ func TestSessionReaderReplay(t *testing.T) {
 	}
 }
 
+func TestSessionReaderEnvelopeSize(t *testing.T) {
+	const limit = 64 << 10
+	const tag = "<rpc-reply>"
+	for _, size := range []int{0, 1, 4096, 5000, limit + 1} {
+		for _, over := range []int{0, 1} {
+			t.Run(fmt.Sprintf("buffer=%d/over=%d", size, over), func(t *testing.T) {
+				payload := strings.Repeat(" ", limit-len(tag)+over) + tag + strings.Repeat("x", limit)
+				src := strings.NewReader(payload)
+				r := &sessionReader{r: src, buf: make([]byte, 0, size)}
+				_, err := r.readEnvelope()
+				be.Equal(t, over > 0, errors.Is(err, ErrMessageTooLarge))
+				if over == 0 {
+					be.NilErr(t, err)
+				}
+				be.Equal(t, limit, len(payload)-src.Len())
+			})
+		}
+	}
+}
+
 func TestSessionReaderBodyError(t *testing.T) {
 	wantErr := errors.New("connection interrupted")
 	payload := testutil.Reply("42", "<data>"+strings.Repeat("x", 8192)+"</data>")
@@ -1349,6 +1369,192 @@ func TestReceiveFailureUnblocksSenders(t *testing.T) {
 type pipeTransport struct {
 	*transport.Framer
 	net.Conn
+}
+
+func TestCallReplySize(t *testing.T) {
+	body := "<data>" + strings.Repeat("x", 10_000) + "</data>"
+	size := int64(len(testutil.Reply("1", body)))
+	for _, tc := range []struct {
+		name    string
+		limit   int64
+		wantErr error
+	}{
+		{"exact", size, nil},
+		{"over", size - 1, ErrMessageTooLarge},
+		{"unlimited", 0, nil},
+		{"negative", -1, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tr := testutil.NewTransport(func(req string) []string {
+				if strings.Contains(req, "<hello") {
+					return []string{helloGood}
+				}
+				return []string{testutil.Reply(testutil.ExtractMessageID(req), body)}
+			})
+			defer func() { _ = tr.Close() }()
+			s, err := NewSession(tr, WithLogger(nil), WithMaxReplySize(tc.limit))
+			be.NilErr(t, err)
+
+			// The limit applies whether or not the reply is decoded.
+			err = s.Call(t.Context(), RawXML("<get/>"), nil)
+			be.True(t, errors.Is(err, tc.wantErr))
+			if tc.wantErr != nil {
+				<-s.Done()
+				return
+			}
+			var reply struct {
+				Data string `xml:"data"`
+			}
+			be.NilErr(t, s.Call(t.Context(), RawXML("<get/>"), &reply))
+			be.Equal(t, 10_000, len(reply.Data))
+		})
+	}
+}
+
+// Call must reject a reply as soon as it is over the limit, even if the peer
+// then stops sending without ending the message.
+func TestCallReplySizeStalled(t *testing.T) {
+	const start = `<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="1">`
+	for _, tc := range []struct {
+		name  string
+		limit int
+		sent  string
+	}{
+		{"in body", len(start) + 10, start + "<data>12345"},
+		{"after start tag", len(start) - 1, start},
+		{"in start tag", 10, start},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				client, server := net.Pipe()
+				defer func() { _ = server.Close() }()
+				go func() {
+					peer := transport.NewFramer(server, server)
+					hello := strings.ReplaceAll(helloGood, "base:1.1", "base:1.0")
+					for _, out := range []string{hello + "]]>]]>", tc.sent} {
+						r, err := peer.MsgReader()
+						if err != nil {
+							return
+						}
+						_ = r.Close()
+						_, _ = io.WriteString(server, out)
+					}
+				}()
+
+				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+				defer cancel()
+				tr := &pipeTransport{transport.NewFramer(client, client), client}
+				s, err := NewSessionContext(ctx, tr, WithLogger(nil), WithMaxReplySize(int64(tc.limit)))
+				be.NilErr(t, err)
+				err = s.Call(ctx, RawXML("<get/>"), nil)
+				be.True(t, errors.Is(err, ErrMessageTooLarge))
+				<-s.Done()
+			})
+		})
+	}
+}
+
+func TestDoIgnoresReplySize(t *testing.T) {
+	tr := testutil.NewTransport(echoHandler)
+	defer func() { _ = tr.Close() }()
+	s, err := NewSession(tr, WithLogger(nil), WithMaxReplySize(1))
+	be.NilErr(t, err)
+	msg, err := s.Do(t.Context(), NewRPC(RawXML("<get/>")))
+	be.NilErr(t, err)
+	be.NilErr(t, msg.Decode(&RPCReply{}))
+}
+
+// A peer that never stops sending must be cut off, not drained.
+func TestEndlessMessage(t *testing.T) {
+	const reply = `<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="1"><data>`
+	for _, stage := range []string{"hello", "envelope", "reply", "after reply"} {
+		t.Run(stage, func(t *testing.T) {
+			client, server := net.Pipe()
+			defer func() { _ = client.Close() }()
+			go func() {
+				peer := transport.NewFramer(server, server)
+				start := map[string]string{
+					"hello":       strings.TrimSuffix(helloGood, "</hello>"),
+					"envelope":    "<!--",
+					"reply":       reply,
+					"after reply": reply + "</data></rpc-reply>",
+				}[stage]
+				r, err := peer.MsgReader()
+				if err != nil {
+					return
+				}
+				_ = r.Close()
+				if stage != "hello" {
+					hello := strings.ReplaceAll(helloGood, "base:1.1", "base:1.0")
+					_, _ = io.WriteString(server, hello+"]]>]]>")
+					if r, err = peer.MsgReader(); err != nil {
+						return
+					}
+					_ = r.Close()
+				}
+				_, err = io.WriteString(server, start)
+				for fill := strings.Repeat(" ", 32<<10); err == nil; {
+					_, err = io.WriteString(server, fill)
+				}
+			}()
+
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			tr := &pipeTransport{transport.NewFramer(client, client), client}
+			s, err := NewSessionContext(ctx, tr, WithLogger(nil), WithMaxReplySize(1<<20))
+			if stage == "hello" {
+				be.True(t, errors.Is(err, ErrMessageTooLarge))
+				return
+			}
+			be.NilErr(t, err)
+			err = s.Call(ctx, RawXML("<get/>"), &RPCReply{})
+			if stage == "envelope" {
+				// The message can't be matched to a request.
+				be.True(t, errors.Is(err, ErrClosed))
+			} else {
+				be.True(t, errors.Is(err, ErrMessageTooLarge))
+			}
+			<-s.Done()
+		})
+	}
+}
+
+func TestCallErrorLeavesReply(t *testing.T) {
+	// Errors count wherever they appear, and suppress decoding.
+	const rpcErr = "<rpc-error><error-severity>error</error-severity></rpc-error>"
+	for _, body := range []string{rpcErr + "<data>new</data>", "<data>new</data>" + rpcErr} {
+		tr := testutil.NewTransport(func(req string) []string {
+			if strings.Contains(req, "<hello") {
+				return []string{helloGood}
+			}
+			return []string{testutil.Reply(testutil.ExtractMessageID(req), body)}
+		})
+		s, err := NewSession(tr, WithLogger(nil))
+		be.NilErr(t, err)
+		reply := struct {
+			Data string `xml:"data"`
+		}{"old"}
+		err = s.Call(t.Context(), RawXML("<get/>"), &reply)
+		_, ok := errors.AsType[RPCErrors](err)
+		be.True(t, ok)
+		be.Equal(t, "old", reply.Data)
+		be.NilErr(t, tr.Close())
+	}
+}
+
+func TestChunkBuffer(t *testing.T) {
+	want := make([]byte, 5<<20)
+	for i := range want {
+		want[i] = byte(i ^ i>>8 ^ i>>16)
+	}
+	var b chunkBuffer
+	for p := want; len(p) > 0; {
+		n := min(len(p), 7001)
+		_, err := b.Write(p[:n])
+		be.NilErr(t, err)
+		p = p[n:]
+	}
+	be.NilErr(t, iotest.TestReader(&b, want))
 }
 
 func TestClosePartialReplyDeadline(t *testing.T) {
@@ -2267,6 +2473,7 @@ func TestWithHelloTimeoutDefault(t *testing.T) {
 	defer func() { _ = tt.Close() }()
 
 	be.Equal(t, DefaultHelloTimeout, session.helloTimeout)
+	be.Equal(t, DefaultMaxReplySize, session.maxReplySize)
 }
 
 func TestHelloTimeoutExpired(t *testing.T) {

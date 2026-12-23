@@ -62,6 +62,11 @@ Use XML tags or implement `xml.Marshaler` for your operation. You can also pass
 raw operation XML as a string, such as `"<get/>"`. `Call` consumes and closes the
 response before returning.
 
+`Call` accepts replies up to 128 MiB by default. A larger reply fails with
+`netconf.ErrMessageTooLarge` and closes the session. Change the limit with
+`netconf.WithMaxReplySize` when you create the session. Decoding can use several
+times the size of the reply in memory.
+
 ## Streaming replies with Do
 
 Use `Do` to process a reply as a stream or bring your own XML parser.
@@ -104,6 +109,35 @@ if err := reply.Err(); err != nil {
 `RPCReply.Err()` after decoding, or inspect the error elements in your own parser.
 `Err()` returns only severity-error entries; warnings remain available in
 `RPCReply.RPCErrors`.
+
+### Limiting reply size
+
+**`Do` and `Message.Decode` do not limit the size of a reply**, and
+`WithMaxReplySize` has no effect on them. If you don't trust the server to send a
+reasonable amount:
+
+- Limit how much you read, for example with `io.LimitReader`.
+- Give the context a deadline. Without one, a server that never ends its reply
+  can block `Read`, `Decode`, and `Close` forever.
+- Cancel the context before closing a reply you've given up on. `Close` alone
+  reads and discards the rest of the reply. Canceling closes the session instead.
+
+```go
+ctx, cancel := context.WithTimeout(ctx, time.Minute)
+defer cancel()
+
+msg, err := s.Do(ctx, netconf.NewRPC("<get/>"))
+if err != nil {
+	return err
+}
+defer msg.Close()
+
+// A reply over maxSize is cut short, so decoding it fails.
+if err := xml.NewDecoder(io.LimitReader(msg, maxSize)).Decode(&reply); err != nil {
+	cancel() // Closes the session instead of reading the rest.
+	return err
+}
+```
 
 ## Inspecting errors
 

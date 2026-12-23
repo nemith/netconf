@@ -110,38 +110,10 @@ if err := reply.Err(); err != nil {
 `Err()` returns only severity-error entries; warnings remain available in
 `RPCReply.RPCErrors`.
 
-### Limiting reply size
-
-**`Do` and `Message.Decode` do not limit the size of a reply**, and
-`WithMaxReplySize` has no effect on them. If you don't trust the server to send a
-reasonable amount:
-
-- Limit how much you read, for example with `io.LimitReader`.
-- Give the context a deadline. Without one, a server that never ends its reply
-  can block `Read`, `Decode`, and `Close` forever.
-- Cancel the context before closing a reply you've given up on. `Close` alone
-  reads and discards the rest of the reply. Canceling closes the session instead.
-
-```go
-ctx, cancel := context.WithTimeout(ctx, time.Minute)
-defer cancel()
-
-msg, err := s.Do(ctx, netconf.NewRPC("<get/>"))
-if err != nil {
-	return err
-}
-defer msg.Close()
-
-data, err := io.ReadAll(io.LimitReader(msg, maxSize+1))
-if err != nil {
-	return err
-}
-if len(data) > maxSize {
-	cancel() // Closes the session instead of reading the rest.
-	return netconf.ErrMessageTooLarge
-}
-return xml.Unmarshal(data, &reply)
-```
+`Do` and `Message.Decode` do not limit the size of a reply. If you don't trust
+the server, use `io.LimitReader` and give the context a deadline. To give up on a
+reply early, cancel the context before calling `Close`, which otherwise reads the
+rest of the reply.
 
 ## Inspecting errors
 

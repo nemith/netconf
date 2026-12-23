@@ -910,40 +910,9 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 // Keep ctx active until you finish reading or close the reply. Canceling
 // it before then closes the entire session, including other pending RPCs.
 //
-// # Reply size
-//
-// Do does not limit the size of the reply, and [WithMaxReplySize] has no
-// effect on it. Do itself holds little of the reply in memory, but whatever
-// reads the stream can hold all of it. That includes [io.ReadAll], an
-// [xml.Decoder] and [Message.Decode]. If you don't trust the server to send a
-// reasonable amount, you have to do three things:
-//
-//   - Limit how much you read, for example with [io.LimitReader].
-//   - Give ctx a deadline. Without one, a server that never ends its reply can
-//     block Read, Decode and Close forever.
-//   - Cancel ctx before closing a reply you've given up on. Close alone reads
-//     and discards the rest of the reply, however long it is.
-//
-// For example:
-//
-//	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-//	defer cancel()
-//
-//	msg, err := session.Do(ctx, rpc)
-//	if err != nil {
-//		return err
-//	}
-//	defer msg.Close()
-//
-//	data, err := io.ReadAll(io.LimitReader(msg, maxSize+1))
-//	if err != nil {
-//		return err
-//	}
-//	if len(data) > maxSize {
-//		cancel() // Closes the session instead of reading the rest.
-//		return netconf.ErrMessageTooLarge
-//	}
-//	return xml.Unmarshal(data, &reply)
+// Do does not limit the size of the reply. If you don't trust the server, use
+// [io.LimitReader] and give ctx a deadline. To give up on a reply early, cancel
+// ctx before calling Close, which otherwise reads the rest of the reply.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	rpc = s.Prepare(rpc)
 	ch := make(chan *Message)

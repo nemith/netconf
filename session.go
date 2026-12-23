@@ -324,12 +324,17 @@ func (s *Session) handshake(ctx context.Context) error {
 
 	// Large enough for devices that advertise thousands of YANG modules.
 	const maxHelloSize = 4 << 20
+	hello := &limitReader{r: r, left: maxHelloSize}
 	var serverMsg Hello
-	if err := xml.NewDecoder(&limitReader{r: r, left: maxHelloSize}).Decode(&serverMsg); err != nil {
-		if errors.Is(err, ErrMessageTooLarge) {
-			// Closing the reader would wait for the rest of the message.
-			s.abortTransport()
-		}
+	err = xml.NewDecoder(hello).Decode(&serverMsg)
+
+	// The parser stops at the end of the root element or at a syntax error.
+	// Read the rest here because Close would do so without a limit.
+	if _, drainErr := io.Copy(io.Discard, hello); errors.Is(drainErr, ErrMessageTooLarge) {
+		s.abortTransport()
+		err = drainErr
+	}
+	if err != nil {
 		if ctx.Err() != nil {
 			return fmt.Errorf("hello handshake: %w", ctx.Err())
 		}
@@ -783,12 +788,18 @@ func (s *Session) recvMsg(buf []byte) error {
 	}()
 
 	reader := &sessionReader{r: r, buf: buf[:0], maxReplySize: s.maxReplySize}
-	startElem, err := reader.readEnvelope()
-	if err != nil {
-		if errors.Is(err, ErrMessageTooLarge) {
-			// Closing the reader would wait for the rest of the message.
+
+	// A bad message ends the session, so don't let Close wait for the rest of
+	// it. If reading has already ended there is nothing to wait for.
+	abortUnread := func() {
+		if reader.err == nil {
 			s.abortTransport()
 		}
+	}
+
+	startElem, err := reader.readEnvelope()
+	if err != nil {
+		abortUnread()
 		return fmt.Errorf("failed to parse message start: %w", err)
 	}
 
@@ -856,6 +867,7 @@ func (s *Session) recvMsg(buf []byte) error {
 		return nil
 
 	default:
+		abortUnread()
 		return fmt.Errorf("netconf: unknown message type: %s", startElem.Name.Local)
 	}
 }
@@ -906,7 +918,7 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 // [xml.Decoder] and [Message.Decode]. If you don't trust the server to send a
 // reasonable amount, you have to do three things:
 //
-//   - Limit how much you read, for example with [io.LimitReader].
+//   - Limit how much you read, for example with [io.LimitedReader].
 //   - Give ctx a deadline. Without one, a server that never ends its reply can
 //     block Read, Decode and Close forever.
 //   - Cancel ctx before closing a reply you've given up on. Close alone reads
@@ -923,11 +935,19 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 //	}
 //	defer msg.Close()
 //
-//	// A reply over maxSize is cut short, so decoding it fails.
-//	if err := xml.NewDecoder(io.LimitReader(msg, maxSize)).Decode(&reply); err != nil {
-//		cancel() // Closes the session instead of reading the rest.
-//		return err
+//	body := &io.LimitedReader{R: msg, N: maxSize + 1}
+//	err = xml.NewDecoder(body).Decode(&reply)
+//
+//	// Decode can stop before the end of the message. Read the rest here
+//	// because Close would do so without a limit.
+//	if _, readErr := io.Copy(io.Discard, body); err == nil {
+//		err = readErr
 //	}
+//	if body.N == 0 {
+//		cancel() // Closes the session instead of reading the rest.
+//		return netconf.ErrMessageTooLarge
+//	}
+//	return err
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	rpc = s.Prepare(rpc)
 	ch := make(chan *Message)

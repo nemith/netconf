@@ -116,7 +116,7 @@ if err := reply.Err(); err != nil {
 `WithMaxReplySize` has no effect on them. If you don't trust the server to send a
 reasonable amount:
 
-- Limit how much you read, for example with `io.LimitReader`.
+- Limit how much you read, for example with `io.LimitedReader`.
 - Give the context a deadline. Without one, a server that never ends its reply
   can block `Read`, `Decode`, and `Close` forever.
 - Cancel the context before closing a reply you've given up on. `Close` alone
@@ -132,11 +132,19 @@ if err != nil {
 }
 defer msg.Close()
 
-// A reply over maxSize is cut short, so decoding it fails.
-if err := xml.NewDecoder(io.LimitReader(msg, maxSize)).Decode(&reply); err != nil {
-	cancel() // Closes the session instead of reading the rest.
-	return err
+body := &io.LimitedReader{R: msg, N: maxSize + 1}
+err = xml.NewDecoder(body).Decode(&reply)
+
+// Decode can stop before the end of the message. Read the rest here
+// because Close would do so without a limit.
+if _, readErr := io.Copy(io.Discard, body); err == nil {
+	err = readErr
 }
+if body.N == 0 {
+	cancel() // Closes the session instead of reading the rest.
+	return netconf.ErrMessageTooLarge
+}
+return err
 ```
 
 ## Inspecting errors

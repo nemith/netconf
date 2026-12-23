@@ -1467,24 +1467,32 @@ func TestDoIgnoresReplySize(t *testing.T) {
 // A peer that never stops sending must be cut off, not drained.
 func TestEndlessMessage(t *testing.T) {
 	const reply = `<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="1"><data>`
-	for _, stage := range []string{"hello", "envelope", "reply", "after reply"} {
+	for _, stage := range []string{
+		"hello", "malformed hello", "after hello",
+		"envelope", "malformed envelope", "unknown message",
+		"reply", "after reply",
+	} {
 		t.Run(stage, func(t *testing.T) {
 			client, server := net.Pipe()
 			defer func() { _ = client.Close() }()
 			go func() {
 				peer := transport.NewFramer(server, server)
 				start := map[string]string{
-					"hello":       strings.TrimSuffix(helloGood, "</hello>"),
-					"envelope":    "<!--",
-					"reply":       reply,
-					"after reply": reply + "</data></rpc-reply>",
+					"hello":              strings.TrimSuffix(helloGood, "</hello>"),
+					"malformed hello":    "<>",
+					"after hello":        helloGood,
+					"envelope":           "<!--",
+					"malformed envelope": "<>",
+					"unknown message":    "<unknown>",
+					"reply":              reply,
+					"after reply":        reply + "</data></rpc-reply>",
 				}[stage]
 				r, err := peer.MsgReader()
 				if err != nil {
 					return
 				}
 				_ = r.Close()
-				if stage != "hello" {
+				if !strings.Contains(stage, "hello") {
 					hello := strings.ReplaceAll(helloGood, "base:1.1", "base:1.0")
 					_, _ = io.WriteString(server, hello+"]]>]]>")
 					if r, err = peer.MsgReader(); err != nil {
@@ -1502,17 +1510,17 @@ func TestEndlessMessage(t *testing.T) {
 			defer cancel()
 			tr := &pipeTransport{transport.NewFramer(client, client), client}
 			s, err := NewSessionContext(ctx, tr, WithLogger(nil), WithMaxReplySize(1<<20))
-			if stage == "hello" {
+			if strings.Contains(stage, "hello") {
 				be.True(t, errors.Is(err, ErrMessageTooLarge))
 				return
 			}
 			be.NilErr(t, err)
 			err = s.Call(ctx, RawXML("<get/>"), &RPCReply{})
-			if stage == "envelope" {
+			if strings.Contains(stage, "reply") {
+				be.True(t, errors.Is(err, ErrMessageTooLarge))
+			} else {
 				// The message can't be matched to a request.
 				be.True(t, errors.Is(err, ErrClosed))
-			} else {
-				be.True(t, errors.Is(err, ErrMessageTooLarge))
 			}
 			<-s.Done()
 		})

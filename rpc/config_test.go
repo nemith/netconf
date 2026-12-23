@@ -336,7 +336,7 @@ func TestPartialLock_MarshalXML(t *testing.T) {
 			op: PartialLock{
 				Select: []string{"/interfaces/interface[name='eth0']"},
 			},
-			expected: `<partial-lock xmlns="urn:ietf:params:xml:ns:netconf:partial-lock:1.0"><select>/interfaces/interface[name='eth0']</select></partial-lock>`,
+			expected: `<partial-lock xmlns="urn:ietf:params:xml:ns:netconf:partial-lock:1.0"><select>/interfaces/interface[name=&#39;eth0&#39;]</select></partial-lock>`,
 		},
 		{
 			name: "multipleSelect",
@@ -346,7 +346,17 @@ func TestPartialLock_MarshalXML(t *testing.T) {
 					"/interfaces/interface[name='eth1']",
 				},
 			},
-			expected: `<partial-lock xmlns="urn:ietf:params:xml:ns:netconf:partial-lock:1.0"><select>/interfaces/interface[name='eth0']</select><select>/interfaces/interface[name='eth1']</select></partial-lock>`,
+			expected: `<partial-lock xmlns="urn:ietf:params:xml:ns:netconf:partial-lock:1.0"><select>/interfaces/interface[name=&#39;eth0&#39;]</select><select>/interfaces/interface[name=&#39;eth1&#39;]</select></partial-lock>`,
+		},
+		{
+			name:     "comparison",
+			op:       PartialLock{Select: []string{"/interfaces/interface[mtu < 1500]"}},
+			expected: `<partial-lock xmlns="urn:ietf:params:xml:ns:netconf:partial-lock:1.0"><select>/interfaces/interface[mtu &lt; 1500]</select></partial-lock>`,
+		},
+		{
+			name:     "markup",
+			op:       PartialLock{Select: []string{"/a</select><select>/b"}},
+			expected: `<partial-lock xmlns="urn:ietf:params:xml:ns:netconf:partial-lock:1.0"><select>/a&lt;/select&gt;&lt;select&gt;/b</select></partial-lock>`,
 		},
 	}
 	for _, tt := range tests {

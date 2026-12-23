@@ -429,6 +429,7 @@ func (rpc Unlock) Call(ctx context.Context, session Caller) error {
 // PartialLock locks specific subtrees of the running datastore using XPath
 // expressions as defined in RFC 5717.
 type PartialLock struct {
+	// Select is one or more XPath expressions for the subtrees to lock.
 	Select []string
 }
 
@@ -437,21 +438,11 @@ func (rpc PartialLock) MarshalXML(e *xml.Encoder, start xml.StartElement) error 
 		return fmt.Errorf("partial-lock: must have at least one lock selection (xpath)")
 	}
 
-	type selectExpr struct {
-		XMLName xml.Name `xml:"select"`
-		Expr    string   `xml:",innerxml"`
-	}
-
-	selects := make([]selectExpr, len(rpc.Select))
-	for i, s := range rpc.Select {
-		selects[i] = selectExpr{Expr: s}
-	}
-
 	req := struct {
 		XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:partial-lock:1.0 partial-lock"`
-		Select  []selectExpr
+		Select  []string `xml:"select"`
 	}{
-		Select: selects,
+		Select: rpc.Select,
 	}
 
 	return e.Encode(&req)

@@ -62,6 +62,11 @@ Use XML tags or implement `xml.Marshaler` for your operation. You can also pass
 raw operation XML as a string, such as `"<get/>"`. `Call` consumes and closes the
 response before returning.
 
+`Call` accepts replies up to 128 MiB by default. A larger reply fails with
+`netconf.ErrMessageTooLarge` and closes the session. Change the limit with
+`netconf.WithMaxReplySize` when you create the session. Decoding can use several
+times the size of the reply in memory.
+
 ## Streaming replies with Do
 
 Use `Do` to process a reply as a stream or bring your own XML parser.
@@ -104,6 +109,11 @@ if err := reply.Err(); err != nil {
 `RPCReply.Err()` after decoding, or inspect the error elements in your own parser.
 `Err()` returns only severity-error entries; warnings remain available in
 `RPCReply.RPCErrors`.
+
+`Do` and `Message.Decode` do not limit the size of a reply. If you don't trust
+the server, use `io.LimitReader` and give the context a deadline. To give up on a
+reply early, cancel the context before calling `Close`, which otherwise reads the
+rest of the reply.
 
 ## Inspecting errors
 

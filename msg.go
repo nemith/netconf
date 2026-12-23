@@ -214,6 +214,9 @@ type Hello struct {
 
 // Message is a streaming RPC reply or notification. Call [Message.Close]
 // or [Message.Decode] to let the session process the next message.
+//
+// The size of a message is not limited. See [Session.Do] for how to protect
+// against a server that sends too much.
 type Message struct {
 	// Additional XML attributes from the envelope (rpc-reply or notification)
 	Attributes []xml.Attr // Any other attributes on the envelope
@@ -248,9 +251,15 @@ func (d *Message) Read(p []byte) (n int, err error) {
 	return d.reader.Read(p)
 }
 
-// Close discards any unread data. For RPC replies, Close can interrupt a
-// concurrent Read by closing the session. Reading a message that was closed
-// before its end returns an error. Close is safe to call repeatedly.
+// Close reads and discards the rest of the message so the session can be used
+// for the next one. For a large message that can take a while, and if the
+// server never ends the message Close blocks until the session is closed. To
+// give up on an RPC reply without reading the rest, cancel the context passed to
+// [Session.Do] first, which closes the session.
+//
+// For RPC replies, Close can interrupt a concurrent Read by closing the
+// session. Reading a message that was closed before its end returns an error.
+// Close is safe to call repeatedly.
 func (d *Message) Close() error {
 	if d.reader == nil {
 		return nil
@@ -260,6 +269,10 @@ func (d *Message) Close() error {
 
 // Decode will decode the response XML into the provided value v and then close
 // the message releasing the session to process new messages.
+//
+// Decode does not limit the size of the message, and can use several times that
+// size in memory. [WithMaxReplySize] has no effect on it. Use [Session.Call] for
+// a limited reply, or see [Session.Do] for how to limit the read yourself.
 func (d *Message) Decode(v any) (err error) {
 	defer func() {
 		// A canceled read and the final drain can report the same error.

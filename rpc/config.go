@@ -94,14 +94,14 @@ func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte
 	return rpc.Call(ctx, session)
 }
 
-// Call retrieves configuration from the source datastore as XML.
+// Call retrieves configuration from the source datastore as XML. The result is
+// empty if the datastore is empty or nothing matched the filter.
 func (rpc GetConfig) Call(ctx context.Context, session Caller) ([]byte, error) {
-	var reply GetConfigReply
-	if err := session.Call(ctx, rpc, &reply); err != nil {
-		return nil, err
+	data, err := callData(ctx, session, rpc)
+	if err != nil {
+		return nil, fmt.Errorf("get-config: %w", err)
 	}
-
-	return reply.Config, nil
+	return data, nil
 }
 
 type GetConfigReply struct {
@@ -479,6 +479,11 @@ func (rpc PartialLock) Call(ctx context.Context, session Caller) (*PartialLockRe
 	var resp PartialLockReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err
+	}
+
+	// PartialUnlock can't release lock 0, so don't report it as granted either.
+	if resp.LockID == 0 {
+		return nil, fmt.Errorf("partial-lock: operation failed, <lock-id> not received")
 	}
 
 	return &resp, nil

@@ -38,7 +38,7 @@ Use `Session.Call` for vendor-specific RPCs or your own request and reply types
 while keeping automatic NETCONF error checking.
 
 `Session.Call(ctx, op, reply)` encodes an operation, checks the response for
-severity-error NETCONF errors, and decodes the complete `<rpc-reply>` into
+NETCONF errors other than warnings, and decodes the complete `<rpc-reply>` into
 `reply`. Pass a pointer to your reply type, or `nil` to check errors without
 decoding a result.
 
@@ -102,8 +102,8 @@ if err := reply.Err(); err != nil {
 
 **Neither `Do` nor `Message.Decode` checks NETCONF RPC errors.** Call
 `RPCReply.Err()` after decoding, or inspect the error elements in your own parser.
-`Err()` returns only severity-error entries; warnings remain available in
-`RPCReply.RPCErrors`.
+`Err()` returns every entry that isn't a warning, including those with a missing
+or unknown severity. Warnings remain available in `RPCReply.RPCErrors`.
 
 ## Inspecting errors
 

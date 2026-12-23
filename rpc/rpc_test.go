@@ -207,3 +207,30 @@ func TestGet_Call(t *testing.T) {
 	_, err = op.Call(t.Context(), sess)
 	checkRPCError(t, err)
 }
+
+func TestCall_Data(t *testing.T) {
+	ops := map[string]interface {
+		Call(context.Context, Caller) ([]byte, error)
+	}{
+		"get":        Get{},
+		"get-config": GetConfig{Source: Running},
+	}
+	for name, op := range ops {
+		for _, tc := range []struct {
+			name, body, want string
+			wantErr          bool
+		}{
+			{name: "data", body: "<data><a/></data>", want: "<a/>"},
+			{name: "empty data", body: "<data/>"},
+			{name: "no data", body: "", wantErr: true},
+			{name: "ok", body: "<ok/>", wantErr: true},
+		} {
+			t.Run(name+"/"+tc.name, func(t *testing.T) {
+				s, _ := mockSession(t, tc.body)
+				got, err := op.Call(t.Context(), s)
+				be.Equal(t, tc.wantErr, err != nil)
+				be.Equal(t, tc.want, string(got))
+			})
+		}
+	}
+}

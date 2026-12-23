@@ -370,6 +370,13 @@ func TestPartialLock_Call(t *testing.T) {
 	be.Equal(t, uint32(1234), reply.LockID)
 	be.DeepEqual(t, []string{path}, reply.LockedNodes)
 
+	for _, body := range []string{"", "<ok/>", "<lock-id>0</lock-id>"} {
+		s, _ = mockSession(t, body)
+		reply, err = op.Call(t.Context(), s)
+		be.Nonzero(t, err)
+		be.True(t, reply == nil)
+	}
+
 	s, _ = mockSession(t, rpcErrorReply)
 	_, err = op.Call(t.Context(), s)
 	checkRPCError(t, err)

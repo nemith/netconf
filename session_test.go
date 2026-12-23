@@ -422,28 +422,38 @@ func TestDoContextCanceled(t *testing.T) {
 	be.Equal(t, context.Canceled, err)
 }
 
-// partialOp fails after part of the request has been encoded.
-type partialOp struct{}
+type failingOp struct{ partial bool }
 
-func (partialOp) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
-	if err := e.EncodeElement("value", start); err != nil {
-		return err
+var errInvalidOp = errors.New("invalid operation")
+
+func (op failingOp) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	if op.partial {
+		// EncodeElement flushes what has been encoded so far.
+		if err := e.EncodeElement("value", start); err != nil {
+			return err
+		}
 	}
-	return errors.New("invalid operation")
+	return errInvalidOp
 }
 
 func TestDoInvalidOperation(t *testing.T) {
-	tr := testutil.NewTransport(echoHandler)
-	defer func() { _ = tr.Close() }()
-	s, err := NewSession(tr, WithLogger(nil))
-	be.NilErr(t, err)
+	for _, partial := range []bool{false, true} {
+		t.Run(fmt.Sprintf("partial=%t", partial), func(t *testing.T) {
+			tr := testutil.NewTransport(echoHandler)
+			defer func() { _ = tr.Close() }()
+			s, err := NewSession(tr, WithLogger(nil))
+			be.NilErr(t, err)
 
-	_, err = s.Do(t.Context(), NewRPC(partialOp{}))
-	be.Nonzero(t, err)
-	be.Equal(t, 1, len(tr.Outputs())) // only the hello
-
-	be.NilErr(t, s.Call(t.Context(), RawXML("<get/>"), nil))
-	be.Equal(t, 2, len(tr.Outputs()))
+			_, err = s.Do(t.Context(), NewRPC(failingOp{partial}))
+			be.True(t, errors.Is(err, errInvalidOp))
+			be.Equal(t, 1, len(tr.Outputs())) // only the hello
+			if partial {
+				<-s.Done()
+				return
+			}
+			be.NilErr(t, s.Call(t.Context(), RawXML("<get/>"), nil))
+		})
+	}
 }
 
 func TestDoSessionClosed(t *testing.T) {

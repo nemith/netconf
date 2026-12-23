@@ -568,7 +568,13 @@ func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) 
 		case err := <-done:
 			return err
 		case <-s.closing:
-			return ErrClosed
+			// A failed write closes the session. Report why it failed.
+			select {
+			case err := <-done:
+				return err
+			default:
+				return ErrClosed
+			}
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -580,20 +586,38 @@ func (s *Session) queueSend(ctx context.Context, marshal func(io.Writer) error) 
 	}
 }
 
-// sendMsg writes a message to the transport. Only one write is allowed at a time.
-// This method assumes it has exclusive access to MsgWriter().
-func (s *Session) sendMsg(marshal func(io.Writer) error) (err error) {
-	w, err := s.tr.MsgWriter()
-	if err != nil {
-		return fmt.Errorf("failed to get message writer: %w", err)
-	}
-	defer func() {
-		if closeErr := w.Close(); closeErr != nil && err == nil {
-			err = fmt.Errorf("failed to flush message: %w", closeErr)
-		}
-	}()
+// lazyWriter opens a message on the first write.
+type lazyWriter struct {
+	tr transport.Transport
+	w  io.WriteCloser // nil until the message is open
+}
 
-	return marshal(w)
+func (l *lazyWriter) Write(p []byte) (int, error) {
+	if l.w == nil {
+		w, err := l.tr.MsgWriter()
+		if err != nil {
+			return 0, fmt.Errorf("failed to get message writer: %w", err)
+		}
+		l.w = w
+	}
+	return l.w.Write(p)
+}
+
+// sendMsg writes a message to the transport and reports the result to req.
+// It assumes it has exclusive access to MsgWriter().
+func (s *Session) sendMsg(req *writeReq) {
+	w := &lazyWriter{tr: s.tr}
+	err := req.writeFn(w)
+	if err == nil && w.w != nil {
+		if err = w.w.Close(); err != nil {
+			err = fmt.Errorf("failed to flush message: %w", err)
+		}
+	}
+	req.done <- err
+	if err != nil && w.w != nil {
+		// Closing the writer would mark a partial message as complete.
+		s.abort()
+	}
 }
 
 // sendLoop processes the outbound write queue, ensuring only one message
@@ -622,7 +646,7 @@ func (s *Session) sendLoop() {
 		}
 
 		// Send the message and report result
-		outMsg.done <- s.sendMsg(outMsg.writeFn)
+		s.sendMsg(outMsg)
 	}
 }
 
@@ -915,13 +939,6 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 // ctx before calling Close, which otherwise reads the rest of the reply.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	rpc = s.Prepare(rpc)
-
-	// Encode before opening a message, which can't be withdrawn once started.
-	data, err := xml.Marshal(rpc)
-	if err != nil {
-		return nil, err
-	}
-
 	ch := make(chan *Message)
 
 	s.mu.Lock()
@@ -944,9 +961,9 @@ func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 		s.mu.Unlock()
 	}()
 
+	// Send through the queue - marshal function avoids buffer allocation
 	if err := s.queueSend(ctx, func(w io.Writer) error {
-		_, err := w.Write(data)
-		return err
+		return xml.NewEncoder(w).Encode(rpc)
 	}); err != nil {
 		return nil, err
 	}

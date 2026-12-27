@@ -13,7 +13,7 @@ a complete NETCONF hello, runs the tests, saves diagnostics, and destroys the la
 | `srlinux` | `nokia_srlinux` | `ghcr.io/nokia/srlinux:26.7.2-519` | No | `admin` / `NokiaSrl1!` |
 | `ceos` | `arista_ceos` | Set `NETCONF_DUT_IMAGE` to an imported cEOS-lab image | No | `admin` / `admin` |
 | `crpd` | `juniper_crpd` | Set `NETCONF_DUT_IMAGE` to a cRPD image | No | `root` / `clab123` |
-| `cjunosevolved`, `cjunosevolved-native` | `juniper_cjunosevolved` | Load `cjunosevolved:26.2R1.7-EVO` locally or set `NETCONF_DUT_IMAGE` | Yes | `admin` / `admin@123` |
+| `cjunosevolved`, `cjunosevolved-rfc` | `juniper_cjunosevolved` | Load `cjunosevolved:26.2R1.7-EVO` locally or set `NETCONF_DUT_IMAGE` | Yes | `admin` / `admin@123` |
 | `vsrx` | `juniper_vsrx` | Set `NETCONF_DUT_IMAGE` to a vrnetlab vSRX image | Yes | `admin` / `admin@123` |
 | `c8000v` | `cisco_c8000v` | Set `NETCONF_DUT_IMAGE` to a vrnetlab C8000v image | Yes | `admin` / `admin` |
 
@@ -66,9 +66,9 @@ its own KVM guest. Allow at least four vCPUs and 8 GiB of available memory.
 
 ```sh
 docker load -i ~/Downloads/cJunosEvolved-26.2R1.7-EVO.tar.gz
-just inttest/cjunosevolved -run '^TestROJunosCommand$'
+just inttest/cjunosevolved-rfc -run '^TestROJunosCommand$'
+just inttest/cjunosevolved-rfc
 just inttest/cjunosevolved
-just inttest/cjunosevolved-native
 ```
 
 Both targets use the same image, topology and `junos` flavor. They run in
@@ -76,8 +76,8 @@ separate labs with different NETCONF settings on 26.2R1.7-EVO.
 
 | Target | NETCONF configuration | Versions tested |
 | --- | --- | --- |
-| `cjunosevolved-native` | SSH with native Junos responses | 1.0 |
-| `cjunosevolved` | SSH with `rfc-compliant` and `version-1.1` | 1.0 and 1.1 |
+| `cjunosevolved` | SSH with native Junos responses | 1.0 |
+| `cjunosevolved-rfc` | SSH with `rfc-compliant` and `version-1.1` | 1.0 and 1.1 |
 
 The lab boots the BX model with only the management interface. The image
 replaces `FXP0ADDR` in the startup config with the assigned address. The
@@ -101,7 +101,7 @@ image is already in your registry.
 ```sh
 NETCONF_C9S_CONTEXT=my-context \
 NETCONF_DUT_IMAGE=registry.example.com/netconf/cjunosevolved:26.2R1.7-EVO \
-just inttest/cjunosevolved
+just inttest/cjunosevolved-rfc
 ```
 
 The runner creates a temporary namespace, requests four CPUs and 10 GiB of
@@ -179,7 +179,7 @@ variables to images available to the runner:
 | --- | --- |
 | `NETCONF_CEOS_IMAGE` | `ceos` |
 | `NETCONF_CRPD_IMAGE` | `crpd` |
-| `NETCONF_CJUNOSEVOLVED_IMAGE` | `cjunosevolved` and `cjunosevolved-native` |
+| `NETCONF_CJUNOSEVOLVED_IMAGE` | `cjunosevolved` and `cjunosevolved-rfc` |
 | `NETCONF_VSRX_IMAGE` | `vsrx` |
 | `NETCONF_C8000V_IMAGE` | `c8000v` |
 

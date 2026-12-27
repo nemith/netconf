@@ -18,11 +18,11 @@ ceos *args:
 crpd *args:
     bash run.sh crpd {{ args }}
 
-cjunosevolved-native *args:
-    bash run.sh cjunosevolved-native {{ args }}
-
 cjunosevolved *args:
     bash run.sh cjunosevolved {{ args }}
+
+cjunosevolved-rfc *args:
+    bash run.sh cjunosevolved-rfc {{ args }}
 
 vsrx *args:
     bash run.sh vsrx {{ args }}

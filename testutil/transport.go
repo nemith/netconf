@@ -206,7 +206,7 @@ func ExtractMessageID(msg string) string {
 		}
 		if start, ok := tok.(xml.StartElement); ok {
 			for _, attr := range start.Attr {
-				if attr.Name.Local == "message-id" {
+				if attr.Name.Space == "" && attr.Name.Local == "message-id" {
 					return attr.Value
 				}
 			}

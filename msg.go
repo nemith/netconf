@@ -66,7 +66,9 @@ func (r *RPC) Clone() *RPC {
 type RPCReply struct {
 	XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 rpc-reply"`
 
-	// The message-id must match that of the associated <rpc>
+	// The unqualified message-id must match that of the associated <rpc>.
+	// Use Session.Call or Message.Decode to distinguish it from namespaced
+	// attributes with the same local name when decoding a reply.
 	MessageID string `xml:"message-id,attr"`
 
 	// Additional attributes on the <rpc-reply>.
@@ -241,14 +243,7 @@ func (d *Message) MessageID() string {
 		return *d.messageID
 	}
 
-	for _, attr := range d.Attributes {
-		if attr.Name.Local == "message-id" {
-			d.messageID = &attr.Value
-			return attr.Value
-		}
-	}
-
-	return ""
+	return getMessageID(d.Attributes)
 }
 
 func (d *Message) Read(p []byte) (n int, err error) {
@@ -288,11 +283,37 @@ func (d *Message) Decode(v any) (err error) {
 		}
 	}()
 
-	if err := xml.NewDecoder(d).Decode(v); err != nil {
+	if err := decodeMessage(d, v); err != nil {
 		return fmt.Errorf("failed to decode response: %w", err)
 	}
 
 	return err
+}
+
+func decodeMessage(r io.Reader, v any) error {
+	dec := xml.NewDecoder(r)
+	start, err := startElement(dec)
+	if err != nil {
+		return err
+	}
+	if start.Name == (xml.Name{Space: NetconfNamespace, Local: "rpc-reply"}) {
+		// encoding/xml matches a field tagged "message-id,attr" in any
+		// namespace and keeps the last value. Put the unqualified ID last
+		// among its namesakes without dropping any extension attributes.
+		id := -1
+		for i, attr := range start.Attr {
+			if attr.Name.Local != "message-id" {
+				continue
+			}
+			if attr.Name.Space == "" {
+				id = i
+			} else if id >= 0 {
+				start.Attr[id], start.Attr[i] = start.Attr[i], start.Attr[id]
+				id = i
+			}
+		}
+	}
+	return dec.DecodeElement(v, start)
 }
 
 // RawXML is a helper type for getting innerxml content as a byte slice.

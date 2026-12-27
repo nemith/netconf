@@ -70,6 +70,19 @@ func XPathFilter(path string, namespaces map[string]string) Filter {
 // Prefixes become part of attribute names, which encoding/xml writes verbatim.
 var prefixName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_.-]*$`)
 
+func validBinding(prefix, uri string) bool {
+	// Namespaces in XML allows an explicit declaration of the predefined
+	// xml binding. Neither reserved namespace can have another prefix.
+	switch uri {
+	case "http://www.w3.org/XML/1998/namespace":
+		return prefix == "xml"
+	case "", "http://www.w3.org/2000/xmlns/":
+		return false
+	default:
+		return prefixName.MatchString(prefix) && !strings.HasPrefix(strings.ToLower(prefix), "xml")
+	}
+}
+
 func (f xpathFilter) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	if strings.TrimSpace(f.path) == "" {
 		return fmt.Errorf("get-data: empty XPath filter")
@@ -77,7 +90,7 @@ func (f xpathFilter) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	start.Name = xml.Name{Local: "xpath-filter"}
 	for _, prefix := range slices.Sorted(maps.Keys(f.namespaces)) {
 		uri := f.namespaces[prefix]
-		if !prefixName.MatchString(prefix) || strings.HasPrefix(strings.ToLower(prefix), "xml") || uri == "" {
+		if !validBinding(prefix, uri) {
 			return fmt.Errorf("get-data: invalid namespace binding for prefix %q", prefix)
 		}
 		start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: "xmlns:" + prefix}, Value: uri})

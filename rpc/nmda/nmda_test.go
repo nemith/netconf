@@ -38,6 +38,10 @@ func checkXML(t *testing.T, op any, want string) {
 }
 
 func TestGetDataXML(t *testing.T) {
+	checkXML(t, GetData{
+		Datastore: Running,
+		Filter:    XPathFilter(`/users/user[@xml:lang="en"]`, map[string]string{"xml": "http://www.w3.org/XML/1998/namespace"}),
+	}, get+running+`<xpath-filter xmlns:xml="http://www.w3.org/XML/1998/namespace">/users/user[@xml:lang=&#34;en&#34;]</xpath-filter></get-data>`)
 	checkXML(t, GetData{Datastore: Intended}, get+ds+"intended</datastore></get-data>")
 	checkXML(t, GetData{Datastore: Running, Filter: SubtreeFilter(users)},
 		get+running+"<subtree-filter>"+users+"</subtree-filter></get-data>")
@@ -97,6 +101,10 @@ func TestInvalidOperations(t *testing.T) {
 		GetData{Datastore: Running, Filter: XPathFilter("", nil)},
 		GetData{Datastore: Running, Filter: XPathFilter("/u:users", map[string]string{"bad prefix": "uri"})},
 		GetData{Datastore: Running, Filter: XPathFilter("/u:users", map[string]string{"xmlns": "uri"})},
+		GetData{Datastore: Running, Filter: XPathFilter("/users", map[string]string{"xml": "urn:wrong"})},
+		GetData{Datastore: Running, Filter: XPathFilter("/users", map[string]string{"XML": "http://www.w3.org/XML/1998/namespace"})},
+		GetData{Datastore: Running, Filter: XPathFilter("/users", map[string]string{"u": "http://www.w3.org/XML/1998/namespace"})},
+		GetData{Datastore: Running, Filter: XPathFilter("/users", map[string]string{"u": "http://www.w3.org/2000/xmlns/"})},
 		EditData{Config: users},
 		EditData{Datastore: Operational, Config: users},
 		EditData{Datastore: Intended, Config: users},

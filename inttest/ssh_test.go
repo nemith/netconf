@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -185,14 +186,21 @@ func setupSSH(t *testing.T, capability string, opts ...netconf.SessionOption) *n
 	return session
 }
 
-func requireFlavor(t *testing.T, flavor string) {
+func requireFlavor(t *testing.T, flavors ...string) {
 	t.Helper()
-	if got := os.Getenv("NETCONF_DUT_FLAVOR"); got != flavor {
-		t.Skipf("requires NETCONF_DUT_FLAVOR=%s (got %q)", flavor, got)
+	if got := os.Getenv("NETCONF_DUT_FLAVOR"); !slices.Contains(flavors, got) {
+		t.Skipf("requires NETCONF_DUT_FLAVOR in %v (got %q)", flavors, got)
 	}
 }
 
-func requireCapability(t *testing.T, capability string) string {
+func requireCapability(t *testing.T, capabilities ...string) {
+	t.Helper()
+	for _, capability := range capabilities {
+		requireCapabilityQuery(t, capability)
+	}
+}
+
+func requireCapabilityQuery(t *testing.T, capability string) string {
 	t.Helper()
 	query, ok := capabilityQuery(capability)
 	if !ok {
@@ -372,7 +380,7 @@ func TestROXPath(t *testing.T) {
 }
 
 func TestROWithDefaults(t *testing.T) {
-	query := requireCapability(t, ":with-defaults:1.0")
+	query := requireCapabilityQuery(t, ":with-defaults:1.0")
 	params, err := url.ParseQuery(query)
 	be.NilErr(t, err)
 	mode := params.Get("basic-mode")
@@ -536,8 +544,7 @@ func TestRWLockUnlock(t *testing.T) {
 }
 
 func TestRWPartialLock(t *testing.T) {
-	requireCapability(t, ":partial-lock:1.0")
-	requireCapability(t, ":xpath:1.0")
+	requireCapability(t, ":partial-lock:1.0", ":xpath:1.0")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		lock, err := (rpc.PartialLock{Select: []string{"/*"}}).Call(rpcContext(t), s)

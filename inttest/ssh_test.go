@@ -394,8 +394,8 @@ func TestROValidate(t *testing.T) {
 		s := setupSSH(t, capability)
 		source := rpc.Running
 		switch os.Getenv("NETCONF_DUT_FLAVOR") {
-		case "junos":
-			// Junos Evolved rejects <running/> as a validation source.
+		case "junos", "ocnos":
+			// Junos Evolved and OcNOS reject <running/> as a validation source.
 			source = rpc.Candidate
 		case "nxos":
 			// NX-OS only validates candidate and rejects an explicit xmlns on
@@ -633,6 +633,9 @@ func setupCandidate(t *testing.T, capability string) *configFixture {
 	case "nxos":
 		f.leaf = xml.Name{Space: nxosNamespace, Local: "name"}
 		f.wrap = `<System xmlns="` + nxosNamespace + `">%s</System>`
+	case "ocnos":
+		f.leaf = xml.Name{Space: "http://www.ipinfusion.com/yang/ocnos/ipi-system", Local: "hostname"}
+		f.wrap = `<system-info xmlns="http://www.ipinfusion.com/yang/ocnos/ipi-system"><config>%s</config></system-info>`
 	case "eos":
 		f.leaf = xml.Name{Space: "http://openconfig.net/yang/system", Local: "hostname"}
 		f.wrap = `<system xmlns="http://openconfig.net/yang/system"><config>%s</config></system>`
@@ -698,6 +701,9 @@ func (f *configFixture) edit(t *testing.T, value *string) {
 }
 
 func TestRWEditConfigDiscardChanges(t *testing.T) {
+	if os.Getenv("NETCONF_DUT_FLAVOR") == "ocnos" {
+		t.Skip("OcNOS 7.1.0-254 acknowledges discard-changes but keeps the edit in candidate")
+	}
 	forEachVersion(t, func(t *testing.T, capability string) {
 		f := setupCandidate(t, capability)
 		f.edit(t, f.after)

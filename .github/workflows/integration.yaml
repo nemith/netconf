@@ -37,6 +37,9 @@ jobs:
           - target: n9kv
             image: ghcr.io/nemith/n9kv:9300v64-lite-10.7.1@sha256:7568d879e34b4322fa70c8462d87539ac91da267c056b79c837b144621aae958
             kvm: true
+          - target: ocnos
+            image: ghcr.io/nemith/ocnos:7.1.0-254@sha256:e69bc458d272c740fd73d7cd4fd01add0fba8b33882cfce5cb4897cfbd2616b6
+            kvm: true
 
     steps:
       - uses: actions/checkout@v7

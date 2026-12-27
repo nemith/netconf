@@ -30,12 +30,13 @@ jobs:
           python3 - <<'PY'
           import json
           import os
-          matrix = [{"target": target, "image": ""} for target in ("netopeer2", "srlinux")]
+          matrix = [{"target": target, "image": "", "kvm": False} for target in ("netopeer2", "srlinux")]
           if os.environ["INCLUDE_VENDOR"] == "true":
-              for target in ("ceos", "crpd", "cjunosevolved", "vsrx", "c8000v"):
+              vm_targets = ("cjunosevolved", "vsrx", "c8000v")
+              for target in ("ceos", "crpd", *vm_targets):
                   image = os.environ[f"{target.upper()}_IMAGE"].strip()
                   if image:
-                      matrix.append({"target": target, "image": image})
+                      matrix.append({"target": target, "image": image, "kvm": target in vm_targets})
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("matrix=" + json.dumps({"include": matrix}) + "\n")
           print("DUTs:", ", ".join(entry["target"] for entry in matrix))
@@ -77,7 +78,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Enable KVM access for VM DUTs
-        if: matrix.target == 'cjunosevolved' || matrix.target == 'vsrx' || matrix.target == 'c8000v'
+        if: matrix.kvm
         run: |
           test -c /dev/kvm
           sudo chown "$(id -u):$(id -g)" /dev/kvm

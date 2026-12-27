@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/carlmjohnson/be"
@@ -65,7 +66,7 @@ func TestConfigurationCalls(t *testing.T) {
 	for _, op := range []interface {
 		Call(context.Context, netconf.Caller) error
 	}{
-		OpenConfiguration{Private: true}, load, CommitConfiguration{Check: true}, CloseConfiguration{},
+		OpenConfiguration{Private: true}, load, CloseConfiguration{},
 	} {
 		be.NilErr(t, op.Call(t.Context(), ok))
 		var errs netconf.RPCErrors
@@ -90,5 +91,63 @@ func TestConfigurationCalls(t *testing.T) {
 			be.Nonzero(t, err)
 			be.In(t, tc.wantErr, err.Error())
 		}
+	}
+}
+
+func TestCommitConfigurationReplies(t *testing.T) {
+	const (
+		check0    = "<routing-engine><name>re0</name><commit-check-success/></routing-engine>"
+		check1    = "<routing-engine><name>re1</name><commit-check-success/></routing-engine>"
+		commit0   = "<routing-engine><name>re0</name><commit-success/></routing-engine>"
+		commit1   = "<routing-engine><name>re1</name><commit-success/></routing-engine>"
+		nativeErr = `<xnm:error xmlns:xnm="http://xml.juniper.net/xnm/1.1/xnm"><message>invalid configuration</message></xnm:error>`
+	)
+	results := func(body string) string {
+		return `<commit-results xmlns="http://xml.juniper.net/junos/24.4R2/junos">` + body + "</commit-results>"
+	}
+	engine := func(name, body string) string {
+		return "<routing-engine><name>" + name + "</name>" + body + "</routing-engine>"
+	}
+	warning := strings.Replace(rpcErr, ">error<", ">warning<", 1)
+	check := CommitConfiguration{Check: true}
+	commit := CommitConfiguration{}
+	sync := CommitConfiguration{Synchronize: true}
+	for _, tc := range []struct {
+		name    string
+		op      CommitConfiguration
+		body    string
+		wantErr string
+	}{
+		{"flattened commit", commit, "<ok/>", ""},
+		{"flattened check", check, "<ok/>", ""},
+		{"commit", commit, results(commit0), ""},
+		{"check", check, results(check0), ""},
+		{"synchronized", sync, results(check0 + check1 + commit1 + commit0), ""},
+		{"check alone cannot confirm commit", commit, results(check0), "commit-success"},
+		{"commit cannot confirm check", check, results(commit0), "commit-check-success"},
+		{"incomplete synchronization", sync, results(check0 + check1 + commit0), "re1"},
+		{"missing result", commit, "<data/>", "commit-success"},
+		{"native error", commit, nativeErr, "invalid configuration"},
+		{"results error", check, results(check0 + nativeErr), "invalid configuration"},
+		{"error without message", commit, results(engine("re0", "<error/>")), "re0: Junos reported"},
+		{"engine error overrides success", sync, results(commit0+engine("re1", nativeErr)) + "<ok/>", "re1: invalid configuration"},
+		{"warning", commit, results(engine("re0", warning+"<commit-success/>")), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := session(t, tc.body)
+			err := tc.op.Call(t.Context(), s)
+			if tc.wantErr == "" {
+				be.NilErr(t, err)
+				return
+			}
+			be.Nonzero(t, err)
+			be.In(t, tc.wantErr, err.Error())
+		})
+	}
+	for _, body := range []string{rpcErr, results(commit0 + engine("re1", rpcErr))} {
+		s, _ := session(t, body)
+		var errs netconf.RPCErrors
+		be.True(t, errors.As(sync.Call(t.Context(), s), &errs))
+		be.Equal(t, netconf.ErrOperationFailed, errs[0].Tag)
 	}
 }

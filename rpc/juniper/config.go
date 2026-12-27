@@ -3,6 +3,7 @@ package juniper
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 
 	"nemith.io/netconf"
@@ -185,8 +186,81 @@ func (op CommitConfiguration) MarshalXML(e *xml.Encoder, _ xml.StartElement) err
 	})
 }
 
+// Junos can report NETCONF rpc-errors or native xnm:errors at each level
+// of the commit response.
+type commitErrors struct {
+	RPC    netconf.RPCErrors `xml:"rpc-error"`
+	Native []struct {
+		Message string `xml:"message"`
+	} `xml:"error"`
+}
+
+func (e commitErrors) err() error {
+	var errs []error
+	if err := (&netconf.RPCReply{RPCErrors: e.RPC}).Err(); err != nil {
+		errs = append(errs, err)
+	}
+	for _, native := range e.Native {
+		if native.Message == "" {
+			native.Message = "Junos reported <xnm:error>"
+		}
+		errs = append(errs, errors.New(native.Message))
+	}
+	return errors.Join(errs...)
+}
+
+// Call accepts flattened NETCONF replies and native Junos commit results.
 func (op CommitConfiguration) Call(ctx context.Context, caller netconf.Caller) error {
-	return expectOK(ctx, caller, op)
+	var reply struct {
+		commitErrors
+		OK      netconf.ExtantBool `xml:"ok"`
+		Results struct {
+			commitErrors
+			Engines []struct {
+				commitErrors
+				Name      string             `xml:"name"`
+				Checked   netconf.ExtantBool `xml:"commit-check-success"`
+				Committed netconf.ExtantBool `xml:"commit-success"`
+			} `xml:"routing-engine"`
+		} `xml:"commit-results"`
+	}
+	if err := caller.Call(ctx, op, &reply); err != nil {
+		return err
+	}
+
+	// A synchronized commit can report the check and the commit in separate
+	// entries for the same Routing Engine. Check every entry for failures.
+	failures := []error{reply.err(), reply.Results.err()}
+	success := make(map[string]bool)
+	for _, re := range reply.Results.Engines {
+		if failure := re.err(); failure != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", re.Name, failure))
+		}
+		done := re.Committed
+		if op.Check {
+			done = re.Checked
+		}
+		success[re.Name] = success[re.Name] || bool(done)
+	}
+	if err := errors.Join(failures...); err != nil {
+		return fmt.Errorf("commit-configuration: %w", err)
+	}
+	if reply.OK {
+		return nil
+	}
+	marker := "commit-success"
+	if op.Check {
+		marker = "commit-check-success"
+	}
+	if len(success) == 0 {
+		return fmt.Errorf("commit-configuration: expected <ok> or <%s>", marker)
+	}
+	for name, done := range success {
+		if !done {
+			return fmt.Errorf("commit-configuration: %s: <%s> not received", name, marker)
+		}
+	}
+	return nil
 }
 
 func expectOK(ctx context.Context, caller netconf.Caller, op any) error {

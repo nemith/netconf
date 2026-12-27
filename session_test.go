@@ -321,13 +321,13 @@ func TestReplyMessageIDNamespace(t *testing.T) {
 		{"extension last", `message-id="%s" trace="abc" x:message-id="metadata"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			const start = `<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" xmlns:x="urn:example" `
 			tr := testutil.NewTransport(func(req string) []string {
 				if strings.Contains(req, "<hello") {
 					return []string{helloGood}
 				}
 				id := testutil.ExtractMessageID(req)
-				const start = `<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" xmlns:x="urn:example" `
-				return []string{start + fmt.Sprintf(tc.attrs, id) + `><data>result</data></rpc-reply>`}
+				return []string{start + fmt.Sprintf(tc.attrs, id) + `><data trace="child">result</data></rpc-reply>`}
 			})
 			defer func() { _ = tr.Close() }()
 			s, err := NewSession(tr)
@@ -343,11 +343,9 @@ func TestReplyMessageIDNamespace(t *testing.T) {
 			var got reply
 			be.NilErr(t, s.Call(ctx, "get", &got))
 			be.Equal(t, "1", got.MessageID)
-			want := []xml.Attr{
-				{Name: xml.Name{Local: "trace"}, Value: "abc"},
-				{Name: xml.Name{Space: "urn:example", Local: "message-id"}, Value: "metadata"},
-			}
-			be.AllEqual(t, want, got.Attributes)
+			envelope, err := startElement(xml.NewDecoder(strings.NewReader(start + fmt.Sprintf(tc.attrs, "1") + "/>")))
+			be.NilErr(t, err)
+			be.AllEqual(t, envelope.Attr, got.Attributes)
 			be.Equal(t, "metadata", got.Extension)
 			be.Equal(t, "result", got.Data)
 
@@ -357,7 +355,7 @@ func TestReplyMessageIDNamespace(t *testing.T) {
 			var streamed reply
 			be.NilErr(t, msg.Decode(&streamed))
 			be.Equal(t, "2", streamed.MessageID)
-			be.AllEqual(t, want, streamed.Attributes)
+			be.AllEqual(t, msg.Attributes, streamed.Attributes)
 			be.Equal(t, "metadata", streamed.Extension)
 			be.Equal(t, "result", streamed.Data)
 		})
@@ -389,17 +387,24 @@ func TestRPCReplyAttributes(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 
-	want := []xml.Attr{
-		{Name: xml.Name{Local: "trace"}, Value: "abc"},
-		{Name: xml.Name{Space: "urn:example", Local: "request-id"}, Value: "123"},
+	xmlns := xml.Attr{Name: xml.Name{Local: "xmlns"}, Value: NetconfNamespace}
+	requestID := xml.Attr{Name: xml.Name{Space: "urn:example", Local: "request-id"}, Value: "123"}
+	want := func(id string) []xml.Attr {
+		return []xml.Attr{
+			xmlns,
+			{Name: xml.Name{Space: "xmlns", Local: "x"}, Value: "urn:example"},
+			{Name: xml.Name{Local: "message-id"}, Value: id},
+			{Name: xml.Name{Local: "trace"}, Value: "abc"},
+			requestID,
+		}
 	}
 	var reply RPCReply
 	be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &reply))
-	be.AllEqual(t, want, reply.Attributes)
+	be.AllEqual(t, want("1"), reply.Attributes)
 
 	// A reused reply must not retain attributes from the previous response.
 	be.NilErr(t, s.Call(ctx, RawXML("<next/>"), &reply))
-	be.Zero(t, len(reply.Attributes))
+	be.AllEqual(t, []xml.Attr{xmlns, {Name: xml.Name{Local: "message-id"}, Value: "2"}}, reply.Attributes)
 
 	// Embedding RPCReply must leave the application's attribute fields intact.
 	var custom struct {
@@ -410,21 +415,21 @@ func TestRPCReplyAttributes(t *testing.T) {
 	msg, err := s.Do(ctx, NewRPC(RawXML("<get/>")))
 	be.NilErr(t, err)
 	be.NilErr(t, msg.Decode(&custom))
-	be.AllEqual(t, want, custom.Attributes)
+	be.AllEqual(t, msg.Attributes, custom.Attributes)
 	be.Equal(t, "abc", custom.Trace)
-	be.True(t, slices.Contains(custom.Other, want[1]))
+	be.True(t, slices.Contains(custom.Other, requestID))
 
 	t.Run("allocated reply pointer", func(t *testing.T) {
 		var dst *RPCReply
 		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
 		be.Nonzero(t, dst)
-		be.AllEqual(t, want, dst.Attributes)
+		be.AllEqual(t, want(dst.MessageID), dst.Attributes)
 	})
 
 	t.Run("recursive embedded pointer", func(t *testing.T) {
 		var dst recursiveReply
 		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
-		be.AllEqual(t, want, dst.Attributes)
+		be.AllEqual(t, want(dst.MessageID), dst.Attributes)
 	})
 
 	t.Run("mutated message attributes", func(t *testing.T) {
@@ -433,7 +438,7 @@ func TestRPCReplyAttributes(t *testing.T) {
 		clear(msg.Attributes)
 		var dst RPCReply
 		be.NilErr(t, msg.Decode(&dst))
-		be.AllEqual(t, want, dst.Attributes)
+		be.AllEqual(t, want(dst.MessageID), dst.Attributes)
 	})
 
 	type Base struct{ RPCReply }
@@ -442,7 +447,7 @@ func TestRPCReplyAttributes(t *testing.T) {
 		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
 		got := dst.(*RPCReply)
 		be.Nonzero(t, got.MessageID)
-		be.AllEqual(t, want, got.Attributes)
+		be.AllEqual(t, want(got.MessageID), got.Attributes)
 	})
 
 	t.Run("shallowest embedded reply", func(t *testing.T) {
@@ -452,14 +457,14 @@ func TestRPCReplyAttributes(t *testing.T) {
 		}
 		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
 		be.Nonzero(t, dst.MessageID)
-		be.AllEqual(t, want, dst.Attributes)
+		be.AllEqual(t, want(dst.MessageID), dst.Attributes)
 		be.Zero(t, dst.Base.RPCReply)
 	})
 
 	t.Run("embedded reply pointer", func(t *testing.T) {
 		var dst struct{ *Base }
 		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
-		be.AllEqual(t, want, dst.Attributes)
+		be.AllEqual(t, want(dst.MessageID), dst.Attributes)
 	})
 
 	t.Run("ignored embedded pointer", func(t *testing.T) {

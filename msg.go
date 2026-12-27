@@ -72,9 +72,8 @@ type RPCReply struct {
 	// attributes with the same local name when decoding a reply.
 	MessageID string `xml:"message-id,attr"`
 
-	// Session.Call and Message.Decode populate Attributes with the reply's
-	// attributes except namespace declarations and the unqualified message-id.
-	// This includes attributes also decoded into application-defined fields.
+	// Session.Call and Message.Decode preserve all attributes on <rpc-reply>
+	// in wire order, including namespace declarations and message-id.
 	Attributes []xml.Attr `xml:",attr"`
 
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
@@ -123,18 +122,6 @@ func embeddedReply(v reflect.Value, path ...reflect.Type) (*RPCReply, int) {
 		}
 	}
 	return best, depth
-}
-
-func replyAttributes(attrs []xml.Attr) []xml.Attr {
-	var extra []xml.Attr
-	for _, attr := range attrs {
-		name := attr.Name
-		if name.Space == "xmlns" || (name.Space == "" && (name.Local == "xmlns" || name.Local == "message-id")) {
-			continue
-		}
-		extra = append(extra, attr)
-	}
-	return extra
 }
 
 // Err returns every entry that isn't a warning as RPCErrors, or nil if there are
@@ -361,7 +348,7 @@ func decodeMessage(r io.Reader, v any) error {
 	if isReply {
 		// Copy the wire attributes before reordering. Message.Attributes is
 		// caller-accessible and may have changed since the envelope was read.
-		attrs = replyAttributes(start.Attr)
+		attrs = slices.Clone(start.Attr)
 
 		// encoding/xml matches a field tagged "message-id,attr" in any
 		// namespace and keeps the last value. Put the unqualified ID last

@@ -4,7 +4,6 @@ package inttest
 
 import (
 	"encoding/xml"
-	"os"
 	"testing"
 
 	"github.com/carlmjohnson/be"
@@ -13,9 +12,7 @@ import (
 )
 
 func TestROJunosOperational(t *testing.T) {
-	if os.Getenv("NETCONF_DUT_FLAVOR") != "junos" {
-		t.Skip("Junos only")
-	}
+	requireFlavor(t, "junos")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		be.True(t, s.ServerCaps().Has(junos.Capability))
@@ -40,9 +37,7 @@ func TestROJunosOperational(t *testing.T) {
 }
 
 func TestRWJunosPrivateConfiguration(t *testing.T) {
-	if os.Getenv("NETCONF_DUT_FLAVOR") != "junos" {
-		t.Skip("Junos only")
-	}
+	requireFlavor(t, "junos")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		hostName := func(database string) string {

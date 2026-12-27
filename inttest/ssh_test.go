@@ -185,14 +185,41 @@ func setupSSH(t *testing.T, capability string, opts ...netconf.SessionOption) *n
 	return session
 }
 
-func hasCapability(caps *netconf.CapabilitySet, capability string) bool {
-	for value := range caps.All() {
-		base, _, _ := strings.Cut(value, "?")
-		if base == netconf.ExpandCapability(capability) {
-			return true
+func requireFlavor(t *testing.T, flavor string) {
+	t.Helper()
+	if got := os.Getenv("NETCONF_DUT_FLAVOR"); got != flavor {
+		t.Skipf("requires NETCONF_DUT_FLAVOR=%s (got %q)", flavor, got)
+	}
+}
+
+func requireCapability(t *testing.T, capability string) string {
+	t.Helper()
+	query, ok := capabilityQuery(capability)
+	if !ok {
+		t.Skipf("DUT does not advertise %s", capability)
+	}
+	return query
+}
+
+func requireAnyCapability(t *testing.T, capabilities ...string) {
+	t.Helper()
+	for _, capability := range capabilities {
+		if _, ok := capabilityQuery(capability); ok {
+			return
 		}
 	}
-	return false
+	t.Skipf("DUT does not advertise any of %s", strings.Join(capabilities, ", "))
+}
+
+func capabilityQuery(capability string) (string, bool) {
+	want := netconf.ExpandCapability(capability)
+	for value := range dut.caps.All() {
+		base, query, _ := strings.Cut(value, "?")
+		if base == want {
+			return query, true
+		}
+	}
+	return "", false
 }
 
 func checkXML(t *testing.T, data []byte) {
@@ -293,8 +320,8 @@ func TestROGetConfig(t *testing.T) {
 		s := setupSSH(t, capability)
 		for _, store := range []rpc.Datastore{rpc.Running, rpc.Candidate, rpc.Startup} {
 			t.Run(string(store), func(t *testing.T) {
-				if store != rpc.Running && !hasCapability(s.ServerCaps(), ":"+string(store)+":1.0") {
-					t.Skipf("DUT does not advertise %s", store)
+				if store != rpc.Running {
+					requireCapability(t, ":"+string(store)+":1.0")
 				}
 				config, err := (rpc.GetConfig{Source: store}).Call(rpcContext(t), s)
 				be.NilErr(t, err)
@@ -321,10 +348,8 @@ func TestROGetEmptySubtree(t *testing.T) {
 }
 
 func TestROValidate(t *testing.T) {
+	requireAnyCapability(t, ":validate:1.0", ":validate:1.1")
 	forEachVersion(t, func(t *testing.T, capability string) {
-		if !hasCapability(dut.caps, ":validate:1.0") && !hasCapability(dut.caps, ":validate:1.1") {
-			t.Skip("DUT does not advertise validate")
-		}
 		s := setupSSH(t, capability)
 		source := rpc.Running
 		if os.Getenv("NETCONF_DUT_FLAVOR") == "junos" {
@@ -336,11 +361,9 @@ func TestROValidate(t *testing.T) {
 }
 
 func TestROXPath(t *testing.T) {
+	requireCapability(t, ":xpath:1.0")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
-		if !hasCapability(s.ServerCaps(), ":xpath:1.0") {
-			t.Skip("DUT does not advertise XPath")
-		}
 		op := rpc.GetConfig{Source: rpc.Running, Filter: rpc.XPathFilter("/*[false()]", nil)}
 		data, err := op.Call(rpcContext(t), s)
 		be.NilErr(t, err)
@@ -349,24 +372,18 @@ func TestROXPath(t *testing.T) {
 }
 
 func TestROWithDefaults(t *testing.T) {
+	query := requireCapability(t, ":with-defaults:1.0")
+	params, err := url.ParseQuery(query)
+	be.NilErr(t, err)
+	mode := params.Get("basic-mode")
+	be.Nonzero(t, mode)
+
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
-		for capability := range s.ServerCaps().All() {
-			base, query, _ := strings.Cut(capability, "?")
-			if base != netconf.ExpandCapability(":with-defaults:1.0") {
-				continue
-			}
-			params, err := url.ParseQuery(query)
-			be.NilErr(t, err)
-			mode := params.Get("basic-mode")
-			be.Nonzero(t, mode)
-			op := rpc.GetConfig{Source: rpc.Running, WithDefaults: rpc.WithDefaultsMode(mode)}
-			data, err := op.Call(rpcContext(t), s)
-			be.NilErr(t, err)
-			checkXML(t, data)
-			return
-		}
-		t.Skip("DUT does not advertise with-defaults")
+		op := rpc.GetConfig{Source: rpc.Running, WithDefaults: rpc.WithDefaultsMode(mode)}
+		data, err := op.Call(rpcContext(t), s)
+		be.NilErr(t, err)
+		checkXML(t, data)
 	})
 }
 
@@ -420,9 +437,7 @@ func TestROConcurrentRPCs(t *testing.T) {
 }
 
 func TestROJunosCommand(t *testing.T) {
-	if os.Getenv("NETCONF_DUT_FLAVOR") != "junos" {
-		t.Skip("Junos only")
-	}
+	requireFlavor(t, "junos")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		output, err := (junos.Command{Command: "show version"}).Call(rpcContext(t), s)
@@ -437,10 +452,8 @@ func TestROJunosCommand(t *testing.T) {
 }
 
 func TestRWCreateSubscription(t *testing.T) {
+	requireCapability(t, ":notification:1.0")
 	forEachVersion(t, func(t *testing.T, capability string) {
-		if !hasCapability(dut.caps, ":notification:1.0") {
-			t.Skip("DUT does not advertise notifications")
-		}
 		started := make(chan uint64, 1)
 		s := setupSSH(t, capability, netconf.WithNotifHandlerFunc(func(_ context.Context, msg *netconf.Message) {
 			var event struct {
@@ -514,10 +527,8 @@ func TestRWKillSession(t *testing.T) {
 }
 
 func TestRWLockUnlock(t *testing.T) {
+	requireCapability(t, ":candidate:1.0")
 	forEachVersion(t, func(t *testing.T, capability string) {
-		if !hasCapability(dut.caps, ":candidate:1.0") {
-			t.Skip("DUT does not advertise candidate")
-		}
 		s := setupSSH(t, capability)
 		be.NilErr(t, rpc.Lock{Target: rpc.Candidate}.Call(rpcContext(t), s))
 		be.NilErr(t, rpc.Unlock{Target: rpc.Candidate}.Call(rpcContext(t), s))
@@ -525,10 +536,9 @@ func TestRWLockUnlock(t *testing.T) {
 }
 
 func TestRWPartialLock(t *testing.T) {
+	requireCapability(t, ":partial-lock:1.0")
+	requireCapability(t, ":xpath:1.0")
 	forEachVersion(t, func(t *testing.T, capability string) {
-		if !hasCapability(dut.caps, ":partial-lock:1.0") || !hasCapability(dut.caps, ":xpath:1.0") {
-			t.Skip("requires partial-lock and XPath")
-		}
 		s := setupSSH(t, capability)
 		lock, err := (rpc.PartialLock{Select: []string{"/*"}}).Call(rpcContext(t), s)
 		be.NilErr(t, err)
@@ -548,9 +558,7 @@ type configFixture struct {
 
 func setupCandidate(t *testing.T, capability string) *configFixture {
 	t.Helper()
-	if !hasCapability(dut.caps, ":candidate:1.0") {
-		t.Skip("DUT does not advertise candidate")
-	}
+	requireCapability(t, ":candidate:1.0")
 	f := &configFixture{after: new("netconf-test")}
 	switch flavor := os.Getenv("NETCONF_DUT_FLAVOR"); flavor {
 	case "netopeer2":
@@ -635,10 +643,8 @@ func TestRWEditConfigDiscardChanges(t *testing.T) {
 }
 
 func TestRWCancelCommit(t *testing.T) {
+	requireCapability(t, ":confirmed-commit:1.1")
 	forEachVersion(t, func(t *testing.T, capability string) {
-		if !hasCapability(dut.caps, ":confirmed-commit:1.1") {
-			t.Skip("DUT does not advertise confirmed-commit 1.1")
-		}
 		f := setupCandidate(t, capability)
 		f.edit(t, f.after)
 		be.NilErr(t, rpc.Commit{Confirmed: true, ConfirmTimeout: 60}.Call(rpcContext(t), f.session))
@@ -671,9 +677,7 @@ func (f *configFixture) save(t *testing.T, want *string) {
 
 func setupStartup(t *testing.T, capability string) *configFixture {
 	t.Helper()
-	if !hasCapability(dut.caps, ":startup:1.0") {
-		t.Skip("DUT does not advertise startup")
-	}
+	requireCapability(t, ":startup:1.0")
 	f := setupCandidate(t, capability)
 	be.DeepEqual(t, f.before, f.read(t, rpc.Startup))
 	return f
@@ -696,9 +700,7 @@ func TestRWCopyConfig(t *testing.T) {
 
 func TestRWDeleteConfig(t *testing.T) {
 	// Deleting startup on SR Linux would factory reset the device.
-	if os.Getenv("NETCONF_DUT_FLAVOR") != "netopeer2" {
-		t.Skip("Netopeer2 only")
-	}
+	requireFlavor(t, "netopeer2")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		f := setupStartup(t, capability)
 		defer f.restoreStartup(t)

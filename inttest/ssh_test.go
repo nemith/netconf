@@ -243,6 +243,21 @@ func checkXML(t *testing.T, data []byte) {
 	}
 }
 
+// NX-OS 10.7.1 advertises 1.0 but closes the SSH channel before replying
+// to a 1.0-only hello. Probe once so a fixed release runs the full suite.
+var nxosSupports10 = sync.OnceValues(func() (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), dut.rpcTimeout)
+	defer cancel()
+	s, tr, err := connect(ctx, nil, nil, netconf.WithCapability(netconf.CapNetConf10))
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, closeSession(s, tr)
+})
+
 func forEachVersion(t *testing.T, test func(*testing.T, string)) {
 	t.Helper()
 	for _, version := range []struct{ name, capability string }{
@@ -252,6 +267,13 @@ func forEachVersion(t *testing.T, test func(*testing.T, string)) {
 		t.Run(version.name, func(t *testing.T) {
 			if !dut.caps.Has(version.capability) {
 				t.Skipf("DUT does not advertise NETCONF %s", version.name)
+			}
+			if version.capability == netconf.CapNetConf10 && os.Getenv("NETCONF_DUT_FLAVOR") == "nxos" {
+				ok, err := nxosSupports10()
+				be.NilErr(t, err)
+				if !ok {
+					t.Skip("NX-OS closed the connection on a NETCONF 1.0-only hello")
+				}
 			}
 			test(t, version.capability)
 		})
@@ -265,6 +287,17 @@ func TestROHello(t *testing.T) {
 			t.Log(capability)
 		}
 	})
+}
+
+const nxosNamespace = "http://cisco.com/ns/yang/cisco-nx-os-device"
+
+func getConfig(source rpc.Datastore) rpc.GetConfig {
+	op := rpc.GetConfig{Source: source}
+	if os.Getenv("NETCONF_DUT_FLAVOR") == "nxos" {
+		// NX-OS requires a namespaced subtree on configuration reads.
+		op.Filter = rpc.SubtreeFilter(`<System xmlns="` + nxosNamespace + `"><name/></System>`)
+	}
+	return op
 }
 
 func TestROPool(t *testing.T) {
@@ -296,7 +329,7 @@ func TestROPool(t *testing.T) {
 		be.NilErr(t, err)
 		sessionID := s.SessionID()
 		be.Nonzero(t, sessionID)
-		data, err := (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
+		data, err := getConfig(rpc.Running).Call(rpcContext(t), s)
 		be.NilErr(t, err)
 		checkXML(t, data)
 		be.Equal(t, int64(1), opened.Load())
@@ -305,7 +338,7 @@ func TestROPool(t *testing.T) {
 		s, err = p.Acquire(rpcContext(t))
 		be.NilErr(t, err)
 		be.Equal(t, sessionID, s.SessionID())
-		data, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
+		data, err = getConfig(rpc.Running).Call(rpcContext(t), s)
 		be.NilErr(t, err)
 		checkXML(t, data)
 		be.Equal(t, int64(1), opened.Load())
@@ -315,7 +348,7 @@ func TestROPool(t *testing.T) {
 		s, err = p.Acquire(rpcContext(t))
 		be.NilErr(t, err)
 		be.Nonzero(t, s.SessionID())
-		data, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
+		data, err = getConfig(rpc.Running).Call(rpcContext(t), s)
 		be.NilErr(t, err)
 		checkXML(t, data)
 		be.Equal(t, int64(2), opened.Load())
@@ -331,7 +364,7 @@ func TestROGetConfig(t *testing.T) {
 				if store != rpc.Running {
 					requireCapability(t, ":"+string(store)+":1.0")
 				}
-				config, err := (rpc.GetConfig{Source: store}).Call(rpcContext(t), s)
+				config, err := getConfig(store).Call(rpcContext(t), s)
 				be.NilErr(t, err)
 				checkXML(t, config)
 			})
@@ -360,9 +393,21 @@ func TestROValidate(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		source := rpc.Running
-		if os.Getenv("NETCONF_DUT_FLAVOR") == "junos" {
+		switch os.Getenv("NETCONF_DUT_FLAVOR") {
+		case "junos":
 			// Junos Evolved rejects <running/> as a validation source.
 			source = rpc.Candidate
+		case "nxos":
+			// NX-OS only validates candidate and rejects an explicit xmlns on
+			// <validate>. Inherit the base namespace from the enclosing <rpc>.
+			op := struct {
+				XMLName xml.Name      `xml:"validate"`
+				Source  rpc.Datastore `xml:"source"`
+			}{Source: rpc.Candidate}
+			var reply rpc.OkReply
+			be.NilErr(t, s.Call(rpcContext(t), op, &reply))
+			be.True(t, bool(reply.OK))
+			return
 		}
 		be.NilErr(t, rpc.Validate{Source: source}.Call(rpcContext(t), s))
 	})
@@ -388,7 +433,8 @@ func TestROWithDefaults(t *testing.T) {
 
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
-		op := rpc.GetConfig{Source: rpc.Running, WithDefaults: rpc.WithDefaultsMode(mode)}
+		op := getConfig(rpc.Running)
+		op.WithDefaults = rpc.WithDefaultsMode(mode)
 		data, err := op.Call(rpcContext(t), s)
 		be.NilErr(t, err)
 		checkXML(t, data)
@@ -398,13 +444,13 @@ func TestROWithDefaults(t *testing.T) {
 func TestRORPCError(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
-		data, err := (rpc.GetConfig{Source: "non-exist"}).Call(rpcContext(t), s)
+		data, err := getConfig("non-exist").Call(rpcContext(t), s)
 		be.Zero(t, data)
 		var rpcErr netconf.RPCError
 		be.True(t, errors.As(err, &rpcErr))
 		be.Nonzero(t, rpcErr.Tag)
 		// An RPC error must not poison the next request on the session.
-		_, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
+		_, err = getConfig(rpc.Running).Call(rpcContext(t), s)
 		be.NilErr(t, err)
 	})
 }
@@ -422,7 +468,7 @@ func TestROConcurrentRPCs(t *testing.T) {
 				if i%2 == 1 {
 					source = "non-exist"
 				}
-				_, err := (rpc.GetConfig{Source: source}).Call(ctx, s)
+				_, err := getConfig(source).Call(ctx, s)
 				if i%2 == 1 {
 					var rpcErr netconf.RPCError
 					if err == nil {
@@ -476,14 +522,24 @@ func TestRWCreateSubscription(t *testing.T) {
 				}
 			}
 		}))
-		if os.Getenv("NETCONF_DUT_FLAVOR") != "netopeer2" {
-			be.NilErr(t, rpc.CreateSubscription{}.Call(rpcContext(t), s))
+		flavor := os.Getenv("NETCONF_DUT_FLAVOR")
+		op := rpc.CreateSubscription{}
+		switch flavor {
+		case "nxos":
+			// NX-OS requires a filter. Subscribe to Ethernet1/1 state changes.
+			op.Filter = rpc.SubtreeFilter(`<System xmlns="` + nxosNamespace + `">
+				<intf-items><phys-items><PhysIf-list>
+					<id>eth1/1</id><phys-items><operSt/></phys-items>
+				</PhysIf-list></phys-items></intf-items>
+			</System>`)
+		case "netopeer2":
+			// Avoid a second notification during session cleanup.
+			op.Filter = rpc.SubtreeFilter(`<netconf-session-start xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-notifications"/>`)
+		}
+		be.NilErr(t, op.Call(rpcContext(t), s))
+		if flavor != "netopeer2" {
 			return
 		}
-		// Subscribe only to session starts so cleanup cannot trigger a second
-		// notification while the subscription session is closing.
-		filter := rpc.SubtreeFilter(`<netconf-session-start xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-notifications"/>`)
-		be.NilErr(t, rpc.CreateSubscription{Filter: filter}.Call(rpcContext(t), s))
 		other := setupSSH(t, capability)
 		ctx := rpcContext(t)
 		select {
@@ -529,7 +585,7 @@ func TestRWKillSession(t *testing.T) {
 			t.Fatalf("session %d still open after kill-session: %v", id, ctx.Err())
 		}
 		// The caller must still be usable.
-		_, err = (rpc.GetConfig{Source: rpc.Running}).Call(rpcContext(t), s)
+		_, err = getConfig(rpc.Running).Call(rpcContext(t), s)
 		be.NilErr(t, err)
 	})
 }
@@ -574,6 +630,9 @@ func setupCandidate(t *testing.T, capability string) *configFixture {
 	case "srlinux":
 		f.leaf = xml.Name{Space: "urn:nokia.com:srlinux:linux:system-info", Local: "location"}
 		f.wrap = `<system xmlns="urn:nokia.com:srlinux:general:system"><information xmlns="urn:nokia.com:srlinux:linux:system-info">%s</information></system>`
+	case "nxos":
+		f.leaf = xml.Name{Space: nxosNamespace, Local: "name"}
+		f.wrap = `<System xmlns="` + nxosNamespace + `">%s</System>`
 	case "eos":
 		f.leaf = xml.Name{Space: "http://openconfig.net/yang/system", Local: "hostname"}
 		f.wrap = `<system xmlns="http://openconfig.net/yang/system"><config>%s</config></system>`

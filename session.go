@@ -172,9 +172,10 @@ type Session struct {
 	// closing signals both senders and the send loop to stop.
 	outQ chan *writeReq
 
-	// closing is closed when the session stops accepting requests.
-	closing  chan struct{}
-	shutdown func()
+	// shutdown publishes the first terminal error before closing the channel.
+	closing      chan struct{}
+	shutdownOnce sync.Once
+	terminalErr  error
 
 	// sendDone is closed when sendLoop exits
 	sendDone chan struct{}
@@ -212,7 +213,7 @@ func newSession(transport transport.Transport, opts ...SessionOption) *Session {
 
 	notifCtx, notifCancel := context.WithCancel(context.Background())
 
-	s := &Session{
+	return &Session{
 		tr:           transport,
 		trDone:       make(chan struct{}),
 		clientCaps:   NewCapabilitySet(cfg.clientCaps...),
@@ -227,11 +228,6 @@ func newSession(transport transport.Transport, opts ...SessionOption) *Session {
 		helloTimeout: cfg.helloTimeout,
 		maxReplySize: cfg.maxReplySize,
 	}
-	s.shutdown = sync.OnceFunc(func() {
-		close(s.closing)
-		s.notifCancel()
-	})
-	return s
 }
 
 // NewSession will create a new Session with the given transport and open it with the
@@ -274,6 +270,28 @@ func NewSessionContext(ctx context.Context, transport transport.Transport, opts 
 // Done is closed when the session stops accepting requests.
 func (s *Session) Done() <-chan struct{} {
 	return s.closing
+}
+
+// Err returns nil while the session accepts requests. Once it stops, Err
+// returns the first terminal error, or [ErrClosed] after a normal close.
+func (s *Session) Err() error {
+	select {
+	case <-s.closing:
+		return s.terminalErr
+	default:
+		return nil
+	}
+}
+
+func (s *Session) shutdown(err error) {
+	s.shutdownOnce.Do(func() {
+		if err == nil {
+			err = ErrClosed
+		}
+		s.terminalErr = err
+		close(s.closing)
+		s.notifCancel()
+	})
 }
 
 // handshake exchanges handshake messages and reports if there are any errors.
@@ -468,8 +486,8 @@ func (s *Session) closeTransport(ctx context.Context) error {
 	}
 }
 
-func (s *Session) abort() {
-	s.shutdown()
+func (s *Session) abort(err error) {
+	s.shutdown(err)
 	s.abortTransport()
 }
 
@@ -483,7 +501,7 @@ func (r *msgReader) watch(ctx context.Context, s *Session) {
 	r.mu.Lock()
 	r.ctx = ctx
 	r.stop = context.AfterFunc(ctx, func() {
-		s.abort()
+		s.abort(ctx.Err())
 		_ = r.Close()
 	})
 	r.mu.Unlock()
@@ -523,7 +541,7 @@ func (r *msgReader) Close() error {
 			// A blocked Read owns the framer. Interrupt the transport
 			// before waiting for exclusive access to drain it.
 			if r.session != nil {
-				r.session.abort()
+				r.session.abort(ErrClosed)
 			}
 			r.mu.Lock()
 		}
@@ -532,8 +550,8 @@ func (r *msgReader) Close() error {
 		if r.stop != nil && !r.stop() {
 			// Cancellation won, but the callback may not yet have marked
 			// the session unusable. Do so before returning it to a pool.
-			r.session.shutdown()
 			r.closeErr = r.ctx.Err()
+			r.session.shutdown(r.closeErr)
 		}
 		r.Reader = nil
 		r.session = nil
@@ -632,27 +650,19 @@ func (s *Session) recvLoop() {
 	// buffer used to "peel" into the message enough to read the first element
 	// (i.e <rpc-reply> or <notification>)
 	buf := make([]byte, 4096)
-	for {
-		if err := s.recvMsg(buf); err != nil {
-			// Only log errors for unexpected failures (not graceful shutdown)
-			select {
-			case <-s.closing:
-				// Graceful shutdown, don't log
-			default:
-				if !errors.Is(err, io.EOF) {
-					s.logger.Error("failed to receive message", "error", err)
-				}
-			}
-			break
-		}
+	var err error
+	for err == nil {
+		err = s.recvMsg(buf)
 	}
-
-	select {
-	case <-s.closing:
-	default:
+	if s.Err() == nil {
+		if errors.Is(err, io.EOF) {
+			err = io.ErrUnexpectedEOF
+		} else {
+			s.logger.Error("failed to receive message", "error", err)
+		}
 		s.logger.Warn("connection closed unexpectedly")
 	}
-	s.shutdown()
+	s.shutdown(err)
 	s.startTransportClose()
 }
 
@@ -1045,6 +1055,10 @@ func (b *chunkBuffer) Read(p []byte) (int, error) {
 // A reply larger than the limit set by [WithMaxReplySize] fails with
 // [ErrMessageTooLarge] and closes the session.
 func (s *Session) Call(ctx context.Context, op any, reply any) error {
+	return s.call(ctx, op, reply, false)
+}
+
+func (s *Session) call(ctx context.Context, op, reply any, closing bool) error {
 	rpc := NewRPC(op)
 	msg, err := s.Do(ctx, rpc)
 	if err != nil {
@@ -1067,12 +1081,17 @@ func (s *Session) Call(ctx context.Context, op any, reply any) error {
 	_, err = io.Copy(io.Discard, body)
 	if errors.Is(err, ErrMessageTooLarge) {
 		// Closing the message would wait for the rest of it.
-		s.abort()
+		s.abort(ErrMessageTooLarge)
 		_ = msg.Close()
 		return fmt.Errorf("reply exceeds the %d bytes set by WithMaxReplySize: %w", s.maxReplySize, err)
 	}
 	if err != nil {
 		err = fmt.Errorf("failed to read reply: %w", err)
+	}
+	// Release the receive loop only after recording a successful close.
+	// The server can disconnect as soon as it sends the close-session reply.
+	if closing && err == nil && parseErr == nil && rpcReply.Err() == nil {
+		s.shutdown(ErrClosed)
 	}
 	if closeErr := msg.Close(); closeErr != nil {
 		if errors.Is(closeErr, ctx.Err()) {
@@ -1121,7 +1140,7 @@ func (s *Session) Close(ctx context.Context) error {
 
 		// Draining the close reply can block on transport I/O. Close the
 		// transport on cancellation so the context also bounds that drain.
-		stop := context.AfterFunc(ctx, s.abortTransport)
+		stop := context.AfterFunc(ctx, func() { s.abort(ctx.Err()) })
 		defer stop()
 
 		// Cancel notification context to signal handlers to stop
@@ -1132,11 +1151,11 @@ func (s *Session) Close(ctx context.Context) error {
 		}
 
 		// Attempt graceful shutdown before closing the underlying transport.
-		closeErr = s.Call(ctx, &closeSession{}, nil)
+		closeErr = s.call(ctx, &closeSession{}, nil, true)
 
 		// Stop senders and the send loop without closing outQ, which may
 		// still have concurrent senders in queueSend's select.
-		s.shutdown()
+		s.shutdown(closeErr)
 
 		// Wait for sendLoop to exit
 		select {

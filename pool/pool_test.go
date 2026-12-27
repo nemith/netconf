@@ -272,7 +272,7 @@ func TestPoolDiscardCanceledReply(t *testing.T) {
 }
 
 func TestPoolReplaceSession(t *testing.T) {
-	for _, reason := range []string{"close", "disconnect", "rpc-error", "bad-xml"} {
+	for _, reason := range []string{"close", "disconnect", "disconnect before release", "rpc-error", "bad-xml"} {
 		t.Run(reason, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var opened atomic.Int64
@@ -304,6 +304,10 @@ func TestPoolReplaceSession(t *testing.T) {
 					s.Release()
 					be.NilErr(t, tr.Close())
 					synctest.Wait()
+				case "disconnect before release":
+					be.NilErr(t, tr.Close())
+					synctest.Wait()
+					s.Release()
 				default:
 					be.Nonzero(t, s.Call(t.Context(), "<get/>", nil))
 					s.Release()

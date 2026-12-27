@@ -381,7 +381,7 @@ func TestRPCReplyAttributes(t *testing.T) {
 	xmlns := xml.Attr{Name: xml.Name{Local: "xmlns"}, Value: NetconfNamespace}
 	prefix := xml.Attr{Name: xml.Name{Space: "xmlns", Local: "x"}, Value: "urn:example"}
 	requestID := xml.Attr{Name: xml.Name{Space: "urn:example", Local: "request-id"}, Value: "123"}
-	unmatched := []xml.Attr{xmlns, prefix, requestID}
+	unmatched := []xml.Attr{requestID}
 
 	var got reply
 	be.NilErr(t, s.Call(ctx, "get", &got))

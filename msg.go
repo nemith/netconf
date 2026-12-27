@@ -71,12 +71,25 @@ type RPCReply struct {
 	// attributes with the same local name when decoding a reply.
 	MessageID string `xml:"message-id,attr"`
 
-	// Attributes contains <rpc-reply> attributes that encoding/xml did not
-	// match to another field, including unmatched namespace declarations.
-	// Use [Session.Do] and [Message.Attributes] for the full list.
-	Attributes []xml.Attr `xml:",any,attr"`
+	// Attributes contains unmatched <rpc-reply> attributes, excluding
+	// namespace declarations. Use [Session.Do] and [Message.Attributes]
+	// for the full list.
+	Attributes RPCReplyAttributes `xml:",any,attr"`
 
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
+}
+
+// RPCReplyAttributes holds additional XML attributes on an <rpc-reply>.
+type RPCReplyAttributes []xml.Attr
+
+// UnmarshalXMLAttr skips namespace declarations because encoding/xml
+// generates them from the element and attribute names when marshaling.
+func (a *RPCReplyAttributes) UnmarshalXMLAttr(attr xml.Attr) error {
+	if attr.Name.Space == "xmlns" || attr.Name == (xml.Name{Local: "xmlns"}) {
+		return nil
+	}
+	*a = append(*a, attr)
+	return nil
 }
 
 // Err returns every entry that isn't a warning as RPCErrors, or nil if there are

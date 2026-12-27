@@ -21,11 +21,16 @@ jobs:
         include:
           - target: netopeer2
             image: netconf-netopeer2:2.8.21
+            private: false
+            kvm: false
           - target: srlinux
             image: ghcr.io/nokia/srlinux:26.7.2-519
+            private: false
+            kvm: false
           - target: ceos
             image: ghcr.io/nemith/ceos:4.37.0F@sha256:5a590d205c6feabd311c3c27c4a85512e70ed0e241997ac747486472cd0de4de
             private: true
+            kvm: false
           - target: cjunosevolved
             image: ghcr.io/nemith/cjunosevolved:26.2R1.7-EVO@sha256:ece1bdb610fb54415de60b89b59345172028831b66176ceb96910963e8550eb5
             private: true

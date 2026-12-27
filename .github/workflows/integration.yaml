@@ -11,24 +11,18 @@ permissions:
   packages: read
 
 jobs:
-  public:
+  test:
     name: DUT (${{ matrix.target }})
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [netopeer2, srlinux]
-    uses: ./.github/workflows/dut.yaml
-    with:
-      target: ${{ matrix.target }}
-      public: true
-
-  vendor:
-    name: DUT (${{ matrix.target }})
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
+          - target: netopeer2
+            default_image: true
+          - target: srlinux
+            default_image: true
           - target: ceos
             image: ${{ vars.NETCONF_CEOS_IMAGE }}
             kvm: false
@@ -47,8 +41,59 @@ jobs:
           - target: c8000v
             image: ${{ vars.NETCONF_C8000V_IMAGE }}
             kvm: true
-    uses: ./.github/workflows/dut.yaml
-    with:
-      target: ${{ matrix.target }}
-      image: ${{ matrix.image }}
-      kvm: ${{ matrix.kvm }}
+    env:
+      RUN_DUT: >-
+        ${{ matrix.default_image || (matrix.image != '' &&
+            (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) }}
+    steps:
+      - if: env.RUN_DUT == 'true'
+        uses: actions/checkout@v7
+      - if: env.RUN_DUT == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install Containerlab
+        if: env.RUN_DUT == 'true'
+        env:
+          CLAB_VERSION: 0.83.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/containerlab"
+          cd "$RUNNER_TEMP/containerlab"
+          release="https://github.com/srl-labs/containerlab/releases/download/v${CLAB_VERSION}"
+          curl -fsSLO "$release/containerlab_${CLAB_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "$release/checksums.txt"
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf "containerlab_${CLAB_VERSION}_linux_amd64.tar.gz" containerlab
+          sudo install -m 0755 containerlab /usr/local/bin/containerlab
+
+      - name: Authenticate to GHCR
+        if: env.RUN_DUT == 'true' && startsWith(matrix.image, 'ghcr.io/')
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable KVM access for VM DUTs
+        if: env.RUN_DUT == 'true' && matrix.kvm
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          python3 inttest/check-kvm.py
+
+      - name: Deploy DUT and run NETCONF tests
+        if: env.RUN_DUT == 'true'
+        env:
+          NETCONF_DUT_IMAGE: ${{ matrix.image }}
+          NETCONF_TARGET: ${{ matrix.target }}
+        run: bash inttest/run.sh "$NETCONF_TARGET"
+
+      - name: Upload DUT diagnostics
+        if: always() && env.RUN_DUT == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: inttest-${{ matrix.target }}
+          path: out/inttest/
+          if-no-files-found: ignore
+          retention-days: 7

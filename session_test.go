@@ -312,6 +312,52 @@ func TestDoSuccess(t *testing.T) {
 	be.Equal(t, "1", msg.MessageID())
 }
 
+func TestReplyMessageIDNamespace(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		attrs string
+	}{
+		{"extension first", `x:message-id="metadata" message-id="%s"`},
+		{"extension last", `message-id="%s" x:message-id="metadata"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tr := testutil.NewTransport(func(req string) []string {
+				if strings.Contains(req, "<hello") {
+					return []string{helloGood}
+				}
+				id := testutil.ExtractMessageID(req)
+				const start = `<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" xmlns:x="urn:example" `
+				return []string{start + fmt.Sprintf(tc.attrs, id) + `><data>result</data></rpc-reply>`}
+			})
+			defer func() { _ = tr.Close() }()
+			s, err := NewSession(tr)
+			be.NilErr(t, err)
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+
+			type reply struct {
+				RPCReply
+				Extension string `xml:"urn:example message-id,attr"`
+				Data      string `xml:"data"`
+			}
+			var got reply
+			be.NilErr(t, s.Call(ctx, "get", &got))
+			be.Equal(t, "1", got.MessageID)
+			be.Equal(t, "metadata", got.Extension)
+			be.Equal(t, "result", got.Data)
+
+			msg, err := s.Do(ctx, NewRPC("get"))
+			be.NilErr(t, err)
+			be.Equal(t, "2", msg.MessageID())
+			var streamed reply
+			be.NilErr(t, msg.Decode(&streamed))
+			be.Equal(t, "2", streamed.MessageID)
+			be.Equal(t, "metadata", streamed.Extension)
+			be.Equal(t, "result", streamed.Data)
+		})
+	}
+}
+
 func TestDoDuplicateMessageID(t *testing.T) {
 	tt := testutil.NewTransport(nil)
 	session := newSession(tt)
@@ -1198,17 +1244,29 @@ func TestMessageCloseBeforeCancelCallback(t *testing.T) {
 }
 
 func TestRecvMsgMissingMessageID(t *testing.T) {
-	tt := testutil.NewTransport(echoHandler)
-
-	_, err := NewSession(tt)
+	tt := testutil.NewTransport(func(req string) []string {
+		if strings.Contains(req, "<hello") {
+			return []string{helloGood}
+		}
+		id := testutil.ExtractMessageID(req)
+		// Neither of the first two replies has a NETCONF message-id.
+		return []string{
+			`<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><data>missing</data></rpc-reply>`,
+			`<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" xmlns:x="urn:example" x:message-id="` + id + `"><data>extension</data></rpc-reply>`,
+			testutil.Reply(id, "<data>valid</data>"),
+		}
+	})
+	s, err := NewSession(tt)
 	be.NilErr(t, err)
 	defer func() { _ = tt.Close() }()
 
-	// Push reply without message-id (should be logged and ignored)
-	tt.Push(`<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><ok/></rpc-reply>`)
-
-	// Give recvLoop time to process
-	time.Sleep(50 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	var reply struct {
+		Data string `xml:"data"`
+	}
+	be.NilErr(t, s.Call(ctx, "get", &reply))
+	be.Equal(t, "valid", reply.Data)
 }
 
 func TestRecvMsgUnexpectedReply(t *testing.T) {
@@ -2350,11 +2408,13 @@ func TestGetMessageID(t *testing.T) {
 func TestGetMessageIDMissing(t *testing.T) {
 	attrs := []xml.Attr{
 		{Name: xml.Name{Local: "xmlns"}, Value: "urn:test"},
+		{Name: xml.Name{Space: "urn:example", Local: "message-id"}, Value: "metadata"},
 		{Name: xml.Name{Local: "other"}, Value: "value"},
 	}
 
 	msgID := getMessageID(attrs)
 	be.Equal(t, "", msgID)
+	be.Equal(t, "", (&Message{Attributes: attrs}).MessageID())
 }
 
 func TestMsgReaderClose(t *testing.T) {

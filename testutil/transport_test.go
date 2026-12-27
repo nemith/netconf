@@ -7,6 +7,11 @@ import (
 	"github.com/carlmjohnson/be"
 )
 
+func TestExtractMessageIDNamespace(t *testing.T) {
+	be.Equal(t, "42", ExtractMessageID(`<rpc xmlns:x="urn:example" x:message-id="meta" message-id="42"/>`))
+	be.Equal(t, "", ExtractMessageID(`<rpc xmlns:x="urn:example" x:message-id="meta"/>`))
+}
+
 func TestTransport_SingleActiveWriter(t *testing.T) {
 	tr := NewTransport(func(req string) []string {
 		return []string{"response"}

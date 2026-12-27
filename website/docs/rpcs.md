@@ -36,9 +36,6 @@ Typed operations accept `netconf.Caller`, implemented by `*netconf.Session`,
 `*pool.Session`, and `*pool.Pool`. Use an acquired session for operations that
 depend on session state, such as a lock followed by an edit and unlock.
 
-Existing code can keep using `rpc.Caller`, `rpc.OkReply`, and `rpc.ExtantBool`.
-They are aliases for `netconf.Caller`, `netconf.OkReply`, and `netconf.ExtantBool`.
-
 ## Custom operations with Call
 
 Use `Session.Call` for vendor-specific RPCs or your own request and reply types

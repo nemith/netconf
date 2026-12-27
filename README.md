@@ -152,51 +152,6 @@ func main() {
 }
 ```
 
-### NMDA datastores
-
-For servers that implement `ietf-netconf-nmda`, import
-`nemith.io/netconf/rpc/nmda` and use the same session or pool as other RPCs.
-This example retrieves interface configuration that is currently in use and
-asks the server to report where each value came from. It requires support
-for the optional `origin` feature.
-
-```go
-data, err := (nmda.GetData{
-    Datastore:    nmda.Operational,
-    Filter:       nmda.SubtreeFilter(`<interfaces xmlns="urn:ietf:params:xml:ns:yang:ietf-interfaces"/>`),
-    ConfigFilter: new(true),
-    WithOrigin:   true,
-}).Call(ctx, session)
-if err != nil {
-    return err
-}
-fmt.Printf("%s\n", data)
-```
-
-Omit `ConfigFilter` to include state as well, or use `new(false)` for state
-only. `GetData.Call` returns the XML inside `<data>`. Use `session.Call` with
-your own reply type when decoding requires namespace declarations inherited
-from the reply envelope.
-
-Use `nmda.EditData` to edit a writable datastore. For example, to stage a
-change on a device with a candidate datastore, use the same session for the
-edit and any subsequent commit or discard.
-
-```go
-err := (nmda.EditData{
-    Datastore:        nmda.Candidate,
-    DefaultOperation: rpc.MergeConfig,
-    Config:           `<system xmlns="urn:ietf:params:xml:ns:yang:ietf-system"><hostname>edge-01</hostname></system>`,
-}).Call(ctx, session)
-if err != nil {
-    return err
-}
-```
-
-Strings and byte slices are inserted as trusted XML. Use a struct for
-values that need XML escaping. Servers with the `:url` capability can also
-accept an `rpc.URL` as the configuration source.
-
 ## RFC Support
 
 | RFC                                                                               | Support                      |

@@ -7,37 +7,14 @@ import (
 	"nemith.io/netconf"
 )
 
-// Caller sends an operation, checks the reply for NETCONF errors, and decodes
-// the response. It is implemented by netconf.Session and pool sessions.
-type Caller interface {
-	Call(context.Context, any, any) error
-}
+// Caller is an alias for [netconf.Caller].
+type Caller = netconf.Caller
 
-type ExtantBool bool
+// ExtantBool is an alias for [netconf.ExtantBool].
+type ExtantBool = netconf.ExtantBool
 
-func (b ExtantBool) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
-	if !b {
-		return nil
-	}
-	// This produces a empty start/end tag (i.e <tag></tag>) vs a self-closing
-	// tag (<tag/>) which should be the same in XML, however I know certain
-	// vendors may have issues with this format. We may have to process this
-	// after xml encoding.
-	//
-	// See https://github.com/golang/go/issues/21399
-	// or https://github.com/golang/go/issues/26756 for a different hack.
-	return e.EncodeElement(struct{}{}, start)
-}
-
-func (b *ExtantBool) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
-	*b = true
-	return d.Skip()
-}
-
-type OkReply struct {
-	netconf.RPCReply
-	OK ExtantBool `xml:"ok"`
-}
+// OkReply is an alias for [netconf.OkReply].
+type OkReply = netconf.OkReply
 
 type Get struct {
 	Filter       Filter

@@ -62,6 +62,27 @@ func (r *RPC) Clone() *RPC {
 	}
 }
 
+// ExtantBool represents an empty XML element whose presence means true.
+type ExtantBool bool
+
+func (b ExtantBool) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	if !b {
+		return nil
+	}
+	return e.EncodeElement(struct{}{}, start)
+}
+
+func (b *ExtantBool) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	*b = true
+	return d.Skip()
+}
+
+// OkReply is the response to an RPC that signals success with <ok/>.
+type OkReply struct {
+	RPCReply
+	OK ExtantBool `xml:"ok"`
+}
+
 // RPCReply maps the xml value of <rpc-reply> in RFC6241.
 type RPCReply struct {
 	XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 rpc-reply"`

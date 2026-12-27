@@ -153,6 +153,12 @@ func WithMaxReplySize(n int64) SessionOption {
 	return maxReplySizeOpt(n)
 }
 
+// Caller sends an operation, checks the reply for NETCONF errors, and decodes
+// the response. It is implemented by [Session], pool.Pool, and pool.Session.
+type Caller interface {
+	Call(ctx context.Context, op, reply any) error
+}
+
 // Session is represents a netconf session to a one given device.
 type Session struct {
 	tr           transport.Transport

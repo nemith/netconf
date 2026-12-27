@@ -34,6 +34,9 @@ jobs:
           - target: cjunosevolved-rfc
             image: ghcr.io/nemith/cjunosevolved:26.2R1.7-EVO@sha256:ece1bdb610fb54415de60b89b59345172028831b66176ceb96910963e8550eb5
             kvm: true
+          - target: n9kv
+            image: ghcr.io/nemith/n9kv:9300v64-lite-10.7.1@sha256:7568d879e34b4322fa70c8462d87539ac91da267c056b79c837b144621aae958
+            kvm: true
 
     steps:
       - uses: actions/checkout@v7

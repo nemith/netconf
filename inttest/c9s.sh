@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Invoked by run.sh with the Junos credentials and test timeouts.
+# Invoked by run.sh with the DUT credentials and test timeouts.
 set -euo pipefail
 
+target=$1
+shift
 command -v yq >/dev/null
 artifacts=${NETCONF_ARTIFACTS_DIR:?}
 mkdir -p "$artifacts"
@@ -28,11 +30,13 @@ trap 'exit 143' TERM
 yq '
     .topology.nodes.dut |
     .image = strenv(NETCONF_DUT_IMAGE) |
-    .["startup-config"] = load_str(strenv(NETCONF_CJUNOS_CONFIG)) |
+    with(select(.kind == "juniper_cjunosevolved");
+        .["startup-config"] = load_str(strenv(NETCONF_CJUNOS_CONFIG)) |
+        .env.CPTX_EVOVM_EXT_INTF = "eth0"
+    ) |
     .ports = ["830/tcp"] |
     .devices = ["/dev/kvm", "/dev/net/tun"] |
     .env.CLAB_LABEL_CLAB_NODE_KIND = .kind |
-    .env.CPTX_EVOVM_EXT_INTF = "eth0" |
     {"name": "netconf", "topology": {"nodes": {"dut": .}}} | @yaml |
     {"apiVersion": "c9s.run/v1alpha1", "kind": "Topology", "metadata": {"name": "netconf"},
      "spec": {
@@ -40,32 +44,36 @@ yq '
         "deployment": {"resources": {"dut": {"requests": {"cpu": "4", "memory": "10Gi"}}}},
         "expose": {"disableAutoExpose": true, "exposeType": "ClusterIP"}
      }}
-' inttest/topologies/cjunosevolved.clab.yml | "${lab[@]}" create -f -
+' "inttest/topologies/$target.clab.yml" | "${lab[@]}" create -f -
 "${lab[@]}" wait --for=create deployment/dut --timeout=2m
 "${lab[@]}" rollout status deployment/dut --timeout=10m
 
-# kubectl forwards to pod loopback. The image moves the management IP into
-# the guest, so bridge loopback to that IP with the image's copy of socat.
-address=$("${lab[@]}" get nodes.c9s.run dut -o jsonpath='{.status.directManagement.ipv4}')
-ip=${address%/*}
-: "${ip:?missing guest management address}"
-"${lab[@]}" exec deployment/dut -- socat TCP4-LISTEN:830,bind=127.0.0.1,reuseaddr,fork \
-    "TCP4:$ip:830,connect-timeout=2" >"$artifacts/relay.log" 2>&1 &
-relay=$!
+if [[ "$target" == cjunosevolved ]]; then
+    # kubectl forwards to pod loopback. The image moves the management IP into
+    # the guest, so bridge loopback to that IP with the image's copy of socat.
+    address=$("${lab[@]}" get nodes.c9s.run dut -o jsonpath='{.status.directManagement.ipv4}')
+    ip=${address%/*}
+    : "${ip:?missing guest management address}"
+    "${lab[@]}" exec deployment/dut -- socat TCP4-LISTEN:830,bind=127.0.0.1,reuseaddr,fork \
+        "TCP4:$ip:830,connect-timeout=2" >"$artifacts/relay.log" 2>&1 &
+    relay=$!
+fi
 "${lab[@]}" port-forward --address 127.0.0.1 service/dut "${NETCONF_DUT_SSHPORT:?}:830" \
     >"$artifacts/forward.log" 2>&1 &
 forward=$!
 # Never run the write tests against an unrelated listener on a busy local port.
 wait_for_forward() {
     for ((i=0; i<30; i++)); do
-        if ! kill -0 "$forward" "$relay" 2>/dev/null; then break; fi
-        if grep -q '^Forwarding from ' "$artifacts/forward.log" &&
-            "${lab[@]}" exec deployment/dut -- nc -z 127.0.0.1 830; then
-            return 0
+        kill -0 "$forward" 2>/dev/null || break
+        if grep -q '^Forwarding from ' "$artifacts/forward.log"; then
+            if [[ -z ${relay:-} ]]; then return 0; fi
+            kill -0 "$relay" 2>/dev/null || break
+            if "${lab[@]}" exec deployment/dut -- nc -z 127.0.0.1 830; then return 0; fi
         fi
         sleep 1
     done
-    cat "$artifacts/forward.log" "$artifacts/relay.log" >&2
+    cat "$artifacts/forward.log" >&2
+    if [[ -n ${relay:-} ]]; then cat "$artifacts/relay.log" >&2; fi
     return 1
 }
 wait_for_forward

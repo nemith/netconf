@@ -14,6 +14,7 @@ a complete NETCONF hello, runs the tests, saves diagnostics, and destroys the la
 | `ceos` | `arista_ceos` | Set `NETCONF_DUT_IMAGE` to an imported cEOS-lab image | No | `admin` / `admin` |
 | `crpd` | `juniper_crpd` | Set `NETCONF_DUT_IMAGE` to a cRPD image | No | `root` / `clab123` |
 | `cjunosevolved`, `cjunosevolved-rfc` | `juniper_cjunosevolved` | Load `cjunosevolved:26.2R1.7-EVO` locally or set `NETCONF_DUT_IMAGE` | Yes | `admin` / `admin@123` |
+| `n9kv` | `cisco_n9kv` | `vrnetlab/cisco_n9kv:9300v64-lite-10.7.1` or set `NETCONF_DUT_IMAGE` | Yes | `admin` / `admin` |
 | `vsrx` | `juniper_vsrx` | Set `NETCONF_DUT_IMAGE` to a vrnetlab vSRX image | Yes | `admin` / `admin@123` |
 | `c8000v` | `cisco_c8000v` | Set `NETCONF_DUT_IMAGE` to a vrnetlab C8000v image | Yes | `admin` / `admin` |
 
@@ -57,6 +58,34 @@ bash inttest/run.sh srlinux -run '^TestRW'
 bash inttest/run.sh netopeer2 -run '^TestRWCommit$/^1[.]1$'
 ```
 
+### Cisco Nexus 9300v Lite
+
+Build the [Nexus 9000v](https://containerlab.dev/manual/kinds/vr-n9kv/) image
+from a licensed NX-OS disk outside this repository. The vrnetlab build uses
+the filename after `n9kv-` as the tag. From the netconf checkout, run
+
+```sh
+git clone https://github.com/srl-labs/vrnetlab.git ../vrnetlab
+git -C ../vrnetlab checkout 2b7ad93ada49f87543a46fead60c6a266eb46d57
+cp ~/Downloads/nexus9300v64-lite.10.7.1.qcow2 \
+    ../vrnetlab/cisco/n9kv/n9kv-9300v64-lite-10.7.1.qcow2
+make -C ../vrnetlab/cisco/n9kv docker-image DOCKER_PLATFORM=linux/amd64
+just inttest/n9kv
+```
+
+The Lite topology uses two vCPUs and 6 GiB of guest RAM. The vrnetlab
+bootstrap enables NETCONF and forwards TCP port 830 to the guest.
+
+NX-OS 10.7.1 advertises both NETCONF versions but closes the connection on
+a 1.0-only hello. The suite probes 1.0 once and skips its subtests on that
+disconnect. A successful probe enables the full 1.0 suite.
+
+NX-OS requires subtree filters for configuration reads and subscriptions.
+The tests read the system name and subscribe to Ethernet1/1 state changes.
+NX-OS accepts validation of candidate only when `<validate>` inherits its
+namespace from `<rpc>`. This test uses `Session.Call` directly because
+`rpc.Validate` repeats the namespace declaration.
+
 ### cJunos Evolved
 
 Load the [Juniper cJunos Evolved](https://containerlab.dev/manual/kinds/cjunosevolved/)
@@ -95,7 +124,7 @@ On 26.2R1.7-EVO, `get` returns `database-status-information` even with an
 empty subtree filter, and `validate` rejects `running`. The Junos tests check
 the empty filter with `get-config` and validate `candidate` instead.
 
-#### Run cJunos on Clabernetes
+### Run cJunos or Nexus on Clabernetes
 
 To run from a workstation without KVM, use a cluster with Clabernetes
 (`c9s.run/v1alpha1`), x86 KVM workers and a registry accessible to the cluster.
@@ -106,10 +135,14 @@ image is already in your registry.
 NETCONF_C9S_CONTEXT=my-context \
 NETCONF_DUT_IMAGE=registry.example.com/netconf/cjunosevolved:26.2R1.7-EVO \
 just inttest/cjunosevolved-rfc
+
+NETCONF_C9S_CONTEXT=my-context \
+NETCONF_DUT_IMAGE=registry.example.com/netconf/n9kv:9300v64-lite-10.7.1 \
+just inttest/n9kv
 ```
 
 The runner creates a temporary namespace, requests four CPUs and 10 GiB of
-memory, and forwards a loopback port to the guest through the image's `socat`.
+memory, and forwards a local port to the guest. cJunos uses an extra `socat` relay.
 It saves logs locally and deletes the namespace on exit. The registry image
 remains available for later runs.
 
@@ -164,7 +197,7 @@ also checks the session ID in a session-start notification.
 
 Configuration tests lock candidate and read the original value from running.
 They use the Netopeer2 test module's `marker` leaf, SR Linux's system location,
-or the cEOS OpenConfig hostname. Tests that commit a change restore the original
+the NX-OS system name, or the cEOS OpenConfig hostname. Tests that commit a change restore the original
 value or remove the leaf if it was initially absent.
 
 **Startup tests replace the entire startup configuration.** `TestRWCopyConfig`
@@ -177,8 +210,8 @@ these two tests, pass `-skip '^TestRW(Copy|Delete)Config$'`.
 
 The integration matrix in [integration.yaml](../.github/workflows/integration.yaml)
 lists each target and image explicitly. Every job logs in to GHCR with the
-workflow token and runs its target. The token needs read access to the cEOS
-and cJunos packages.
+workflow token and runs its target. The token needs read access to the cEOS,
+cJunos and n9kv packages.
 
 Each DUT has a separate `ubuntu-24.04` job with `fail-fast: false`. VM jobs enable
 access to `/dev/kvm` and verify it before deployment. GitHub-hosted Linux runners
@@ -212,7 +245,7 @@ go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest -run '^TestRO'
 | `NETCONF_DUT_SSHUSER` | Required username |
 | `NETCONF_DUT_SSHPASS` | Password; supports SSH password and keyboard-interactive authentication |
 | `NETCONF_DUT_SSHKEYFILE` | Unencrypted private key, used when no password is supplied |
-| `NETCONF_DUT_FLAVOR` | `junos` enables native Junos tests for each advertised NETCONF version. `netopeer2`, `srlinux`, and `eos` select the corresponding datastore fixture |
+| `NETCONF_DUT_FLAVOR` | `junos` enables native Junos tests for each advertised NETCONF version. `netopeer2`, `srlinux`, `nxos`, and `eos` select the corresponding datastore fixture |
 | `NETCONF_DUT_READY_TIMEOUT` | Positive Go duration; default 5m directly, 10m for lab boot |
 | `NETCONF_DUT_RPC_TIMEOUT` | Positive Go duration; default 30s for connection, RPC, and cleanup |
 | `NETCONF_DUT_DEBUG` | `1` logs NETCONF wire traffic |

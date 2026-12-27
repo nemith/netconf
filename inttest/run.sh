@@ -5,9 +5,15 @@ cd "$(dirname "$0")/.."
 target=${1:?Usage: bash inttest/run.sh TARGET}
 shift
 
-command -v containerlab >/dev/null
 command -v go >/dev/null
-docker info >/dev/null
+c9s=false
+if [[ "${target%-rfc}" == cjunosevolved && -n "${NETCONF_C9S_CONTEXT:-}" ]]; then
+    : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to a cJunos image accessible to the cluster}"
+    c9s=true
+else
+    command -v containerlab >/dev/null
+    docker info >/dev/null
+fi
 
 export NETCONF_DUT_SSHHOST=${NETCONF_DUT_SSHHOST:-127.0.0.1}
 export NETCONF_DUT_SSHPORT=${NETCONF_DUT_SSHPORT:-1830}
@@ -35,6 +41,11 @@ case "$target" in
         : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to an imported cRPD image}"
         user=root password=clab123 flavor=junos
         ;;
+    cjunosevolved|cjunosevolved-rfc)
+        export NETCONF_CJUNOS_CONFIG="$PWD/inttest/configs/$target.cfg"
+        NETCONF_DUT_IMAGE=${NETCONF_DUT_IMAGE:-cjunosevolved:26.2R1.7-EVO}
+        user=admin password=admin@123 flavor=junos kvm=true
+        ;;
     vsrx)
         : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to a vrnetlab vSRX image}"
         user=admin password=admin@123 flavor=junos kvm=true
@@ -43,12 +54,17 @@ case "$target" in
         : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to a vrnetlab C8000v image}"
         user=admin password=admin flavor=iosxe kvm=true
         ;;
-    *) echo "Unknown DUT: $target (choose netopeer2, srlinux, ceos, crpd, vsrx, c8000v)" >&2; exit 2 ;;
+    *) echo "Unknown DUT: $target (choose netopeer2, srlinux, ceos, crpd, cjunosevolved, cjunosevolved-rfc, vsrx, c8000v)" >&2; exit 2 ;;
 esac
 export NETCONF_DUT_IMAGE
 export NETCONF_DUT_SSHUSER=${NETCONF_DUT_SSHUSER:-$user}
 export NETCONF_DUT_SSHPASS=${NETCONF_DUT_SSHPASS:-$password}
 export NETCONF_DUT_FLAVOR=$flavor
+
+if "$c9s"; then
+    export NETCONF_ARTIFACTS_DIR=${NETCONF_ARTIFACTS_DIR:-"$PWD/out/inttest/$target"}
+    exec bash inttest/cjunosevolved-c9s.sh "$@"
+fi
 
 if "$kvm"; then
     # Fail before pulling/booting a large VM; never silently fall back to TCG.
@@ -65,7 +81,7 @@ clab() {
 name="netconf-${target}-$$"
 # Put the name in the topology so deploy and destroy resolve the same lab.
 export NETCONF_LAB_NAME=$name
-topology="inttest/topologies/${target}.clab.yml"
+topology="inttest/topologies/${target%-rfc}.clab.yml"
 artifacts=${NETCONF_ARTIFACTS_DIR:-"$PWD/out/inttest/$target"}
 mkdir -p "$artifacts"
 

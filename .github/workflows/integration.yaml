@@ -11,43 +11,30 @@ permissions:
   packages: read
 
 jobs:
-  matrix:
-    runs-on: ubuntu-24.04
-    outputs:
-      dut: ${{ steps.dut.outputs.matrix }}
-    steps:
-      - name: Select public and configured vendor DUTs
-        id: dut
-        env:
-          # Fork PRs always exercise the public images without registry credentials.
-          INCLUDE_VENDOR: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-          CEOS_IMAGE: ${{ vars.NETCONF_CEOS_IMAGE }}
-          CRPD_IMAGE: ${{ vars.NETCONF_CRPD_IMAGE }}
-          VSRX_IMAGE: ${{ vars.NETCONF_VSRX_IMAGE }}
-          C8000V_IMAGE: ${{ vars.NETCONF_C8000V_IMAGE }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          matrix = [{"target": target, "image": ""} for target in ("netopeer2", "srlinux")]
-          if os.environ["INCLUDE_VENDOR"] == "true":
-              for target in ("ceos", "crpd", "vsrx", "c8000v"):
-                  image = os.environ[f"{target.upper()}_IMAGE"].strip()
-                  if image:
-                      matrix.append({"target": target, "image": image})
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("matrix=" + json.dumps({"include": matrix}) + "\n")
-          print("DUTs:", ", ".join(entry["target"] for entry in matrix))
-          PY
-
   test:
     name: DUT (${{ matrix.target }})
-    needs: matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.matrix.outputs.dut) }}
+      matrix:
+        include:
+          - target: netopeer2
+            image: netconf-netopeer2:2.8.21
+            kvm: false
+          - target: srlinux
+            image: ghcr.io/nokia/srlinux:26.7.2-519
+            kvm: false
+          - target: ceos
+            image: ghcr.io/nemith/ceos:4.37.0F@sha256:5a590d205c6feabd311c3c27c4a85512e70ed0e241997ac747486472cd0de4de
+            kvm: false
+          - target: cjunosevolved
+            image: ghcr.io/nemith/cjunosevolved:26.2R1.7-EVO@sha256:ece1bdb610fb54415de60b89b59345172028831b66176ceb96910963e8550eb5
+            kvm: true
+          - target: cjunosevolved-rfc
+            image: ghcr.io/nemith/cjunosevolved:26.2R1.7-EVO@sha256:ece1bdb610fb54415de60b89b59345172028831b66176ceb96910963e8550eb5
+            kvm: true
+
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -67,8 +54,7 @@ jobs:
           tar -xzf "containerlab_${CLAB_VERSION}_linux_amd64.tar.gz" containerlab
           sudo install -m 0755 containerlab /usr/local/bin/containerlab
 
-      - name: Authenticate for configured GHCR vendor images
-        if: startsWith(matrix.image, 'ghcr.io/')
+      - name: Authenticate to GHCR
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -76,7 +62,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Enable KVM access for VM DUTs
-        if: matrix.target == 'vsrx' || matrix.target == 'c8000v'
+        if: matrix.kvm
         run: |
           test -c /dev/kvm
           sudo chown "$(id -u):$(id -g)" /dev/kvm

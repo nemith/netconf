@@ -13,14 +13,14 @@ a complete NETCONF hello, runs the tests, saves diagnostics, and destroys the la
 | `srlinux` | `nokia_srlinux` | `ghcr.io/nokia/srlinux:26.7.2-519` | No | `admin` / `NokiaSrl1!` |
 | `ceos` | `arista_ceos` | Set `NETCONF_DUT_IMAGE` to an imported cEOS-lab image | No | `admin` / `admin` |
 | `crpd` | `juniper_crpd` | Set `NETCONF_DUT_IMAGE` to a cRPD image | No | `root` / `clab123` |
+| `cjunosevolved`, `cjunosevolved-rfc` | `juniper_cjunosevolved` | Load `cjunosevolved:26.2R1.7-EVO` locally or set `NETCONF_DUT_IMAGE` | Yes | `admin` / `admin@123` |
 | `vsrx` | `juniper_vsrx` | Set `NETCONF_DUT_IMAGE` to a vrnetlab vSRX image | Yes | `admin` / `admin@123` |
 | `c8000v` | `cisco_c8000v` | Set `NETCONF_DUT_IMAGE` to a vrnetlab C8000v image | Yes | `admin` / `admin` |
 
 Netopeer2 and SR Linux use publicly available software. The Netopeer2 Dockerfile
 pins the release's matching libyang, libnetconf2, and sysrepo dependencies and
-initializes sysrepo at runtime. Vendor images are supplied by the caller; there
-are no hard-coded private registry tags or old cSRX/ConfD images. Choose explicit
-version tags or digests when configuring those images.
+initializes sysrepo at runtime. For local runs, supply vendor images with
+explicit version tags or digests.
 
 Containerlab enables NETCONF for cEOS, cRPD, and SR Linux. The C8000v topology adds
 `netconf-yang` to its bootstrap configuration. cRPD supports NETCONF; the old
@@ -30,7 +30,7 @@ README's statement that it did not is obsolete. See the upstream
 [SR Linux](https://containerlab.dev/manual/kinds/srl/),
 [vSRX](https://containerlab.dev/manual/kinds/vr-vsrx/), and
 [C8000v](https://containerlab.dev/manual/kinds/vr-c8000v/) instructions for images.
-Build VM images with [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab) before
+Build vSRX and C8000v images with [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab) before
 running the tests; the test workflow does not download vendor installation media.
 
 ## Run the tests with Containerlab
@@ -56,6 +56,57 @@ bash inttest/run.sh netopeer2 -run '^TestRO'
 bash inttest/run.sh srlinux -run '^TestRW'
 bash inttest/run.sh netopeer2 -run '^TestRWCommit$/^1[.]1$'
 ```
+
+### cJunos Evolved
+
+Load the [Juniper cJunos Evolved](https://containerlab.dev/manual/kinds/cjunosevolved/)
+Docker archive on the x86_64 Linux host running Containerlab. The image starts
+its own KVM guest. Allow at least four vCPUs and 8 GiB of available memory.
+
+```sh
+docker load -i ~/Downloads/cJunosEvolved-26.2R1.7-EVO.tar.gz
+just inttest/cjunosevolved-rfc -run '^TestROJunosCommand$'
+just inttest/cjunosevolved-rfc
+just inttest/cjunosevolved
+```
+
+Both targets use the same image, topology and `junos` flavor. They run in
+separate labs with different NETCONF settings on 26.2R1.7-EVO.
+
+| Target | NETCONF configuration | Versions tested |
+| --- | --- | --- |
+| `cjunosevolved` | SSH with native Junos responses | 1.0 |
+| `cjunosevolved-rfc` | SSH with `rfc-compliant` and `version-1.1` | 1.0 and 1.1 |
+
+The lab boots the BX model with only the management interface. The image
+replaces `FXP0ADDR` in the startup config with the assigned address. The
+config enables NETCONF over SSH on port 830. Junos Evolved needs both
+[`rfc-compliant` and `version-1.1`](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/netconf-edit-system-services.html)
+to advertise NETCONF 1.1. The Junos tests run
+`show version` over each advertised version. Set
+`NETCONF_DUT_IMAGE` to use another tag that supports these settings.
+
+On 26.2R1.7-EVO, `get` returns `database-status-information` even with an
+empty subtree filter, and `validate` rejects `running`. The Junos tests check
+the empty filter with `get-config` and validate `candidate` instead.
+
+#### Run cJunos on Clabernetes
+
+To run from a workstation without KVM, use a cluster with Clabernetes
+(`c9s.run/v1alpha1`), x86 KVM workers and a registry accessible to the cluster.
+Install `kubectl` and Mike Farah's `yq` v4 locally. The example assumes the
+image is already in your registry.
+
+```sh
+NETCONF_C9S_CONTEXT=my-context \
+NETCONF_DUT_IMAGE=registry.example.com/netconf/cjunosevolved:26.2R1.7-EVO \
+just inttest/cjunosevolved-rfc
+```
+
+The runner creates a temporary namespace, requests four CPUs and 10 GiB of
+memory, and forwards a loopback port to the guest through the image's `socat`.
+It saves logs locally and deletes the namespace on exit. The registry image
+remains available for later runs.
 
 ### NMDA device support
 
@@ -119,22 +170,10 @@ these two tests, pass `-skip '^TestRW(Copy|Delete)Config$'`.
 
 ## GitHub Actions
 
-The `Integration Tests` workflow always runs Netopeer2 and SR Linux, including on
-fork PRs. Unit tests remain in `Validate`. To expand the matrix, set repository
-variables to images available to the runner:
-
-| Repository variable | Added target |
-| --- | --- |
-| `NETCONF_CEOS_IMAGE` | `ceos` |
-| `NETCONF_CRPD_IMAGE` | `crpd` |
-| `NETCONF_VSRX_IMAGE` | `vsrx` |
-| `NETCONF_C8000V_IMAGE` | `c8000v` |
-
-Configured vendor targets run on pushes to main, same-repository PRs, and manual
-workflow dispatch. Fork PRs use only the public targets. For private GHCR images,
-grant this repository's `GITHUB_TOKEN` read access to the image package. Images
-in other registries must be publicly readable in CI; locally, authenticate with
-`docker login` before running the script.
+The integration matrix in [integration.yaml](../.github/workflows/integration.yaml)
+lists each target and image explicitly. Every job logs in to GHCR with the
+workflow token and runs its target. The token needs read access to the cEOS
+and cJunos packages.
 
 Each DUT has a separate `ubuntu-24.04` job with `fail-fast: false`. VM jobs enable
 access to `/dev/kvm` and verify it before deployment. GitHub-hosted Linux runners
@@ -145,7 +184,7 @@ vJunos-router has an additional nested VM and is not selected for hosted CI.
 
 The workflow pins Containerlab and verifies its release checksums. It uploads
 logs even when tests or deployment fail. No image publishing is part of this
-workflow. Updating vendor versions only requires changing the repository variable.
+workflow.
 
 ## Test an existing device
 
@@ -168,7 +207,7 @@ go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest -run '^TestRO'
 | `NETCONF_DUT_SSHUSER` | Required username |
 | `NETCONF_DUT_SSHPASS` | Password; supports SSH password and keyboard-interactive authentication |
 | `NETCONF_DUT_SSHKEYFILE` | Unencrypted private key, used when no password is supplied |
-| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test. `netopeer2`, `srlinux`, and `eos` select the corresponding datastore fixture |
+| `NETCONF_DUT_FLAVOR` | `junos` enables native Junos tests for each advertised NETCONF version. `netopeer2`, `srlinux`, and `eos` select the corresponding datastore fixture |
 | `NETCONF_DUT_READY_TIMEOUT` | Positive Go duration; default 5m directly, 10m for lab boot |
 | `NETCONF_DUT_RPC_TIMEOUT` | Positive Go duration; default 30s for connection, RPC, and cleanup |
 | `NETCONF_DUT_DEBUG` | `1` logs NETCONF wire traffic |

@@ -13,7 +13,7 @@ import (
 )
 
 func TestROJunosOperational(t *testing.T) {
-	if os.Getenv("NETCONF_DUT_FLAVOR") != "cjunosevolved" {
+	if os.Getenv("NETCONF_TARGET") != "cjunosevolved" {
 		t.Skip("requires the cJunos Evolved lab")
 	}
 	forEachVersion(t, func(t *testing.T, capability string) {
@@ -40,7 +40,7 @@ func TestROJunosOperational(t *testing.T) {
 }
 
 func TestRWJunosPrivateConfiguration(t *testing.T) {
-	if os.Getenv("NETCONF_DUT_FLAVOR") != "cjunosevolved" {
+	if os.Getenv("NETCONF_TARGET") != "cjunosevolved" {
 		t.Skip("requires the cJunos Evolved lab")
 	}
 	forEachVersion(t, func(t *testing.T, capability string) {

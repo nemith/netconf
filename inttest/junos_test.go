@@ -13,8 +13,8 @@ import (
 )
 
 func TestROJunosOperational(t *testing.T) {
-	if os.Getenv("NETCONF_TARGET") != "cjunosevolved" {
-		t.Skip("requires the cJunos Evolved lab")
+	if os.Getenv("NETCONF_DUT_FLAVOR") != "junos" {
+		t.Skip("Junos only")
 	}
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
@@ -40,8 +40,8 @@ func TestROJunosOperational(t *testing.T) {
 }
 
 func TestRWJunosPrivateConfiguration(t *testing.T) {
-	if os.Getenv("NETCONF_TARGET") != "cjunosevolved" {
-		t.Skip("requires the cJunos Evolved lab")
+	if os.Getenv("NETCONF_DUT_FLAVOR") != "junos" {
+		t.Skip("Junos only")
 	}
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)

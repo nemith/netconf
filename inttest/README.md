@@ -74,12 +74,12 @@ The lab boots the BX model with only the management interface. The image
 replaces `FXP0ADDR` in the startup config with the assigned address. The
 config enables NETCONF over SSH on port 830. Junos Evolved needs both
 [`rfc-compliant` and `version-1.1`](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/netconf-edit-system-services.html)
-to advertise NETCONF 1.1. The command test checks for that capability and runs
+to advertise NETCONF 1.1. The Junos tests run
 `show version` over both versions. Set
 `NETCONF_DUT_IMAGE` to use another tag that supports these settings.
 
 On 26.2R1.7-EVO, `get` returns `database-status-information` even with an
-empty subtree filter, and `validate` rejects `running`. The cJunos tests check
+empty subtree filter, and `validate` rejects `running`. The Junos tests check
 the empty filter with `get-config` and validate `candidate` instead.
 
 #### Run cJunos on Clabernetes
@@ -212,8 +212,7 @@ go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest -run '^TestRO'
 | `NETCONF_DUT_SSHUSER` | Required username |
 | `NETCONF_DUT_SSHPASS` | Password; supports SSH password and keyboard-interactive authentication |
 | `NETCONF_DUT_SSHKEYFILE` | Unencrypted private key, used when no password is supplied |
-| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test. `netopeer2`, `srlinux`, and `eos` select the corresponding datastore fixture |
-| `NETCONF_TARGET` | Set by the lab runner. `cjunosevolved` selects the lab-specific filtering and validation tests and requires NETCONF 1.1. |
+| `NETCONF_DUT_FLAVOR` | `junos` enables native Junos tests for each advertised NETCONF version. `netopeer2`, `srlinux`, and `eos` select the corresponding datastore fixture |
 | `NETCONF_DUT_READY_TIMEOUT` | Positive Go duration; default 5m directly, 10m for lab boot |
 | `NETCONF_DUT_RPC_TIMEOUT` | Positive Go duration; default 30s for connection, RPC, and cleanup |
 | `NETCONF_DUT_DEBUG` | `1` logs NETCONF wire traffic |

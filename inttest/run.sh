@@ -58,7 +58,6 @@ esac
 export NETCONF_DUT_IMAGE
 export NETCONF_DUT_SSHUSER=${NETCONF_DUT_SSHUSER:-$user}
 export NETCONF_DUT_SSHPASS=${NETCONF_DUT_SSHPASS:-$password}
-export NETCONF_TARGET=$target
 export NETCONF_DUT_FLAVOR=$flavor
 
 if "$c9s"; then

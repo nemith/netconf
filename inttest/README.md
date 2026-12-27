@@ -171,10 +171,9 @@ these two tests, pass `-skip '^TestRW(Copy|Delete)Config$'`.
 ## GitHub Actions
 
 The integration matrix in [integration.yaml](../.github/workflows/integration.yaml)
-lists each target and image explicitly. Netopeer2 and SR Linux run on all PRs.
-cEOS and both cJunos targets use private GHCR images pinned by digest. They run
-on same-repository PRs, pushes to main and manual dispatches. Grant the
-repository read access to those packages for the workflow token.
+lists each target and image explicitly. Every job logs in to GHCR with the
+workflow token and runs its target. The token needs read access to the cEOS
+and cJunos packages.
 
 Each DUT has a separate `ubuntu-24.04` job with `fail-fast: false`. VM jobs enable
 access to `/dev/kvm` and verify it before deployment. GitHub-hosted Linux runners

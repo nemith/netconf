@@ -107,7 +107,7 @@ const (
 	ErrTypeTransport ErrType = "transport"
 	ErrTypeRPC       ErrType = "rpc"
 	ErrTypeProtocol  ErrType = "protocol"
-	ErrTypeApp       ErrType = "app"
+	ErrTypeApp       ErrType = "application"
 )
 
 // ErrTag represents the error-tag of a NETCONF RPC error.

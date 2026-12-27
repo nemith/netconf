@@ -324,7 +324,6 @@ func TestDoDuplicateMessageID(t *testing.T) {
 	session.mu.Lock()
 	session.reqs["duplicate-id"] = &pendingResp{
 		msg: make(chan *Message, 1),
-		ctx: ctx,
 	}
 	session.mu.Unlock()
 
@@ -332,6 +331,63 @@ func TestDoDuplicateMessageID(t *testing.T) {
 	_, err := session.Do(ctx, rpc)
 	be.Nonzero(t, err)
 	be.In(t, "already pending", err.Error())
+}
+
+func TestDoEarlyReply(t *testing.T) {
+	for _, sendErr := range []error{nil, io.ErrShortWrite} {
+		name := "success"
+		if sendErr != nil {
+			name = "send failure"
+		}
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				tr := testutil.NewTransport(nil)
+				s := newSession(tr, WithLogger(nil))
+				defer func() { _ = tr.Close() }()
+				defer s.shutdown()
+				go s.recvLoop()
+
+				rpc := &RPC{MessageID: "42", Operation: RawXML("<get/>")}
+				call := func(ctx context.Context) <-chan error {
+					done := make(chan error, 1)
+					go func() {
+						msg, err := s.Do(ctx, rpc)
+						if err == nil {
+							err = msg.Close()
+						}
+						done <- err
+					}()
+					return done
+				}
+
+				// The peer replies before the sender reports the flush result.
+				first := call(context.Background())
+				write := <-s.outQ
+				tr.Push(testutil.OKReply("42"))
+				synctest.Wait()
+
+				if sendErr == nil {
+					// The original Do still owns the ID during delivery.
+					ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+					defer cancel()
+					_, err := s.Do(ctx, rpc)
+					be.Nonzero(t, err)
+					be.In(t, "already pending", err.Error())
+				}
+				write.done <- sendErr
+				be.True(t, errors.Is(<-first, sendErr))
+
+				// Once Do returns, the same ID and receive loop must be usable
+				// even if the first caller never cancels its context.
+				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+				defer cancel()
+				next := call(ctx)
+				(<-s.outQ).done <- nil
+				tr.Push(testutil.OKReply("42"))
+				be.NilErr(t, <-next)
+			})
+		})
+	}
 }
 
 func TestCanceledDoDoesNotStrandReply(t *testing.T) {
@@ -847,7 +903,7 @@ func TestRecvMsgFragmentedEnvelope(t *testing.T) {
 						<-ctx.Done() // Keep the handler from closing before the test reads.
 					}))
 					defer s.notifCancel()
-					s.reqs["42"] = &pendingResp{msg: messages, ctx: ctx}
+					s.reqs["42"] = &pendingResp{msg: messages, done: make(chan struct{})}
 					done := make(chan error, 1)
 					go func() { done <- s.recvMsg(make([]byte, 4096)) }()
 					select {
@@ -1117,34 +1173,24 @@ func TestRecvMsgUnexpectedReply(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 }
 
-func TestRecvMsgShutdownAfterWrite(t *testing.T) {
-	tr := testutil.NewTransport(nil)
-	s := newSession(tr, WithLogger(nil))
-	defer s.notifCancel()
-	req := &pendingResp{msg: make(chan *Message), ctx: context.Background()}
-	s.reqs["42"] = req
+func TestDoShutdownAfterWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newSession(testutil.NewTransport(nil), WithLogger(nil))
+		defer s.notifCancel()
+		done := make(chan error, 1)
+		go func() {
+			_, err := s.Do(context.Background(), NewRPC("test-op"))
+			done <- err
+		}()
+		(<-s.outQ).done <- nil
+		synctest.Wait()
 
-	writeDone := make(chan error, 1)
-	go func() {
-		writeDone <- s.queueSend(context.Background(), func(io.Writer) error { return nil })
-	}()
-	write := <-s.outQ
-	write.done <- nil
-	be.NilErr(t, <-writeDone)
-
-	// Model shutdown after a successful write, before Do enters its response
-	// wait. Without a receiver yet, delivery must take the shutdown branch.
-	tr.Push(testutil.OKReply("42"))
-	s.shutdown()
-	be.Equal(t, ErrClosed, s.recvMsg(make([]byte, 4096)))
-	be.Zero(t, len(s.reqs))
-	select {
-	case msg, ok := <-req.msg:
-		be.False(t, ok)
-		be.Zero(t, msg)
-	default:
-		t.Fatal("reply channel left open after shutdown abandoned delivery")
-	}
+		// A caller waiting for a reply must observe shutdown directly, even
+		// if the receive loop cannot make progress.
+		s.shutdown()
+		be.Equal(t, ErrClosed, <-done)
+		be.Zero(t, len(s.reqs))
+	})
 }
 
 func TestRecvMsgUnknownMessageType(t *testing.T) {

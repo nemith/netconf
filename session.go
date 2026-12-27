@@ -396,8 +396,8 @@ func startElement(d *xml.Decoder) (*xml.StartElement, error) {
 }
 
 type pendingResp struct {
-	msg chan *Message
-	ctx context.Context
+	msg  chan *Message
+	done chan struct{} // closed when Do returns, even if the send failed
 }
 
 // writeReq represents a queued write request
@@ -653,14 +653,6 @@ func (s *Session) recvLoop() {
 		s.logger.Warn("connection closed unexpectedly")
 	}
 	s.shutdown()
-
-	// Final cleanup when the loop exits
-	s.mu.Lock()
-	for _, req := range s.reqs {
-		close(req.msg)
-	}
-	s.mu.Unlock()
-
 	s.startTransportClose()
 }
 
@@ -811,9 +803,9 @@ func (s *Session) recvMsg(buf []byte) error {
 			return nil // Continue loop
 		}
 
+		// Do keeps the ID reserved until it accepts the reply or gives up.
 		s.mu.Lock()
 		req, ok := s.reqs[msgID]
-		delete(s.reqs, msgID)
 		s.mu.Unlock()
 
 		if !ok {
@@ -838,10 +830,9 @@ func (s *Session) recvMsg(buf []byte) error {
 			<-readDone
 			return nil
 
-		case <-req.ctx.Done():
+		case <-req.done:
 			return nil
 		case <-s.closing:
-			close(req.msg)
 			return ErrClosed
 		}
 
@@ -915,7 +906,6 @@ func (s *Session) Prepare(rpc *RPC) *RPC {
 // ctx before calling Close, which otherwise reads the rest of the reply.
 func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 	rpc = s.Prepare(rpc)
-	ch := make(chan *Message)
 
 	s.mu.Lock()
 	_, ok := s.reqs[rpc.MessageID]
@@ -924,17 +914,19 @@ func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 		return nil, fmt.Errorf("rpc with message-id %q is already pending", rpc.MessageID)
 	}
 
-	s.reqs[rpc.MessageID] = &pendingResp{
-		msg: ch,
-		ctx: ctx,
+	req := &pendingResp{
+		msg:  make(chan *Message),
+		done: make(chan struct{}),
 	}
+	s.reqs[rpc.MessageID] = req
 	s.mu.Unlock()
 
-	// Cleanup if context triggers before send/recv
+	// An early reply may already be waiting for delivery when queueSend fails.
 	defer func() {
 		s.mu.Lock()
 		delete(s.reqs, rpc.MessageID)
 		s.mu.Unlock()
+		close(req.done)
 	}()
 
 	// Send through the queue - marshal function avoids buffer allocation
@@ -946,12 +938,11 @@ func (s *Session) Do(ctx context.Context, rpc *RPC) (*Message, error) {
 
 	// Wait for the response
 	select {
-	case resp, ok := <-ch:
-		if !ok {
-			return nil, ErrClosed
-		}
+	case resp := <-req.msg:
 		resp.reader.watch(ctx, s)
 		return resp, nil
+	case <-s.closing:
+		return nil, ErrClosed
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}

@@ -272,12 +272,7 @@ func (p *Pool) acquire(ctx context.Context) (*pooledSession, error) {
 			}
 			expired := p.cfg.idleTimeout > 0 && time.Since(e.idleAt) >= p.cfg.idleTimeout
 			p.mu.Unlock()
-			select {
-			case <-e.s.Done():
-				expired = true
-			default:
-			}
-			if expired {
+			if expired || e.s.Err() != nil {
 				e.abort()
 				p.remove(e)
 				continue
@@ -346,12 +341,7 @@ func (p *Pool) put(e *pooledSession, discard bool) {
 		<-p.slots
 		return
 	}
-	select {
-	case <-e.s.Done():
-		discard = true
-	default:
-	}
-	if discard {
+	if discard || e.s.Err() != nil {
 		p.mu.Unlock()
 		e.abort()
 		p.remove(e)

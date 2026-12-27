@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"testing/iotest"
 	"testing/synctest"
@@ -344,7 +345,7 @@ func TestDoEarlyReply(t *testing.T) {
 				tr := testutil.NewTransport(nil)
 				s := newSession(tr, WithLogger(nil))
 				defer func() { _ = tr.Close() }()
-				defer s.shutdown()
+				defer s.shutdown(ErrClosed)
 				go s.recvLoop()
 
 				rpc := &RPC{MessageID: "42", Operation: RawXML("<get/>")}
@@ -550,6 +551,7 @@ func TestCallWithRPCError(t *testing.T) {
 	be.Equal(t, 1, len(rpcErrors))
 	be.Equal(t, ErrTypeApp, rpcErrors[0].Type)
 	be.Equal(t, "Test error", rpcErrors[0].Message)
+	be.NilErr(t, session.Err())
 }
 
 func TestCallWithRPCWarning(t *testing.T) {
@@ -1141,9 +1143,58 @@ func TestRecvMsgPreservesReadError(t *testing.T) {
 		got, readErr = io.ReadAll(msg)
 	}))
 	defer s.notifCancel()
-	be.NilErr(t, s.recvMsg(make([]byte, 4096)))
+	be.True(t, errors.Is(s.recvMsg(make([]byte, 4096)), wantErr))
 	be.Equal(t, payload, string(got))
 	be.True(t, errors.Is(readErr, wantErr))
+}
+
+type resetOnceReader struct{ err error }
+
+func (r *resetOnceReader) Read([]byte) (int, error) {
+	err := r.err
+	r.err = io.EOF
+	return 0, err
+}
+
+func TestSessionErrReplyFailure(t *testing.T) {
+	for _, read := range []bool{false, true} {
+		t.Run(fmt.Sprintf("read=%t", read), func(t *testing.T) {
+			// Fail after the envelope, either during Read or the Close drain.
+			payload := testutil.Reply("42", strings.Repeat("x", 8192))
+			src := io.MultiReader(strings.NewReader(payload), &resetOnceReader{err: syscall.ECONNRESET})
+			tr := &framedInputTransport{transport.NewFramer(src, io.Discard)}
+			s := newSession(tr, WithLogger(nil))
+			req := &pendingResp{msg: make(chan *Message), done: make(chan struct{})}
+			s.reqs["42"] = req
+			go s.recvLoop()
+			msg := <-req.msg
+			if read {
+				_, err := io.ReadAll(msg)
+				be.True(t, errors.Is(err, syscall.ECONNRESET))
+			}
+			_ = msg.Close()
+			<-s.Done()
+			be.True(t, errors.Is(s.Err(), syscall.ECONNRESET))
+		})
+	}
+}
+
+func TestMessageCloseBeforeCancelCallback(t *testing.T) {
+	s := newSession(&framedInputTransport{}, WithLogger(nil))
+	ctx, cancel := context.WithCancel(t.Context())
+	r := &msgReader{
+		session: s, closer: &testCloser{}, done: make(chan struct{}),
+		ctx: ctx, stop: func() bool { return false },
+	}
+	// Model a blocked Read and a cancellation whose callback hasn't run yet.
+	r.mu.Lock()
+	cancel()
+	go func() { _ = r.Close() }()
+	<-s.trDone
+	r.mu.Unlock()
+	<-r.done
+	be.Equal(t, context.Canceled, r.closeErr)
+	be.Equal(t, context.Canceled, s.Err())
 }
 
 func TestRecvMsgMissingMessageID(t *testing.T) {
@@ -1188,7 +1239,7 @@ func TestDoShutdownAfterWrite(t *testing.T) {
 
 		// A caller waiting for a reply must observe shutdown directly, even
 		// if the receive loop cannot make progress.
-		s.shutdown()
+		s.shutdown(ErrClosed)
 		be.Equal(t, ErrClosed, <-done)
 		be.Zero(t, len(s.reqs))
 	})
@@ -1236,7 +1287,7 @@ func TestReceiveShutdownLogging(t *testing.T) {
 					// Wait until the receiver is blocked waiting for the next frame.
 					synctest.Wait()
 					if closing {
-						s.shutdown()
+						s.shutdown(ErrClosed)
 					}
 					be.NilErr(t, peer.Close())
 					synctest.Wait()
@@ -1259,9 +1310,11 @@ func TestCloseSuccess(t *testing.T) {
 
 	session, err := NewSession(tt)
 	be.NilErr(t, err)
+	be.NilErr(t, session.Err())
 
 	err = session.Close(context.Background())
 	be.NilErr(t, err)
+	be.Equal(t, ErrClosed, session.Err())
 	be.True(t, tt.Closed())
 
 	requests := tt.Outputs()
@@ -1272,6 +1325,27 @@ func TestCloseSuccess(t *testing.T) {
 	}
 	be.NilErr(t, xml.Unmarshal([]byte(requests[1]), &req))
 	be.Equal(t, xml.Name{Space: req.XMLName.Space, Local: "close-session"}, req.Operation)
+}
+
+func TestSessionErrPeerClosesAfterReply(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, server := net.Pipe()
+		s := newSession(&pipeTransport{transport.NewFramer(client, client), client}, WithLogger(nil))
+		go s.sendLoop()
+		go s.recvLoop()
+		go func() {
+			defer func() { _ = server.Close() }()
+			peer := transport.NewFramer(server, server)
+			req, err := peer.MsgReader()
+			be.NilErr(t, err)
+			be.NilErr(t, req.Close())
+			_, err = io.WriteString(server, testutil.OKReply("1")+"]]>]]>")
+			be.NilErr(t, err)
+		}()
+		be.NilErr(t, s.Close(t.Context()))
+		synctest.Wait()
+		be.Equal(t, ErrClosed, s.Err())
+	})
 }
 
 func TestCloseRPCError(t *testing.T) {
@@ -1357,8 +1431,24 @@ func TestCloseAfterDisconnect(t *testing.T) {
 		be.NilErr(t, tr.Close())
 		synctest.Wait()
 
+		be.True(t, errors.Is(session.Err(), io.ErrUnexpectedEOF))
 		be.Equal(t, ErrClosed, session.Close(context.Background()))
+		be.True(t, errors.Is(session.Err(), io.ErrUnexpectedEOF))
 	})
+}
+
+func TestSessionErrPublishedBeforeDone(t *testing.T) {
+	tr := readerOverrideTransport{
+		framedInputTransport: &framedInputTransport{transport.NewFramer(nil, io.Discard)},
+		reader:               iotest.ErrReader(syscall.ECONNRESET),
+	}
+	s := newSession(tr, WithLogger(nil))
+	go s.recvLoop()
+	<-s.Done()
+	cause := s.Err()
+	be.True(t, errors.Is(cause, syscall.ECONNRESET))
+	s.shutdown(ErrClosed)
+	be.Equal(t, cause, s.Err())
 }
 
 func TestReceiveFailureStopsSession(t *testing.T) {
@@ -1391,6 +1481,11 @@ func TestReceiveFailureStopsSession(t *testing.T) {
 				synctest.Wait()
 
 				be.Equal(t, ErrClosed, <-pending)
+				if failure == "disconnect" {
+					be.True(t, errors.Is(session.Err(), io.ErrUnexpectedEOF))
+				} else {
+					be.In(t, "unknown message type: invalid", session.Err().Error())
+				}
 				be.Equal(t, context.Canceled, session.notifCtx.Err())
 				select {
 				case <-notifDone:
@@ -1481,6 +1576,7 @@ func TestCallReplySize(t *testing.T) {
 			be.True(t, errors.Is(err, tc.wantErr))
 			if tc.wantErr != nil {
 				<-s.Done()
+				be.True(t, errors.Is(s.Err(), ErrMessageTooLarge))
 				return
 			}
 			var reply struct {
@@ -1757,6 +1853,7 @@ func TestCancelUnreadReply(t *testing.T) {
 		_, err = io.ReadAll(msg)
 		be.True(t, errors.Is(err, context.Canceled))
 		be.True(t, errors.Is(msg.Close(), context.Canceled))
+		be.True(t, errors.Is(s.Err(), context.Canceled))
 	})
 }
 
@@ -1876,6 +1973,11 @@ func testPartialReply(t *testing.T, call func(*Session, context.Context) error, 
 				}
 				select {
 				case <-session.Done():
+					if wantErr != nil {
+						be.True(t, errors.Is(session.Err(), wantErr))
+					} else {
+						be.Equal(t, ErrClosed, session.Err())
+					}
 				default:
 					t.Error("session still accepting requests after interrupted reply")
 				}
@@ -2446,6 +2548,7 @@ func TestCloseTransportError(t *testing.T) {
 	err = session.Close(context.Background())
 	be.Nonzero(t, err)
 	be.True(t, errors.Is(err, customErr))
+	be.Equal(t, ErrClosed, session.Err())
 }
 
 func TestNotificationHandler(t *testing.T) {

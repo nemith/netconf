@@ -57,6 +57,28 @@ bash inttest/run.sh srlinux -run '^TestRW'
 bash inttest/run.sh netopeer2 -run '^TestRWCommit$/^1[.]1$'
 ```
 
+### NMDA device support
+
+The Netopeer2 2.8.21 fixture enables the `ietf-netconf-nmda` module with
+`origin` and `with-defaults`. Exercise both [RFC 8526](https://www.rfc-editor.org/rfc/rfc8526.html)
+operations over NETCONF 1.0 and 1.1 with the following command.
+
+```sh
+bash inttest/run.sh netopeer2 -run '^Test(ROGetData|RWEditData)$'
+```
+
+`TestROGetData` reads the YANG library content ID from operational state.
+`TestRWEditData` locks candidate, edits the test marker, reads it back with
+an XPath filter, checks running, and discards the edit before unlocking.
+Use a disposable DUT with no pending candidate changes.
+
+[SR Linux 26.7](https://documentation.nokia.com/srlinux/26-7/books/system-mgmt/netconf.html)
+also documents both operations. The NMDA tests currently target Netopeer2
+and skip other images. Check the device's YANG library for module and
+feature support when adding another target.
+
+### Lab environment
+
 NETCONF is published on loopback port 1830. Set `NETCONF_DUT_SSHPORT` to use
 another host port (including when running labs concurrently). The runner creates
 a unique lab name and cleans it up on success, failure, or interruption.

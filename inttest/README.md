@@ -149,7 +149,7 @@ version. Select a suite by prefix or a single scenario by name.
 
 | Selector | Operations |
 | --- | --- |
-| `-run '^TestRO'` | Hello and close, session pooling, reads and filters, validation of running, error handling, concurrent reads, and Junos `show version` |
+| `-run '^TestRO'` | Hello and close, session pooling, reads and filters, validation of running, error handling, concurrent reads, and Junos `show version` via both `command` and `get-software-information` |
 | `-run '^TestRW'` | Subscriptions, session termination, locks, candidate edits, commits, rollback, and startup configuration |
 
 RO tests leave configuration unchanged. RW tests open their own sessions.

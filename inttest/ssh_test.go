@@ -23,6 +23,7 @@ import (
 	"nemith.io/netconf"
 	"nemith.io/netconf/pool"
 	"nemith.io/netconf/rpc"
+	"nemith.io/netconf/rpc/juniper"
 	"nemith.io/netconf/transport"
 	ncssh "nemith.io/netconf/transport/ssh"
 )
@@ -424,16 +425,14 @@ func TestROJunosCommand(t *testing.T) {
 	}
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
-		cmd := struct {
-			XMLName xml.Name `xml:"command"`
-			Command string   `xml:",chardata"`
-		}{Command: "show version"}
-		var reply struct {
-			netconf.RPCReply
-			Output string `xml:",innerxml"`
-		}
-		be.NilErr(t, s.Call(rpcContext(t), &cmd, &reply))
-		be.Nonzero(t, reply.Output)
+		output, err := (juniper.Command{Command: "show version"}).Call(rpcContext(t), s)
+		be.NilErr(t, err)
+		be.Nonzero(t, len(output))
+
+		data, err := (juniper.GetSoftwareInformation{}).Call(rpcContext(t), s)
+		be.NilErr(t, err)
+		be.In(t, "software-information", string(data))
+		checkXML(t, data)
 	})
 }
 

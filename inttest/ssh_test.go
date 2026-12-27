@@ -307,10 +307,15 @@ func TestROGetEmptySubtree(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		// RFC 6241 section 6.4.2: an empty subtree filter selects nothing.
-		op := rpc.Get{Filter: rpc.SubtreeFilter("")}
-		var reply rpc.GetReply
-		be.NilErr(t, s.Call(rpcContext(t), op, &reply))
-		be.Equal(t, "", strings.TrimSpace(string(reply.Data.XML)))
+		filter := rpc.SubtreeFilter("")
+		get := rpc.Get{Filter: filter}.Call
+		if os.Getenv("NETCONF_DUT_FLAVOR") == "cjunosevolved" {
+			// Junos Evolved returns database-status-information for an empty <get>.
+			get = rpc.GetConfig{Source: rpc.Running, Filter: filter}.Call
+		}
+		data, err := get(rpcContext(t), s)
+		be.NilErr(t, err)
+		be.Equal(t, "", strings.TrimSpace(string(data)))
 	})
 }
 
@@ -320,7 +325,12 @@ func TestROValidate(t *testing.T) {
 			t.Skip("DUT does not advertise validate")
 		}
 		s := setupSSH(t, capability)
-		be.NilErr(t, rpc.Validate{Source: rpc.Running}.Call(rpcContext(t), s))
+		source := rpc.Running
+		if os.Getenv("NETCONF_DUT_FLAVOR") == "cjunosevolved" {
+			// Junos Evolved rejects <running/> as a validation source.
+			source = rpc.Candidate
+		}
+		be.NilErr(t, rpc.Validate{Source: source}.Call(rpcContext(t), s))
 	})
 }
 
@@ -409,10 +419,14 @@ func TestROConcurrentRPCs(t *testing.T) {
 }
 
 func TestROJunosCommand(t *testing.T) {
+	flavor := os.Getenv("NETCONF_DUT_FLAVOR")
+	if flavor != "junos" && flavor != "cjunosevolved" {
+		t.Skip("Junos only")
+	}
+	if flavor == "cjunosevolved" && !dut.caps.Has(netconf.CapNetConf11) {
+		t.Fatal("cJunos did not advertise NETCONF 1.1 with RFC 6242 enabled")
+	}
 	forEachVersion(t, func(t *testing.T, capability string) {
-		if os.Getenv("NETCONF_DUT_FLAVOR") != "junos" {
-			t.Skip("Junos only")
-		}
 		s := setupSSH(t, capability)
 		cmd := struct {
 			XMLName xml.Name `xml:"command"`

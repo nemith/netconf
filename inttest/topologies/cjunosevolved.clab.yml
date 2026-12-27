@@ -1,0 +1,13 @@
+name: ${NETCONF_LAB_NAME}
+topology:
+  nodes:
+    dut:
+      kind: juniper_cjunosevolved
+      image: ${NETCONF_DUT_IMAGE}
+      startup-config: ../configs/cjunosevolved.cfg
+      env:
+        CPTX_COSIM: "BX"
+        # This lab only uses management. Avoid waiting for front-panel links.
+        CPTX_NUM_IF: "0"
+      ports:
+        - 127.0.0.1:${NETCONF_DUT_SSHPORT}:830/tcp

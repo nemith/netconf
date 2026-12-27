@@ -13,6 +13,7 @@ a complete NETCONF hello, runs the tests, saves diagnostics, and destroys the la
 | `srlinux` | `nokia_srlinux` | `ghcr.io/nokia/srlinux:26.7.2-519` | No | `admin` / `NokiaSrl1!` |
 | `ceos` | `arista_ceos` | Set `NETCONF_DUT_IMAGE` to an imported cEOS-lab image | No | `admin` / `admin` |
 | `crpd` | `juniper_crpd` | Set `NETCONF_DUT_IMAGE` to a cRPD image | No | `root` / `clab123` |
+| `cjunosevolved` | `juniper_cjunosevolved` | Load `cjunosevolved:26.2R1.7-EVO` locally or set `NETCONF_DUT_IMAGE` | Yes | `admin` / `admin@123` |
 | `vsrx` | `juniper_vsrx` | Set `NETCONF_DUT_IMAGE` to a vrnetlab vSRX image | Yes | `admin` / `admin@123` |
 | `c8000v` | `cisco_c8000v` | Set `NETCONF_DUT_IMAGE` to a vrnetlab C8000v image | Yes | `admin` / `admin` |
 
@@ -30,7 +31,7 @@ README's statement that it did not is obsolete. See the upstream
 [SR Linux](https://containerlab.dev/manual/kinds/srl/),
 [vSRX](https://containerlab.dev/manual/kinds/vr-vsrx/), and
 [C8000v](https://containerlab.dev/manual/kinds/vr-c8000v/) instructions for images.
-Build VM images with [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab) before
+Build vSRX and C8000v images with [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab) before
 running the tests; the test workflow does not download vendor installation media.
 
 ## Run the tests with Containerlab
@@ -56,6 +57,48 @@ bash inttest/run.sh netopeer2 -run '^TestRO'
 bash inttest/run.sh srlinux -run '^TestRW'
 bash inttest/run.sh netopeer2 -run '^TestRWCommit$/^1[.]1$'
 ```
+
+### cJunos Evolved
+
+Load the [Juniper cJunos Evolved](https://containerlab.dev/manual/kinds/cjunosevolved/)
+Docker archive on the x86_64 Linux host running Containerlab. The image starts
+its own KVM guest. Allow at least four vCPUs and 8 GiB of available memory.
+
+```sh
+docker load -i ~/Downloads/cJunosEvolved-26.2R1.7-EVO.tar.gz
+just inttest/cjunosevolved -run '^TestROJunosCommand$'
+just inttest/cjunosevolved
+```
+
+The lab boots the BX model with only the management interface. The image
+replaces `FXP0ADDR` in the startup config with the assigned address. The
+config enables NETCONF over SSH on port 830. Junos Evolved needs both
+[`rfc-compliant` and `version-1.1`](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/netconf-edit-system-services.html)
+to advertise NETCONF 1.1. The command test checks for that capability and runs
+`show version` over both versions. Set
+`NETCONF_DUT_IMAGE` to use another tag that supports these settings.
+
+On 26.2R1.7-EVO, `get` returns `database-status-information` even with an
+empty subtree filter, and `validate` rejects `running`. The cJunos tests check
+the empty filter with `get-config` and validate `candidate` instead.
+
+#### Run cJunos on Clabernetes
+
+To run from a workstation without KVM, use a cluster with Clabernetes
+(`c9s.run/v1alpha1`), x86 KVM workers and a registry accessible to the cluster.
+Install `kubectl` and Mike Farah's `yq` v4 locally. The example assumes the
+image is already in your registry.
+
+```sh
+NETCONF_C9S_CONTEXT=my-context \
+NETCONF_DUT_IMAGE=registry.example.com/netconf/cjunosevolved:26.2R1.7-EVO \
+just inttest/cjunosevolved
+```
+
+The runner creates a temporary namespace, requests four CPUs and 10 GiB of
+memory, and forwards a loopback port to the guest through the image's `socat`.
+It saves logs locally and deletes the namespace on exit. The registry image
+remains available for later runs.
 
 ### NMDA device support
 
@@ -127,6 +170,7 @@ variables to images available to the runner:
 | --- | --- |
 | `NETCONF_CEOS_IMAGE` | `ceos` |
 | `NETCONF_CRPD_IMAGE` | `crpd` |
+| `NETCONF_CJUNOSEVOLVED_IMAGE` | `cjunosevolved` |
 | `NETCONF_VSRX_IMAGE` | `vsrx` |
 | `NETCONF_C8000V_IMAGE` | `c8000v` |
 
@@ -168,7 +212,7 @@ go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest -run '^TestRO'
 | `NETCONF_DUT_SSHUSER` | Required username |
 | `NETCONF_DUT_SSHPASS` | Password; supports SSH password and keyboard-interactive authentication |
 | `NETCONF_DUT_SSHKEYFILE` | Unencrypted private key, used when no password is supplied |
-| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test. `netopeer2`, `srlinux`, and `eos` select the corresponding datastore fixture |
+| `NETCONF_DUT_FLAVOR` | `junos` enables the Junos command test. `cjunosevolved` also requires NETCONF 1.1. `netopeer2`, `srlinux`, and `eos` select the corresponding datastore fixture |
 | `NETCONF_DUT_READY_TIMEOUT` | Positive Go duration; default 5m directly, 10m for lab boot |
 | `NETCONF_DUT_RPC_TIMEOUT` | Positive Go duration; default 30s for connection, RPC, and cleanup |
 | `NETCONF_DUT_DEBUG` | `1` logs NETCONF wire traffic |

@@ -23,6 +23,7 @@ jobs:
           INCLUDE_VENDOR: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
           CEOS_IMAGE: ${{ vars.NETCONF_CEOS_IMAGE }}
           CRPD_IMAGE: ${{ vars.NETCONF_CRPD_IMAGE }}
+          CJUNOSEVOLVED_IMAGE: ${{ vars.NETCONF_CJUNOSEVOLVED_IMAGE }}
           VSRX_IMAGE: ${{ vars.NETCONF_VSRX_IMAGE }}
           C8000V_IMAGE: ${{ vars.NETCONF_C8000V_IMAGE }}
         run: |
@@ -31,7 +32,7 @@ jobs:
           import os
           matrix = [{"target": target, "image": ""} for target in ("netopeer2", "srlinux")]
           if os.environ["INCLUDE_VENDOR"] == "true":
-              for target in ("ceos", "crpd", "vsrx", "c8000v"):
+              for target in ("ceos", "crpd", "cjunosevolved", "vsrx", "c8000v"):
                   image = os.environ[f"{target.upper()}_IMAGE"].strip()
                   if image:
                       matrix.append({"target": target, "image": image})
@@ -76,7 +77,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Enable KVM access for VM DUTs
-        if: matrix.target == 'vsrx' || matrix.target == 'c8000v'
+        if: matrix.target == 'cjunosevolved' || matrix.target == 'vsrx' || matrix.target == 'c8000v'
         run: |
           test -c /dev/kvm
           sudo chown "$(id -u):$(id -g)" /dev/kvm

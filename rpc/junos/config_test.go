@@ -58,6 +58,14 @@ func TestInvalidConfiguration(t *testing.T) {
 	}
 }
 
+func TestEmptyConfigurationReply(t *testing.T) {
+	s, _ := session(t, "\n")
+	be.NilErr(t, OpenConfiguration{Private: true}.Call(t.Context(), s))
+	be.NilErr(t, CloseConfiguration{}.Call(t.Context(), s))
+	be.Nonzero(t, LoadConfiguration{Rollback: new(uint(0))}.Call(t.Context(), s))
+	be.Nonzero(t, CommitConfiguration{Check: true}.Call(t.Context(), s))
+}
+
 func TestConfigurationCalls(t *testing.T) {
 	ok, _ := session(t, "<ok/>")
 	failed, _ := session(t, rpcErr)

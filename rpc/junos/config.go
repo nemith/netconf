@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"strings"
 
 	"nemith.io/netconf"
 )
@@ -59,7 +60,7 @@ func (op OpenConfiguration) MarshalXML(e *xml.Encoder, _ xml.StartElement) error
 }
 
 func (op OpenConfiguration) Call(ctx context.Context, caller netconf.Caller) error {
-	return expectOK(ctx, caller, op)
+	return expectOKOrEmpty(ctx, caller, op)
 }
 
 // CloseConfiguration closes the open database. Uncommitted private changes are lost.
@@ -68,7 +69,7 @@ type CloseConfiguration struct {
 }
 
 func (op CloseConfiguration) Call(ctx context.Context, caller netconf.Caller) error {
-	return expectOK(ctx, caller, op)
+	return expectOKOrEmpty(ctx, caller, op)
 }
 
 // LoadConfiguration loads one source into the open database without committing.
@@ -265,12 +266,17 @@ func (op CommitConfiguration) Call(ctx context.Context, caller netconf.Caller) e
 	return nil
 }
 
-func expectOK(ctx context.Context, caller netconf.Caller, op any) error {
-	var reply netconf.OkReply
+// Junos Evolved can acknowledge open-configuration and close-configuration
+// with an empty rpc-reply. Reject unexpected payloads in place of <ok/>.
+func expectOKOrEmpty(ctx context.Context, caller netconf.Caller, op any) error {
+	var reply struct {
+		netconf.OkReply
+		Body string `xml:",innerxml"`
+	}
 	if err := caller.Call(ctx, op, &reply); err != nil {
 		return err
 	}
-	if !reply.OK {
+	if !reply.OK && strings.TrimSpace(reply.Body) != "" {
 		return fmt.Errorf("%T: <ok> not received", op)
 	}
 	return nil

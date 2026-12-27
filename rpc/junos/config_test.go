@@ -1,4 +1,4 @@
-package juniper
+package junos
 
 import (
 	"context"

@@ -1,8 +1,8 @@
-// Package juniper provides native Junos XML operations over NETCONF.
+// Package junos provides native Junos XML operations over NETCONF.
 //
 // For example, to run "show interfaces ge-0/0/0 terse" on a NETCONF session:
 //
-//	op := juniper.GetInterfaceInformation{InterfaceName: "ge-0/0/0", Terse: true}
+//	op := junos.GetInterfaceInformation{InterfaceName: "ge-0/0/0", Terse: true}
 //	data, err := op.Call(ctx, session)
 //
 // The Call methods on [Command] and Get operations return the XML inside
@@ -12,7 +12,7 @@
 // The operations use the traditional Junos XML tags. Support varies by
 // platform and release. Use "show ... | display xml rpc" on the device to
 // inspect the request corresponding to an operational command.
-package juniper
+package junos
 
 import (
 	"context"

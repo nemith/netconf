@@ -437,6 +437,25 @@ func TestRPCReplyAttributes(t *testing.T) {
 	})
 
 	type Base struct{ RPCReply }
+	t.Run("interface holding reply pointer", func(t *testing.T) {
+		var dst any = new(RPCReply)
+		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
+		got := dst.(*RPCReply)
+		be.Nonzero(t, got.MessageID)
+		be.AllEqual(t, want, got.Attributes)
+	})
+
+	t.Run("shallowest embedded reply", func(t *testing.T) {
+		var dst struct {
+			Base
+			RPCReply
+		}
+		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
+		be.Nonzero(t, dst.MessageID)
+		be.AllEqual(t, want, dst.Attributes)
+		be.Zero(t, dst.Base.RPCReply)
+	})
+
 	t.Run("embedded reply pointer", func(t *testing.T) {
 		var dst struct{ *Base }
 		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))

@@ -80,29 +80,49 @@ type RPCReply struct {
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
 }
 
-// Find the reply after encoding/xml has allocated any indirect destination.
-// Follow only embedded fields visible to the decoder. A promoted method can
-// dereference a nil embedded pointer even when the field is tagged xml:"-".
-func replyDestination(v reflect.Value, path ...reflect.Type) *RPCReply {
-	for v.Kind() == reflect.Pointer {
+// Match encoding/xml's handling of an interface holding a non-nil pointer.
+// DecodeElement has already checked the outer pointer and allocated the reply.
+func replyDestination(v reflect.Value) *RPCReply {
+	v = v.Elem()
+	if v.Kind() == reflect.Interface {
 		v = v.Elem()
-	}
-	// Custom XML decoders may leave cycles through embedded pointers.
-	if v.Kind() != reflect.Struct || slices.Contains(path, v.Type()) {
-		return nil
-	}
-	if v.Type() == reflect.TypeFor[RPCReply]() && v.CanSet() {
-		return v.Addr().Interface().(*RPCReply)
-	}
-	for i := range v.NumField() {
-		field := v.Type().Field(i)
-		if field.Anonymous && field.Tag.Get("xml") != "-" {
-			if reply := replyDestination(v.Field(i), append(path, v.Type())...); reply != nil {
-				return reply
-			}
+		if v.Kind() != reflect.Pointer || v.IsNil() {
+			return nil
 		}
 	}
-	return nil
+	reply, _ := embeddedReply(v)
+	return reply
+}
+
+// Follow XML-visible embeddings and prefer the shallowest unambiguous reply.
+// A positive depth with a nil reply indicates a tie at that depth.
+func embeddedReply(v reflect.Value, path ...reflect.Type) (*RPCReply, int) {
+	v = reflect.Indirect(v)
+	// Custom XML decoders may leave cycles through embedded pointers.
+	if v.Kind() != reflect.Struct || slices.Contains(path, v.Type()) {
+		return nil, 0
+	}
+	if v.Type() == reflect.TypeFor[RPCReply]() && v.CanSet() {
+		return v.Addr().Interface().(*RPCReply), len(path) + 1
+	}
+	var best *RPCReply
+	var depth int
+	for i := range v.NumField() {
+		field := v.Type().Field(i)
+		if !field.Anonymous || field.Tag.Get("xml") == "-" {
+			continue
+		}
+		reply, d := embeddedReply(v.Field(i), append(path, v.Type())...)
+		if d == 0 {
+			continue
+		}
+		if depth == 0 || d < depth {
+			best, depth = reply, d
+		} else if d == depth {
+			best = nil
+		}
+	}
+	return best, depth
 }
 
 func replyAttributes(attrs []xml.Attr) []xml.Attr {

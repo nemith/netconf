@@ -4,7 +4,6 @@ package inttest
 
 import (
 	"encoding/xml"
-	"os"
 	"testing"
 
 	"github.com/carlmjohnson/be"
@@ -13,9 +12,7 @@ import (
 )
 
 func TestROGetData(t *testing.T) {
-	if os.Getenv("NETCONF_DUT_FLAVOR") != "netopeer2" {
-		t.Skip("requires the Netopeer2 NMDA and YANG library fixture")
-	}
+	requireFlavor(t, "netopeer2")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		op := nmda.GetData{
@@ -36,9 +33,7 @@ func TestROGetData(t *testing.T) {
 }
 
 func TestRWEditData(t *testing.T) {
-	if os.Getenv("NETCONF_DUT_FLAVOR") != "netopeer2" {
-		t.Skip("requires the Netopeer2 marker leaf")
-	}
+	requireFlavor(t, "netopeer2")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		f := setupCandidate(t, capability)
 		op := nmda.EditData{Datastore: nmda.Candidate, DefaultOperation: rpc.MergeConfig, Config: f.xml(t, f.after)}

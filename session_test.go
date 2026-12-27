@@ -548,6 +548,7 @@ func TestCallWithRPCError(t *testing.T) {
 	var rpcErrors RPCErrors
 	be.True(t, errors.As(err, &rpcErrors))
 	be.Equal(t, 1, len(rpcErrors))
+	be.Equal(t, ErrTypeApp, rpcErrors[0].Type)
 	be.Equal(t, "Test error", rpcErrors[0].Message)
 }
 

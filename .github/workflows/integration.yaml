@@ -60,8 +60,6 @@ jobs:
           sudo install -m 0755 containerlab /usr/local/bin/containerlab
 
       - name: Authenticate to GHCR
-        id: ghcr
-        if: matrix.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -76,7 +74,7 @@ jobs:
           python3 inttest/check-kvm.py
 
       - name: Deploy DUT and run NETCONF tests
-        if: matrix.private != true || steps.ghcr.outcome == 'success'
+        if: matrix.private == false || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           NETCONF_DUT_IMAGE: ${{ matrix.image }}
           NETCONF_TARGET: ${{ matrix.target }}

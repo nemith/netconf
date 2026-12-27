@@ -71,10 +71,28 @@ type RPCReply struct {
 	// attributes with the same local name when decoding a reply.
 	MessageID string `xml:"message-id,attr"`
 
-	// Additional attributes on the <rpc-reply>.
+	// Session.Call and Message.Decode populate Attributes with the reply's
+	// attributes except namespace declarations and the unqualified message-id.
+	// This includes attributes also decoded into application-defined fields.
 	Attributes []xml.Attr `xml:",attr"`
 
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
+}
+
+// A private method lets replies embedding RPCReply inherit this behavior
+// without taking over their XML decoding or their own ",any,attr" fields.
+func (r *RPCReply) setReplyAttributes(attrs []xml.Attr) {
+	if r == nil {
+		return
+	}
+	r.Attributes = nil
+	for _, attr := range attrs {
+		name := attr.Name
+		if name.Space == "xmlns" || (name.Space == "" && (name.Local == "xmlns" || name.Local == "message-id")) {
+			continue
+		}
+		r.Attributes = append(r.Attributes, attr)
+	}
 }
 
 // Err returns every entry that isn't a warning as RPCErrors, or nil if there are
@@ -283,20 +301,21 @@ func (d *Message) Decode(v any) (err error) {
 		}
 	}()
 
-	if err := decodeMessage(d, v); err != nil {
+	if err := d.decode(d, v); err != nil {
 		return fmt.Errorf("failed to decode response: %w", err)
 	}
 
 	return err
 }
 
-func decodeMessage(r io.Reader, v any) error {
+func (m *Message) decode(r io.Reader, v any) error {
 	dec := xml.NewDecoder(r)
 	start, err := startElement(dec)
 	if err != nil {
 		return err
 	}
-	if start.Name == (xml.Name{Space: NetconfNamespace, Local: "rpc-reply"}) {
+	isReply := start.Name == (xml.Name{Space: NetconfNamespace, Local: "rpc-reply"})
+	if isReply {
 		// encoding/xml matches a field tagged "message-id,attr" in any
 		// namespace and keeps the last value. Put the unqualified ID last
 		// among its namesakes without dropping any extension attributes.
@@ -313,7 +332,14 @@ func decodeMessage(r io.Reader, v any) error {
 			}
 		}
 	}
-	return dec.DecodeElement(v, start)
+	if err := dec.DecodeElement(v, start); err != nil {
+		return err
+	}
+	if dst, ok := v.(interface{ setReplyAttributes([]xml.Attr) }); ok && isReply {
+		// Use the original envelope order, before message-id normalization.
+		dst.setReplyAttributes(m.Attributes)
+	}
+	return nil
 }
 
 // RawXML is a helper type for getting innerxml content as a byte slice.

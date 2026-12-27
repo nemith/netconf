@@ -1060,7 +1060,7 @@ func (s *Session) Call(ctx context.Context, op any, reply any) error {
 		src = io.TeeReader(body, &raw)
 	}
 	var rpcReply RPCReply
-	parseErr := decodeMessage(src, &rpcReply)
+	parseErr := xml.NewDecoder(src).Decode(&rpcReply)
 
 	// The parser stops at the end of the root element or at a syntax error.
 	// Read the rest to find out whether the whole message arrived.
@@ -1094,7 +1094,7 @@ func (s *Session) Call(ctx context.Context, op any, reply any) error {
 	}
 
 	if reply != nil {
-		if err := decodeMessage(&raw, reply); err != nil {
+		if err := msg.decode(&raw, reply); err != nil {
 			return fmt.Errorf("failed to decode response: %w", err)
 		}
 	}

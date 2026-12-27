@@ -19,9 +19,8 @@ a complete NETCONF hello, runs the tests, saves diagnostics, and destroys the la
 
 Netopeer2 and SR Linux use publicly available software. The Netopeer2 Dockerfile
 pins the release's matching libyang, libnetconf2, and sysrepo dependencies and
-initializes sysrepo at runtime. Vendor images are supplied by the caller; there
-are no hard-coded private registry tags or old cSRX/ConfD images. Choose explicit
-version tags or digests when configuring those images.
+initializes sysrepo at runtime. For local runs, supply vendor images with
+explicit version tags or digests.
 
 Containerlab enables NETCONF for cEOS, cRPD, and SR Linux. The C8000v topology adds
 `netconf-yang` to its bootstrap configuration. cRPD supports NETCONF; the old
@@ -171,23 +170,11 @@ these two tests, pass `-skip '^TestRW(Copy|Delete)Config$'`.
 
 ## GitHub Actions
 
-The `Integration Tests` workflow always runs Netopeer2 and SR Linux, including on
-fork PRs. Unit tests remain in `Validate`. To expand the matrix, set repository
-variables to images available to the runner:
-
-| Repository variable | Added target |
-| --- | --- |
-| `NETCONF_CEOS_IMAGE` | `ceos` |
-| `NETCONF_CRPD_IMAGE` | `crpd` |
-| `NETCONF_CJUNOSEVOLVED_IMAGE` | `cjunosevolved` and `cjunosevolved-rfc` |
-| `NETCONF_VSRX_IMAGE` | `vsrx` |
-| `NETCONF_C8000V_IMAGE` | `c8000v` |
-
-Configured vendor targets run on pushes to main, same-repository PRs, and manual
-workflow dispatch. Fork PRs use only the public targets. For private GHCR images,
-grant this repository's `GITHUB_TOKEN` read access to the image package. Images
-in other registries must be publicly readable in CI; locally, authenticate with
-`docker login` before running the script.
+The integration matrix in [integration.yaml](../.github/workflows/integration.yaml)
+lists each target and image explicitly. Netopeer2 and SR Linux run on all PRs.
+cEOS and both cJunos targets use private GHCR images pinned by digest. They run
+on same-repository PRs, pushes to main and manual dispatches. Grant the
+repository read access to those packages for the workflow token.
 
 Each DUT has a separate `ubuntu-24.04` job with `fail-fast: false`. VM jobs enable
 access to `/dev/kvm` and verify it before deployment. GitHub-hosted Linux runners
@@ -198,7 +185,7 @@ vJunos-router has an additional nested VM and is not selected for hosted CI.
 
 The workflow pins Containerlab and verifies its release checksums. It uploads
 logs even when tests or deployment fail. No image publishing is part of this
-workflow. Updating vendor versions only requires changing the repository variable.
+workflow.
 
 ## Test an existing device
 

@@ -20,41 +20,28 @@ jobs:
       matrix:
         include:
           - target: netopeer2
-            default_image: true
+            image: netconf-netopeer2:2.8.21
           - target: srlinux
-            default_image: true
+            image: ghcr.io/nokia/srlinux:26.7.2-519
           - target: ceos
-            image: ${{ vars.NETCONF_CEOS_IMAGE }}
-            kvm: false
-          - target: crpd
-            image: ${{ vars.NETCONF_CRPD_IMAGE }}
-            kvm: false
+            image: ghcr.io/nemith/ceos:4.37.0F@sha256:5a590d205c6feabd311c3c27c4a85512e70ed0e241997ac747486472cd0de4de
+            private: true
           - target: cjunosevolved
-            image: ${{ vars.NETCONF_CJUNOSEVOLVED_IMAGE }}
+            image: ghcr.io/nemith/cjunosevolved:26.2R1.7-EVO@sha256:ece1bdb610fb54415de60b89b59345172028831b66176ceb96910963e8550eb5
+            private: true
             kvm: true
           - target: cjunosevolved-rfc
-            image: ${{ vars.NETCONF_CJUNOSEVOLVED_IMAGE }}
+            image: ghcr.io/nemith/cjunosevolved:26.2R1.7-EVO@sha256:ece1bdb610fb54415de60b89b59345172028831b66176ceb96910963e8550eb5
+            private: true
             kvm: true
-          - target: vsrx
-            image: ${{ vars.NETCONF_VSRX_IMAGE }}
-            kvm: true
-          - target: c8000v
-            image: ${{ vars.NETCONF_C8000V_IMAGE }}
-            kvm: true
-    env:
-      RUN_DUT: >-
-        ${{ matrix.default_image || (matrix.image != '' &&
-            (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) }}
+
     steps:
-      - if: env.RUN_DUT == 'true'
-        uses: actions/checkout@v7
-      - if: env.RUN_DUT == 'true'
-        uses: actions/setup-go@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
       - name: Install Containerlab
-        if: env.RUN_DUT == 'true'
         env:
           CLAB_VERSION: 0.83.0
         run: |
@@ -68,7 +55,8 @@ jobs:
           sudo install -m 0755 containerlab /usr/local/bin/containerlab
 
       - name: Authenticate to GHCR
-        if: env.RUN_DUT == 'true' && startsWith(matrix.image, 'ghcr.io/')
+        id: ghcr
+        if: matrix.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -76,21 +64,21 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Enable KVM access for VM DUTs
-        if: env.RUN_DUT == 'true' && matrix.kvm
+        if: matrix.kvm
         run: |
           test -c /dev/kvm
           sudo chown "$(id -u):$(id -g)" /dev/kvm
           python3 inttest/check-kvm.py
 
       - name: Deploy DUT and run NETCONF tests
-        if: env.RUN_DUT == 'true'
+        if: matrix.private != true || steps.ghcr.outcome == 'success'
         env:
           NETCONF_DUT_IMAGE: ${{ matrix.image }}
           NETCONF_TARGET: ${{ matrix.target }}
         run: bash inttest/run.sh "$NETCONF_TARGET"
 
       - name: Upload DUT diagnostics
-        if: always() && env.RUN_DUT == 'true'
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: inttest-${{ matrix.target }}

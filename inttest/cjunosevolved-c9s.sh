@@ -3,7 +3,7 @@
 set -euo pipefail
 
 command -v yq >/dev/null
-artifacts=${NETCONF_ARTIFACTS_DIR:-"$PWD/out/inttest/cjunosevolved"}
+artifacts=${NETCONF_ARTIFACTS_DIR:?}
 mkdir -p "$artifacts"
 cluster=(kubectl --context="${NETCONF_C9S_CONTEXT:?}")
 namespace=$(echo '{"apiVersion":"v1","kind":"Namespace","metadata":{"generateName":"netconf-inttest-"}}' |
@@ -28,7 +28,7 @@ trap 'exit 143' TERM
 yq '
     .topology.nodes.dut |
     .image = strenv(NETCONF_DUT_IMAGE) |
-    .["startup-config"] = load_str("inttest/configs/cjunosevolved.cfg") |
+    .["startup-config"] = load_str(strenv(NETCONF_CJUNOS_CONFIG)) |
     .ports = ["830/tcp"] |
     .devices = ["/dev/kvm", "/dev/net/tun"] |
     .env.CLAB_LABEL_CLAB_NODE_KIND = .kind |

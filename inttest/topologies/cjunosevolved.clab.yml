@@ -4,7 +4,7 @@ topology:
     dut:
       kind: juniper_cjunosevolved
       image: ${NETCONF_DUT_IMAGE}
-      startup-config: ../configs/cjunosevolved.cfg
+      startup-config: ${NETCONF_CJUNOS_CONFIG}
       env:
         CPTX_COSIM: "BX"
         # This lab only uses management. Avoid waiting for front-panel links.

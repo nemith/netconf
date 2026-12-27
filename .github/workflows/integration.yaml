@@ -44,6 +44,7 @@ jobs:
           if os.environ["INCLUDE_VENDOR"] == "true":
               add_vendor("ceos", os.environ["CEOS_IMAGE"], kvm=False)
               add_vendor("crpd", os.environ["CRPD_IMAGE"], kvm=False)
+              add_vendor("cjunosevolved-native", os.environ["CJUNOSEVOLVED_IMAGE"], kvm=True)
               add_vendor("cjunosevolved", os.environ["CJUNOSEVOLVED_IMAGE"], kvm=True)
               add_vendor("vsrx", os.environ["VSRX_IMAGE"], kvm=True)
               add_vendor("c8000v", os.environ["C8000V_IMAGE"], kvm=True)

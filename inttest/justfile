@@ -18,6 +18,9 @@ ceos *args:
 crpd *args:
     bash run.sh crpd {{ args }}
 
+cjunosevolved-native *args:
+    bash run.sh cjunosevolved-native {{ args }}
+
 cjunosevolved *args:
     bash run.sh cjunosevolved {{ args }}
 

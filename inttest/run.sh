@@ -43,7 +43,7 @@ case "$target" in
         ;;
     cjunosevolved)
         NETCONF_DUT_IMAGE=${NETCONF_DUT_IMAGE:-cjunosevolved:26.2R1.7-EVO}
-        user=admin password=admin@123 flavor=cjunosevolved kvm=true
+        user=admin password=admin@123 flavor=junos kvm=true
         ;;
     vsrx)
         : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to a vrnetlab vSRX image}"
@@ -58,6 +58,7 @@ esac
 export NETCONF_DUT_IMAGE
 export NETCONF_DUT_SSHUSER=${NETCONF_DUT_SSHUSER:-$user}
 export NETCONF_DUT_SSHPASS=${NETCONF_DUT_SSHPASS:-$password}
+export NETCONF_TARGET=$target
 export NETCONF_DUT_FLAVOR=$flavor
 
 if "$c9s"; then

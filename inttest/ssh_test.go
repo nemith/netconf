@@ -309,7 +309,7 @@ func TestROGetEmptySubtree(t *testing.T) {
 		// RFC 6241 section 6.4.2: an empty subtree filter selects nothing.
 		filter := rpc.SubtreeFilter("")
 		get := rpc.Get{Filter: filter}.Call
-		if os.Getenv("NETCONF_DUT_FLAVOR") == "cjunosevolved" {
+		if os.Getenv("NETCONF_TARGET") == "cjunosevolved" {
 			// Junos Evolved returns database-status-information for an empty <get>.
 			get = rpc.GetConfig{Source: rpc.Running, Filter: filter}.Call
 		}
@@ -326,7 +326,7 @@ func TestROValidate(t *testing.T) {
 		}
 		s := setupSSH(t, capability)
 		source := rpc.Running
-		if os.Getenv("NETCONF_DUT_FLAVOR") == "cjunosevolved" {
+		if os.Getenv("NETCONF_TARGET") == "cjunosevolved" {
 			// Junos Evolved rejects <running/> as a validation source.
 			source = rpc.Candidate
 		}
@@ -419,11 +419,10 @@ func TestROConcurrentRPCs(t *testing.T) {
 }
 
 func TestROJunosCommand(t *testing.T) {
-	flavor := os.Getenv("NETCONF_DUT_FLAVOR")
-	if flavor != "junos" && flavor != "cjunosevolved" {
+	if os.Getenv("NETCONF_DUT_FLAVOR") != "junos" {
 		t.Skip("Junos only")
 	}
-	if flavor == "cjunosevolved" && !dut.caps.Has(netconf.CapNetConf11) {
+	if os.Getenv("NETCONF_TARGET") == "cjunosevolved" && !dut.caps.Has(netconf.CapNetConf11) {
 		t.Fatal("cJunos did not advertise NETCONF 1.1 with RFC 6242 enabled")
 	}
 	forEachVersion(t, func(t *testing.T, capability string) {

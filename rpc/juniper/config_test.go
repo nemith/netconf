@@ -123,6 +123,8 @@ func TestCommitConfigurationReplies(t *testing.T) {
 		{"commit", commit, results(commit0), ""},
 		{"check", check, results(check0), ""},
 		{"synchronized", sync, results(check0 + check1 + commit1 + commit0), ""},
+		{"synchronized with ok", sync, results(check0+check1+commit1+commit0) + "<ok/>", ""},
+		{"incomplete synchronization with ok", sync, results(check0+check1+commit0) + "<ok/>", "re1"},
 		{"check alone cannot confirm commit", commit, results(check0), "commit-success"},
 		{"commit cannot confirm check", check, results(commit0), "commit-check-success"},
 		{"incomplete synchronization", sync, results(check0 + check1 + commit0), "re1"},

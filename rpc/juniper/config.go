@@ -245,7 +245,9 @@ func (op CommitConfiguration) Call(ctx context.Context, caller netconf.Caller) e
 	if err := errors.Join(failures...); err != nil {
 		return fmt.Errorf("commit-configuration: %w", err)
 	}
-	if reply.OK {
+	// A flattened reply has no engine results. When both forms appear,
+	// each reported engine must confirm the requested operation.
+	if len(success) == 0 && reply.OK {
 		return nil
 	}
 	marker := "commit-success"

@@ -92,10 +92,25 @@ type RPCReply struct {
 	// attributes with the same local name when decoding a reply.
 	MessageID string `xml:"message-id,attr"`
 
-	// Additional attributes on the <rpc-reply>.
-	Attributes []xml.Attr `xml:",attr"`
+	// Attributes contains unmatched <rpc-reply> attributes, excluding
+	// namespace declarations. Use [Session.Do] and [Message.Attributes]
+	// for the full list.
+	Attributes RPCReplyAttributes `xml:",any,attr"`
 
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
+}
+
+// RPCReplyAttributes holds additional XML attributes on an <rpc-reply>.
+type RPCReplyAttributes []xml.Attr
+
+// UnmarshalXMLAttr skips namespace declarations because encoding/xml
+// generates them from the element and attribute names when marshaling.
+func (a *RPCReplyAttributes) UnmarshalXMLAttr(attr xml.Attr) error {
+	if attr.Name.Space == "xmlns" || attr.Name == (xml.Name{Local: "xmlns"}) {
+		return nil
+	}
+	*a = append(*a, attr)
+	return nil
 }
 
 // Err returns every entry that isn't a warning as RPCErrors, or nil if there are
@@ -248,8 +263,9 @@ type Hello struct {
 // The size of a message is not limited. See [Session.Do] for how to protect
 // against a server that sends too much.
 type Message struct {
-	// Additional XML attributes from the envelope (rpc-reply or notification)
-	Attributes []xml.Attr // Any other attributes on the envelope
+	// Attributes contains all attributes on the opening <rpc-reply> or
+	// <notification> tag in wire order, including namespace declarations.
+	Attributes []xml.Attr
 
 	reader    *msgReader
 	messageID *string // cached message-id attribute

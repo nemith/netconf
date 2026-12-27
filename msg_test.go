@@ -1,6 +1,7 @@
 package netconf
 
 import (
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"slices"
@@ -254,6 +255,25 @@ func TestRPCReplyErr(t *testing.T) {
 			be.DeepEqual(t, tc.errs, reply.RPCErrors)
 		})
 	}
+}
+
+func TestRPCReplyAttributeRoundTrip(t *testing.T) {
+	const input = `<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"
+		xmlns:x="urn:example" message-id="1" trace="abc" x:request-id="123"/>`
+	var reply RPCReply
+	be.NilErr(t, xml.Unmarshal([]byte(input), &reply))
+
+	data, err := xml.Marshal(reply)
+	be.NilErr(t, err)
+	be.Equal(t, 1, bytes.Count(data, []byte(` xmlns="`)))
+
+	var got RPCReply
+	be.NilErr(t, xml.Unmarshal(data, &got))
+	be.Equal(t, "1", got.MessageID)
+	be.AllEqual(t, []xml.Attr{
+		{Name: xml.Name{Local: "trace"}, Value: "abc"},
+		{Name: xml.Name{Space: "urn:example", Local: "request-id"}, Value: "123"},
+	}, got.Attributes)
 }
 
 func TestUnmarshalRPCReply(t *testing.T) {

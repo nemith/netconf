@@ -358,6 +358,55 @@ func TestReplyMessageIDNamespace(t *testing.T) {
 	}
 }
 
+func TestRPCReplyAttributes(t *testing.T) {
+	tr := testutil.NewTransport(func(req string) []string {
+		if strings.Contains(req, "<hello") {
+			return []string{helloGood}
+		}
+		id := testutil.ExtractMessageID(req)
+		return []string{`<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"
+			xmlns:x="urn:example" message-id="` + id + `" trace="abc" x:request-id="123">
+			<data trace="child">result</data></rpc-reply>`}
+	})
+	defer func() { _ = tr.Close() }()
+	s, err := NewSession(tr)
+	be.NilErr(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	type reply struct {
+		RPCReply
+		Trace string `xml:"trace,attr"`
+		Data  string `xml:"data"`
+	}
+	xmlns := xml.Attr{Name: xml.Name{Local: "xmlns"}, Value: NetconfNamespace}
+	prefix := xml.Attr{Name: xml.Name{Space: "xmlns", Local: "x"}, Value: "urn:example"}
+	requestID := xml.Attr{Name: xml.Name{Space: "urn:example", Local: "request-id"}, Value: "123"}
+	unmatched := []xml.Attr{requestID}
+
+	var got reply
+	be.NilErr(t, s.Call(ctx, "get", &got))
+	be.Equal(t, "1", got.MessageID)
+	be.Equal(t, "abc", got.Trace)
+	be.Equal(t, "result", got.Data)
+	be.AllEqual(t, unmatched, got.Attributes)
+
+	msg, err := s.Do(ctx, NewRPC("get"))
+	be.NilErr(t, err)
+	be.AllEqual(t, []xml.Attr{
+		xmlns, prefix,
+		{Name: xml.Name{Local: "message-id"}, Value: "2"},
+		{Name: xml.Name{Local: "trace"}, Value: "abc"},
+		requestID,
+	}, msg.Attributes)
+	var streamed reply
+	be.NilErr(t, msg.Decode(&streamed))
+	be.Equal(t, "2", streamed.MessageID)
+	be.Equal(t, "abc", streamed.Trace)
+	be.Equal(t, "result", streamed.Data)
+	be.AllEqual(t, unmatched, streamed.Attributes)
+}
+
 func TestDoDuplicateMessageID(t *testing.T) {
 	tt := testutil.NewTransport(nil)
 	session := newSession(tt)

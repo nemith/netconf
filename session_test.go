@@ -1143,9 +1143,58 @@ func TestRecvMsgPreservesReadError(t *testing.T) {
 		got, readErr = io.ReadAll(msg)
 	}))
 	defer s.notifCancel()
-	be.NilErr(t, s.recvMsg(make([]byte, 4096)))
+	be.True(t, errors.Is(s.recvMsg(make([]byte, 4096)), wantErr))
 	be.Equal(t, payload, string(got))
 	be.True(t, errors.Is(readErr, wantErr))
+}
+
+type resetOnceReader struct{ err error }
+
+func (r *resetOnceReader) Read([]byte) (int, error) {
+	err := r.err
+	r.err = io.EOF
+	return 0, err
+}
+
+func TestSessionErrReplyFailure(t *testing.T) {
+	for _, read := range []bool{false, true} {
+		t.Run(fmt.Sprintf("read=%t", read), func(t *testing.T) {
+			// Fail after the envelope, either during Read or the Close drain.
+			payload := testutil.Reply("42", strings.Repeat("x", 8192))
+			src := io.MultiReader(strings.NewReader(payload), &resetOnceReader{err: syscall.ECONNRESET})
+			tr := &framedInputTransport{transport.NewFramer(src, io.Discard)}
+			s := newSession(tr, WithLogger(nil))
+			req := &pendingResp{msg: make(chan *Message), done: make(chan struct{})}
+			s.reqs["42"] = req
+			go s.recvLoop()
+			msg := <-req.msg
+			if read {
+				_, err := io.ReadAll(msg)
+				be.True(t, errors.Is(err, syscall.ECONNRESET))
+			}
+			_ = msg.Close()
+			<-s.Done()
+			be.True(t, errors.Is(s.Err(), syscall.ECONNRESET))
+		})
+	}
+}
+
+func TestMessageCloseBeforeCancelCallback(t *testing.T) {
+	s := newSession(&framedInputTransport{}, WithLogger(nil))
+	ctx, cancel := context.WithCancel(t.Context())
+	r := &msgReader{
+		session: s, closer: &testCloser{}, done: make(chan struct{}),
+		ctx: ctx, stop: func() bool { return false },
+	}
+	// Model a blocked Read and a cancellation whose callback hasn't run yet.
+	r.mu.Lock()
+	cancel()
+	go func() { _ = r.Close() }()
+	<-s.trDone
+	r.mu.Unlock()
+	<-r.done
+	be.Equal(t, context.Canceled, r.closeErr)
+	be.Equal(t, context.Canceled, s.Err())
 }
 
 func TestRecvMsgMissingMessageID(t *testing.T) {

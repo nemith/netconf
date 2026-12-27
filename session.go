@@ -537,11 +537,12 @@ func (r *msgReader) Read(p []byte) (int, error) {
 
 func (r *msgReader) Close() error {
 	r.once.Do(func() {
-		if !r.mu.TryLock() {
+		interrupted := !r.mu.TryLock()
+		if interrupted {
 			// A blocked Read owns the framer. Interrupt the transport
 			// before waiting for exclusive access to drain it.
 			if r.session != nil {
-				r.session.abort(ErrClosed)
+				r.session.abortTransport()
 			}
 			r.mu.Lock()
 		}
@@ -552,6 +553,8 @@ func (r *msgReader) Close() error {
 			// the session unusable. Do so before returning it to a pool.
 			r.closeErr = r.ctx.Err()
 			r.session.shutdown(r.closeErr)
+		} else if interrupted && r.session != nil {
+			r.session.shutdown(ErrClosed)
 		}
 		r.Reader = nil
 		r.session = nil
@@ -773,23 +776,28 @@ func (r *sessionReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-func (s *Session) recvMsg(buf []byte) error {
+func (s *Session) recvMsg(buf []byte) (err error) {
 	r, err := s.tr.MsgReader()
 	if err != nil {
 		return err
 	}
+	reader := &sessionReader{r: r, buf: buf[:0], maxReplySize: s.maxReplySize}
+	msg := &msgReader{Reader: reader, closer: r, done: make(chan struct{})}
 	defer func() {
-		if err := r.Close(); err != nil {
-			select {
-			case <-s.closing:
-				// Closing the transport can interrupt the reader's framing cleanup.
-			default:
-				s.logger.Warn("failed to close message reader", "error", err)
+		// Close is idempotent even if the transport reader's Close isn't.
+		// Preserve a body read failure over any subsequent drain failure.
+		closeErr := msg.Close()
+		if closeErr != nil && s.Err() == nil {
+			s.logger.Warn("failed to close message reader", "error", closeErr)
+		}
+		if err == nil {
+			if reader.err != nil && !errors.Is(reader.err, io.EOF) {
+				err = reader.err
+			} else if !errors.Is(closeErr, io.EOF) {
+				err = closeErr
 			}
 		}
 	}()
-
-	reader := &sessionReader{r: r, buf: buf[:0], maxReplySize: s.maxReplySize}
 
 	// A bad message ends the session, so don't let Close wait for the rest of
 	// it. If reading has already ended there is nothing to wait for.
@@ -823,21 +831,13 @@ func (s *Session) recvMsg(buf []byte) error {
 			return nil // Continue loop
 		}
 
-		readDone := make(chan struct{})
-		replyReader := &msgReader{
-			Reader: reader,
-			closer: r, // The raw transport reader
-			done:   readDone,
-		}
-
 		select {
 		case req.msg <- &Message{
-			reader:     replyReader,
+			reader:     msg,
 			messageID:  &msgID,
 			Attributes: startElem.Attr,
 		}:
-			// We wait for the user to call Close() on the replyReader.
-			<-readDone
+			<-msg.done
 			return nil
 
 		case <-req.done:
@@ -852,19 +852,8 @@ func (s *Session) recvMsg(buf []byte) error {
 			return nil
 		}
 
-		// Create a reader for the notification that will close the transport reader
-		readDone := make(chan struct{})
-		notifReader := &msgReader{
-			Reader: reader,
-			closer: r,
-			done:   readDone,
-		}
-
-		// Call handler asynchronously to avoid blocking the receive loop
-		go s.handleNotification(notifReader, startElem.Attr)
-
-		// Wait for handler to finish reading/closing the message
-		<-readDone
+		go s.handleNotification(msg, startElem.Attr)
+		<-msg.done
 		return nil
 
 	default:

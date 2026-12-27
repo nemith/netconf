@@ -29,6 +29,8 @@ Sessions can also be used directly without a pool.
   reply routing, and notification delivery.
 - **[`rpc`](https://pkg.go.dev/nemith.io/netconf/rpc)** — Typed operations, filters,
   and NETCONF error checking through `Call`.
+- **[`rpc/nmda`](nmda.md)** — Read applied configuration and state, filter by
+  origin, and edit writable datastores.
 - **[`transport`](https://pkg.go.dev/nemith.io/netconf/transport)** — The message
   transport interface and NETCONF 1.0/1.1 framing.
 - **[`transport/ssh`](https://pkg.go.dev/nemith.io/netconf/transport/ssh)** — SSH
@@ -48,6 +50,7 @@ Sessions can also be used directly without a pool.
 | [RFC 5277 — Event notifications](https://www.rfc-editor.org/rfc/rfc5277.html) | ✅ Supported |
 | [RFC 5717 — Partial locking](https://www.rfc-editor.org/rfc/rfc5717.html) | ✅ Supported |
 | [RFC 6243 — With-defaults](https://www.rfc-editor.org/rfc/rfc6243.html) | ✅ Supported |
+| [RFC 8526 — NETCONF extensions for NMDA](https://www.rfc-editor.org/rfc/rfc8526.html) | [GetData and EditData](nmda.md) |
 | [RFC 8071 — Call Home](https://www.rfc-editor.org/rfc/rfc8071.html) | 🔧 [Implemented by your application](call-home.md) |
 | [RFC 4743 — NETCONF over SOAP](https://www.rfc-editor.org/rfc/rfc4743.html) | ❌ Not planned |
 | [RFC 4744 — NETCONF over BEEP](https://www.rfc-editor.org/rfc/rfc4744.html) | ❌ Not planned |

@@ -65,7 +65,7 @@ its own KVM guest. Allow at least four vCPUs and 8 GiB of available memory.
 
 ```sh
 docker load -i ~/Downloads/cJunosEvolved-26.2R1.7-EVO.tar.gz
-just inttest/cjunosevolved-rfc -run '^TestROJunosCommand$'
+just inttest/cjunosevolved-rfc -run '^Test(RO|RW)Junos'
 just inttest/cjunosevolved-rfc
 just inttest/cjunosevolved
 ```
@@ -83,8 +83,13 @@ replaces `FXP0ADDR` in the startup config with the assigned address. The
 config enables NETCONF over SSH on port 830. Junos Evolved needs both
 [`rfc-compliant` and `version-1.1`](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/netconf-edit-system-services.html)
 to advertise NETCONF 1.1. The Junos tests run
-`show version` over each advertised version. Set
+`show version` and `get-software-information` over each advertised version. Set
 `NETCONF_DUT_IMAGE` to use another tag that supports these settings.
+
+The Junos operational tests also check chassis inventory, a typed loopback
+interface reply and a route summary. `TestRWJunosPrivateConfiguration` opens a
+private configuration, loads and reads back a hostname, runs a commit check,
+closes the private configuration and verifies the committed hostname is unchanged.
 
 On 26.2R1.7-EVO, `get` returns `database-status-information` even with an
 empty subtree filter, and `validate` rejects `running`. The Junos tests check
@@ -149,7 +154,7 @@ version. Select a suite by prefix or a single scenario by name.
 
 | Selector | Operations |
 | --- | --- |
-| `-run '^TestRO'` | Hello and close, session pooling, reads and filters, validation of running, error handling, concurrent reads, and Junos `show version` |
+| `-run '^TestRO'` | Hello and close, session pooling, reads and filters, validation of running, error handling, concurrent reads, and Junos `show version` via both `command` and `get-software-information` |
 | `-run '^TestRW'` | Subscriptions, session termination, locks, candidate edits, commits, rollback, and startup configuration |
 
 RO tests leave configuration unchanged. RW tests open their own sessions.

@@ -317,8 +317,8 @@ func TestReplyMessageIDNamespace(t *testing.T) {
 		name  string
 		attrs string
 	}{
-		{"extension first", `x:message-id="metadata" message-id="%s"`},
-		{"extension last", `message-id="%s" x:message-id="metadata"`},
+		{"extension first", `trace="abc" x:message-id="metadata" message-id="%s"`},
+		{"extension last", `message-id="%s" trace="abc" x:message-id="metadata"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tr := testutil.NewTransport(func(req string) []string {
@@ -343,7 +343,10 @@ func TestReplyMessageIDNamespace(t *testing.T) {
 			var got reply
 			be.NilErr(t, s.Call(ctx, "get", &got))
 			be.Equal(t, "1", got.MessageID)
-			want := []xml.Attr{{Name: xml.Name{Space: "urn:example", Local: "message-id"}, Value: "metadata"}}
+			want := []xml.Attr{
+				{Name: xml.Name{Local: "trace"}, Value: "abc"},
+				{Name: xml.Name{Space: "urn:example", Local: "message-id"}, Value: "metadata"},
+			}
 			be.AllEqual(t, want, got.Attributes)
 			be.Equal(t, "metadata", got.Extension)
 			be.Equal(t, "result", got.Data)
@@ -359,6 +362,16 @@ func TestReplyMessageIDNamespace(t *testing.T) {
 			be.Equal(t, "result", streamed.Data)
 		})
 	}
+}
+
+type recursiveReply struct {
+	*recursiveReply
+	RPCReply
+}
+
+func (r *recursiveReply) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	r.recursiveReply = r
+	return d.DecodeElement(&r.RPCReply, &start)
 }
 
 func TestRPCReplyAttributes(t *testing.T) {
@@ -400,6 +413,49 @@ func TestRPCReplyAttributes(t *testing.T) {
 	be.AllEqual(t, want, custom.Attributes)
 	be.Equal(t, "abc", custom.Trace)
 	be.True(t, slices.Contains(custom.Other, want[1]))
+
+	t.Run("allocated reply pointer", func(t *testing.T) {
+		var dst *RPCReply
+		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
+		be.Nonzero(t, dst)
+		be.AllEqual(t, want, dst.Attributes)
+	})
+
+	t.Run("recursive embedded pointer", func(t *testing.T) {
+		var dst recursiveReply
+		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
+		be.AllEqual(t, want, dst.Attributes)
+	})
+
+	t.Run("mutated message attributes", func(t *testing.T) {
+		msg, err := s.Do(ctx, NewRPC(RawXML("<get/>")))
+		be.NilErr(t, err)
+		clear(msg.Attributes)
+		var dst RPCReply
+		be.NilErr(t, msg.Decode(&dst))
+		be.AllEqual(t, want, dst.Attributes)
+	})
+
+	type Base struct{ RPCReply }
+	t.Run("embedded reply pointer", func(t *testing.T) {
+		var dst struct{ *Base }
+		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
+		be.AllEqual(t, want, dst.Attributes)
+	})
+
+	t.Run("ignored embedded pointer", func(t *testing.T) {
+		var dst struct {
+			*Base `xml:"-"`
+			OK    *struct{} `xml:"ok"`
+		}
+		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
+		be.Nonzero(t, dst.OK)
+		be.Zero(t, dst.Base)
+
+		dst.Base = &Base{}
+		be.NilErr(t, s.Call(ctx, RawXML("<get/>"), &dst))
+		be.Zero(t, len(dst.Attributes))
+	})
 }
 
 func TestDoDuplicateMessageID(t *testing.T) {

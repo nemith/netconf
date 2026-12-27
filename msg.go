@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -79,20 +80,41 @@ type RPCReply struct {
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
 }
 
-// A private method lets replies embedding RPCReply inherit this behavior
-// without taking over their XML decoding or their own ",any,attr" fields.
-func (r *RPCReply) setReplyAttributes(attrs []xml.Attr) {
-	if r == nil {
-		return
+// Find the reply after encoding/xml has allocated any indirect destination.
+// Follow only embedded fields visible to the decoder. A promoted method can
+// dereference a nil embedded pointer even when the field is tagged xml:"-".
+func replyDestination(v reflect.Value, path ...reflect.Type) *RPCReply {
+	for v.Kind() == reflect.Pointer {
+		v = v.Elem()
 	}
-	r.Attributes = nil
+	// Custom XML decoders may leave cycles through embedded pointers.
+	if v.Kind() != reflect.Struct || slices.Contains(path, v.Type()) {
+		return nil
+	}
+	if v.Type() == reflect.TypeFor[RPCReply]() && v.CanSet() {
+		return v.Addr().Interface().(*RPCReply)
+	}
+	for i := range v.NumField() {
+		field := v.Type().Field(i)
+		if field.Anonymous && field.Tag.Get("xml") != "-" {
+			if reply := replyDestination(v.Field(i), append(path, v.Type())...); reply != nil {
+				return reply
+			}
+		}
+	}
+	return nil
+}
+
+func replyAttributes(attrs []xml.Attr) []xml.Attr {
+	var extra []xml.Attr
 	for _, attr := range attrs {
 		name := attr.Name
 		if name.Space == "xmlns" || (name.Space == "" && (name.Local == "xmlns" || name.Local == "message-id")) {
 			continue
 		}
-		r.Attributes = append(r.Attributes, attr)
+		extra = append(extra, attr)
 	}
+	return extra
 }
 
 // Err returns every entry that isn't a warning as RPCErrors, or nil if there are
@@ -301,21 +323,26 @@ func (d *Message) Decode(v any) (err error) {
 		}
 	}()
 
-	if err := d.decode(d, v); err != nil {
+	if err := decodeMessage(d, v); err != nil {
 		return fmt.Errorf("failed to decode response: %w", err)
 	}
 
 	return err
 }
 
-func (m *Message) decode(r io.Reader, v any) error {
+func decodeMessage(r io.Reader, v any) error {
 	dec := xml.NewDecoder(r)
 	start, err := startElement(dec)
 	if err != nil {
 		return err
 	}
 	isReply := start.Name == (xml.Name{Space: NetconfNamespace, Local: "rpc-reply"})
+	var attrs []xml.Attr
 	if isReply {
+		// Copy the wire attributes before reordering. Message.Attributes is
+		// caller-accessible and may have changed since the envelope was read.
+		attrs = replyAttributes(start.Attr)
+
 		// encoding/xml matches a field tagged "message-id,attr" in any
 		// namespace and keeps the last value. Put the unqualified ID last
 		// among its namesakes without dropping any extension attributes.
@@ -335,9 +362,10 @@ func (m *Message) decode(r io.Reader, v any) error {
 	if err := dec.DecodeElement(v, start); err != nil {
 		return err
 	}
-	if dst, ok := v.(interface{ setReplyAttributes([]xml.Attr) }); ok && isReply {
-		// Use the original envelope order, before message-id normalization.
-		dst.setReplyAttributes(m.Attributes)
+	if isReply {
+		if dst := replyDestination(reflect.ValueOf(v)); dst != nil {
+			dst.Attributes = attrs
+		}
 	}
 	return nil
 }

@@ -1094,7 +1094,7 @@ func (s *Session) Call(ctx context.Context, op any, reply any) error {
 	}
 
 	if reply != nil {
-		if err := msg.decode(&raw, reply); err != nil {
+		if err := decodeMessage(&raw, reply); err != nil {
 			return fmt.Errorf("failed to decode response: %w", err)
 		}
 	}

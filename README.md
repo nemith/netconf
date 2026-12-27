@@ -163,6 +163,7 @@ func main() {
 | [RFC5717 Partial Lock Remote Procedure Call (RPC) for NETCONF][RFC5717]           | :white_check_mark: supported |
 | [RFC8071 NETCONF Call Home and RESTCONF Call Home][RFC8071]                       | 🔧 [implemented by your application](https://nemith.github.io/netconf/call-home/) |
 | [RFC6243 With-defaults Capability for NETCONF][RFC6243]                           | :white_check_mark: supported |
+| [RFC8526 NETCONF Extensions for NMDA][RFC8526]                                    | `get-data` and `edit-data`   |
 | [RFC4743 Using NETCONF over the Simple Object Access Protocol (SOAP)][RFC4743]    | :x: not planned              |
 | [RFC4744 Using the NETCONF Protocol over the BEEP][RFC4744]                       | :x: not planned              |
 
@@ -177,6 +178,7 @@ There are other RFC around YANG integration that will be looked at later.
 [RFC6243]: https://www.rfc-editor.org/rfc/rfc6243.html
 [RFC7589]: https://www.rfc-editor.org/rfc/rfc7589.html
 [RFC8071]: https://www.rfc-editor.org/rfc/rfc8071.html
+[RFC8526]: https://www.rfc-editor.org/rfc/rfc8526.html
 
 See [TODO.md](TODO.md) for a list of what is left to implement these features.
 

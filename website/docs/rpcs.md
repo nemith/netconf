@@ -28,7 +28,11 @@ if err != nil {
 fmt.Printf("%s\n", data)
 ```
 
-Typed operations accept `rpc.Caller`, implemented by `*netconf.Session`,
+For [NMDA datastores](nmda.md), use `rpc/nmda`. Its `GetData` and `EditData`
+operations have their own datastore and filter types. They share
+`rpc.WithDefaultsMode` and `rpc.DefaultOperation` with the base operations.
+
+Typed operations accept `netconf.Caller`, implemented by `*netconf.Session`,
 `*pool.Session`, and `*pool.Pool`. Use an acquired session for operations that
 depend on session state, such as a lock followed by an edit and unlock.
 

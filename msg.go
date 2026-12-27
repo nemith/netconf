@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -72,56 +71,12 @@ type RPCReply struct {
 	// attributes with the same local name when decoding a reply.
 	MessageID string `xml:"message-id,attr"`
 
-	// Session.Call and Message.Decode preserve all attributes on <rpc-reply>
-	// in wire order, including namespace declarations and message-id.
-	Attributes []xml.Attr `xml:",attr"`
+	// Attributes contains <rpc-reply> attributes that encoding/xml did not
+	// match to another field, including unmatched namespace declarations.
+	// Use [Session.Do] and [Message.Attributes] for the full list.
+	Attributes []xml.Attr `xml:",any,attr"`
 
 	RPCErrors RPCErrors `xml:"rpc-error,omitempty"`
-}
-
-// Match encoding/xml's handling of an interface holding a non-nil pointer.
-// DecodeElement has already checked the outer pointer and allocated the reply.
-func replyDestination(v reflect.Value) *RPCReply {
-	v = v.Elem()
-	if v.Kind() == reflect.Interface {
-		v = v.Elem()
-		if v.Kind() != reflect.Pointer || v.IsNil() {
-			return nil
-		}
-	}
-	reply, _ := embeddedReply(v)
-	return reply
-}
-
-// Follow XML-visible embeddings and prefer the shallowest unambiguous reply.
-// A positive depth with a nil reply indicates a tie at that depth.
-func embeddedReply(v reflect.Value, path ...reflect.Type) (*RPCReply, int) {
-	v = reflect.Indirect(v)
-	// Custom XML decoders may leave cycles through embedded pointers.
-	if v.Kind() != reflect.Struct || slices.Contains(path, v.Type()) {
-		return nil, 0
-	}
-	if v.Type() == reflect.TypeFor[RPCReply]() && v.CanSet() {
-		return v.Addr().Interface().(*RPCReply), len(path) + 1
-	}
-	var best *RPCReply
-	var depth int
-	for i := range v.NumField() {
-		field := v.Type().Field(i)
-		if !field.Anonymous || field.Tag.Get("xml") == "-" {
-			continue
-		}
-		reply, d := embeddedReply(v.Field(i), append(path, v.Type())...)
-		if d == 0 {
-			continue
-		}
-		if depth == 0 || d < depth {
-			best, depth = reply, d
-		} else if d == depth {
-			best = nil
-		}
-	}
-	return best, depth
 }
 
 // Err returns every entry that isn't a warning as RPCErrors, or nil if there are
@@ -274,8 +229,9 @@ type Hello struct {
 // The size of a message is not limited. See [Session.Do] for how to protect
 // against a server that sends too much.
 type Message struct {
-	// Additional XML attributes from the envelope (rpc-reply or notification)
-	Attributes []xml.Attr // Any other attributes on the envelope
+	// Attributes contains all attributes on the opening <rpc-reply> or
+	// <notification> tag in wire order, including namespace declarations.
+	Attributes []xml.Attr
 
 	reader    *msgReader
 	messageID *string // cached message-id attribute
@@ -343,13 +299,7 @@ func decodeMessage(r io.Reader, v any) error {
 	if err != nil {
 		return err
 	}
-	isReply := start.Name == (xml.Name{Space: NetconfNamespace, Local: "rpc-reply"})
-	var attrs []xml.Attr
-	if isReply {
-		// Copy the wire attributes before reordering. Message.Attributes is
-		// caller-accessible and may have changed since the envelope was read.
-		attrs = slices.Clone(start.Attr)
-
+	if start.Name == (xml.Name{Space: NetconfNamespace, Local: "rpc-reply"}) {
 		// encoding/xml matches a field tagged "message-id,attr" in any
 		// namespace and keeps the last value. Put the unqualified ID last
 		// among its namesakes without dropping any extension attributes.
@@ -366,15 +316,7 @@ func decodeMessage(r io.Reader, v any) error {
 			}
 		}
 	}
-	if err := dec.DecodeElement(v, start); err != nil {
-		return err
-	}
-	if isReply {
-		if dst := replyDestination(reflect.ValueOf(v)); dst != nil {
-			dst.Attributes = attrs
-		}
-	}
-	return nil
+	return dec.DecodeElement(v, start)
 }
 
 // RawXML is a helper type for getting innerxml content as a byte slice.

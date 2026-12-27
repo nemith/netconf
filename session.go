@@ -1060,7 +1060,7 @@ func (s *Session) Call(ctx context.Context, op any, reply any) error {
 		src = io.TeeReader(body, &raw)
 	}
 	var rpcReply RPCReply
-	parseErr := xml.NewDecoder(src).Decode(&rpcReply)
+	parseErr := decodeMessage(src, &rpcReply)
 
 	// The parser stops at the end of the root element or at a syntax error.
 	// Read the rest to find out whether the whole message arrived.

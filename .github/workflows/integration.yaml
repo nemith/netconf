@@ -30,13 +30,24 @@ jobs:
           python3 - <<'PY'
           import json
           import os
-          matrix = [{"target": target, "image": "", "kvm": False} for target in ("netopeer2", "srlinux")]
+
+          matrix = [
+              {"target": "netopeer2", "image": "", "kvm": False},
+              {"target": "srlinux", "image": "", "kvm": False},
+          ]
+
+          def add_vendor(target, image, *, kvm):
+              image = image.strip()
+              if image:
+                  matrix.append({"target": target, "image": image, "kvm": kvm})
+
           if os.environ["INCLUDE_VENDOR"] == "true":
-              vm_targets = ("cjunosevolved", "vsrx", "c8000v")
-              for target in ("ceos", "crpd", *vm_targets):
-                  image = os.environ[f"{target.upper()}_IMAGE"].strip()
-                  if image:
-                      matrix.append({"target": target, "image": image, "kvm": target in vm_targets})
+              add_vendor("ceos", os.environ["CEOS_IMAGE"], kvm=False)
+              add_vendor("crpd", os.environ["CRPD_IMAGE"], kvm=False)
+              add_vendor("cjunosevolved", os.environ["CJUNOSEVOLVED_IMAGE"], kvm=True)
+              add_vendor("vsrx", os.environ["VSRX_IMAGE"], kvm=True)
+              add_vendor("c8000v", os.environ["C8000V_IMAGE"], kvm=True)
+
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("matrix=" + json.dumps({"include": matrix}) + "\n")
           print("DUTs:", ", ".join(entry["target"] for entry in matrix))

@@ -378,8 +378,9 @@ func TestROGetEmptySubtree(t *testing.T) {
 		// RFC 6241 section 6.4.2: an empty subtree filter selects nothing.
 		filter := rpc.SubtreeFilter("")
 		get := rpc.Get{Filter: filter}.Call
-		if os.Getenv("NETCONF_DUT_FLAVOR") == "junos" {
-			// Junos Evolved returns database-status-information for an empty <get>.
+		switch os.Getenv("NETCONF_DUT_FLAVOR") {
+		case "junos", "clixon":
+			// These servers include operational state in an empty-filter <get>.
 			get = rpc.GetConfig{Source: rpc.Running, Filter: filter}.Call
 		}
 		data, err := get(rpcContext(t), s)
@@ -525,6 +526,15 @@ func TestRWCreateSubscription(t *testing.T) {
 		flavor := os.Getenv("NETCONF_DUT_FLAVOR")
 		op := rpc.CreateSubscription{}
 		switch flavor {
+		case "clixon":
+			// Clixon models create-subscription in the stream discovery namespace.
+			subscribe := struct {
+				XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netmod:notification create-subscription"`
+			}{}
+			var reply rpc.OkReply
+			be.NilErr(t, s.Call(rpcContext(t), subscribe, &reply))
+			be.True(t, bool(reply.OK))
+			return
 		case "nxos":
 			// NX-OS requires a filter. Subscribe to Ethernet1/1 state changes.
 			op.Filter = rpc.SubtreeFilter(`<System xmlns="` + nxosNamespace + `">
@@ -565,11 +575,26 @@ func TestRWKillSession(t *testing.T) {
 				_ = closeSession(target, tr)
 			}
 		})
+		clixon := os.Getenv("NETCONF_DUT_FLAVOR") == "clixon"
+		if clixon {
+			be.NilErr(t, rpc.Lock{Target: rpc.Candidate}.Call(rpcContext(t), target))
+			err := rpc.Lock{Target: rpc.Candidate}.Call(rpcContext(t), s)
+			var rpcErr netconf.RPCError
+			be.True(t, errors.As(err, &rpcErr))
+			be.Equal(t, netconf.ErrLockDenied, rpcErr.Tag)
+		}
 		id := target.SessionID()
 		if id == 0 || id == s.SessionID() || uint64(uint(id)) != id {
 			t.Fatalf("invalid target session ID %d (caller %d)", id, s.SessionID())
 		}
 		be.NilErr(t, rpc.KillSession{SessionID: uint(id)}.Call(rpcContext(t), s))
+		if clixon {
+			// Clixon releases the target's locks but leaves its SSH frontend
+			// running. Verify that the caller can take over the candidate lock.
+			be.NilErr(t, rpc.Lock{Target: rpc.Candidate}.Call(rpcContext(t), s))
+			be.NilErr(t, rpc.Unlock{Target: rpc.Candidate}.Call(rpcContext(t), s))
+			return
+		}
 		ctx := rpcContext(t)
 		// cEOS leaves the SSH channel idle until the next request. Verify that
 		// the target no longer serves RPCs and still require session shutdown.
@@ -624,7 +649,7 @@ func setupCandidate(t *testing.T, capability string) *configFixture {
 	requireCapability(t, ":candidate:1.0")
 	f := &configFixture{after: new("netconf-test")}
 	switch flavor := os.Getenv("NETCONF_DUT_FLAVOR"); flavor {
-	case "netopeer2":
+	case "netopeer2", "clixon":
 		f.leaf = xml.Name{Space: "urn:nemith:netconf:test", Local: "marker"}
 		f.wrap = "%s"
 	case "srlinux":
@@ -772,7 +797,7 @@ func TestRWCopyConfig(t *testing.T) {
 
 func TestRWDeleteConfig(t *testing.T) {
 	// Deleting startup on SR Linux would factory reset the device.
-	requireFlavor(t, "netopeer2")
+	requireFlavor(t, "netopeer2", "clixon")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		f := setupStartup(t, capability)
 		defer f.restoreStartup(t)

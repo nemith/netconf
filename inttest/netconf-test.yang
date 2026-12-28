@@ -5,6 +5,6 @@ module netconf-test {
 
   leaf marker {
     type string;
-    description "Test data for the Netopeer2 datastore.";
+    description "Test data for the NETCONF datastore.";
   }
 }

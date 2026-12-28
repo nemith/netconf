@@ -7,10 +7,15 @@ shift
 
 command -v go >/dev/null
 c9s=false
-if [[ ( "${target%-rfc}" == cjunosevolved || "$target" == n9kv ) && -n "${NETCONF_C9S_CONTEXT:-}" ]]; then
-    : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to an image accessible to the cluster}"
-    c9s=true
-else
+if [[ -n "${NETCONF_C9S_CONTEXT:-}" ]]; then
+    case "${target%-rfc}" in
+        cjunosevolved|n9kv|ocnos)
+            : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to an image accessible to the cluster}"
+            c9s=true
+            ;;
+    esac
+fi
+if ! "$c9s"; then
     command -v containerlab >/dev/null
     docker info >/dev/null
 fi
@@ -50,6 +55,10 @@ case "$target" in
         NETCONF_DUT_IMAGE=${NETCONF_DUT_IMAGE:-vrnetlab/cisco_n9kv:9300v64-lite-10.7.1}
         user=admin password=admin flavor=nxos kvm=true
         ;;
+    ocnos)
+        NETCONF_DUT_IMAGE=${NETCONF_DUT_IMAGE:-vrnetlab/ipinfusion_ocnos:7.1.0-254}
+        user=admin password=admin@123 flavor=ocnos kvm=true
+        ;;
     vsrx)
         : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to a vrnetlab vSRX image}"
         user=admin password=admin@123 flavor=junos kvm=true
@@ -58,7 +67,7 @@ case "$target" in
         : "${NETCONF_DUT_IMAGE:?Set NETCONF_DUT_IMAGE to a vrnetlab C8000v image}"
         user=admin password=admin flavor=iosxe kvm=true
         ;;
-    *) echo "Unknown DUT: $target (choose netopeer2, srlinux, ceos, crpd, cjunosevolved, cjunosevolved-rfc, n9kv, vsrx, c8000v)" >&2; exit 2 ;;
+    *) echo "Unknown DUT: $target (choose netopeer2, srlinux, ceos, crpd, cjunosevolved, cjunosevolved-rfc, n9kv, ocnos, vsrx, c8000v)" >&2; exit 2 ;;
 esac
 export NETCONF_DUT_IMAGE
 export NETCONF_DUT_SSHUSER=${NETCONF_DUT_SSHUSER:-$user}

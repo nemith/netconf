@@ -27,6 +27,9 @@ cjunosevolved-rfc *args:
 n9kv *args:
     bash run.sh n9kv {{ args }}
 
+ocnos *args:
+    bash run.sh ocnos {{ args }}
+
 vsrx *args:
     bash run.sh vsrx {{ args }}
 

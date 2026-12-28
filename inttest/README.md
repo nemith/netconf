@@ -10,6 +10,7 @@ a complete NETCONF hello, runs the tests, saves diagnostics, and destroys the la
 | Target | Containerlab kind | Image | KVM | Default credentials |
 | --- | --- | --- | --- | --- |
 | `netopeer2` | `linux` | Built locally: Netopeer2 2.8.21 | No | `netconf` / `netconf` |
+| `clixon` | `linux` | Built locally from Clixon and CLIgen 7.9.0 | No | `netconf` / `netconf` |
 | `srlinux` | `nokia_srlinux` | `ghcr.io/nokia/srlinux:26.7.2-519` | No | `admin` / `NokiaSrl1!` |
 | `ceos` | `arista_ceos` | Set `NETCONF_DUT_IMAGE` to an imported cEOS-lab image | No | `admin` / `admin` |
 | `crpd` | `juniper_crpd` | Set `NETCONF_DUT_IMAGE` to a cRPD image | No | `root` / `clab123` |
@@ -19,7 +20,7 @@ a complete NETCONF hello, runs the tests, saves diagnostics, and destroys the la
 | `vsrx` | `juniper_vsrx` | Set `NETCONF_DUT_IMAGE` to a vrnetlab vSRX image | Yes | `admin` / `admin@123` |
 | `c8000v` | `cisco_c8000v` | Set `NETCONF_DUT_IMAGE` to a vrnetlab C8000v image | Yes | `admin` / `admin` |
 
-Netopeer2 and SR Linux use publicly available software. The Netopeer2 Dockerfile
+Netopeer2, Clixon and SR Linux use publicly available software. The Netopeer2 Dockerfile
 pins the release's matching libyang, libnetconf2, and sysrepo dependencies and
 initializes sysrepo at runtime. For local runs, supply vendor images with
 explicit version tags or digests.
@@ -44,13 +45,14 @@ The native public DUTs can also run on ARM64 Linux.
 
 ```sh
 bash inttest/run.sh netopeer2
+bash inttest/run.sh clixon
 bash inttest/run.sh srlinux
 NETCONF_DUT_IMAGE=ceos:YOUR_VERSION bash inttest/run.sh ceos
 NETCONF_DUT_IMAGE=vrnetlab/vr-vsrx:YOUR_VERSION bash inttest/run.sh vsrx
 NETCONF_DUT_IMAGE=vrnetlab/vr-c8000v:YOUR_VERSION bash inttest/run.sh c8000v
 ```
 
-`just inttest` runs both public DUTs. `just inttest/vsrx` runs a configured vSRX.
+`just inttest` runs all three public DUTs. `just inttest/vsrx` runs a configured vSRX.
 The runner passes extra arguments to `go test`. By default it runs both suites.
 
 ```sh
@@ -58,6 +60,19 @@ bash inttest/run.sh netopeer2 -run '^TestRO'
 bash inttest/run.sh srlinux -run '^TestRW'
 bash inttest/run.sh netopeer2 -run '^TestRWCommit$/^1[.]1$'
 ```
+
+### Clixon
+
+Run `just inttest/clixon` to build the image and test NETCONF 1.0 and 1.1.
+The Dockerfile verifies both source archives against pinned SHA-256 checksums.
+OpenSSH starts `clixon_netconf` as its NETCONF subsystem. A small backend
+plugin registers the NETCONF stream for subscription tests.
+
+Clixon 7.9.0 uses the stream discovery namespace for `create-subscription`.
+An empty-filter `get` includes operational state, so the empty subtree test
+uses `get-config`. The `kill-session` test checks that the caller can acquire
+the target's previously locked candidate datastore. The target's SSH channel
+stays open after Clixon releases the lock.
 
 ### Cisco Nexus 9300v Lite
 
@@ -224,13 +239,13 @@ the caller can still read configuration. On Netopeer2, `TestRWCreateSubscription
 also checks the session ID in a session-start notification.
 
 Configuration tests lock candidate and read the original value from running.
-They use the Netopeer2 test module's `marker` leaf, SR Linux's system location,
+They use the shared Netopeer2 and Clixon `marker` leaf, SR Linux's system location,
 the NX-OS system name, the OcNOS `ipi-system` hostname, or the cEOS OpenConfig
 hostname. Tests that commit a change restore the original value or remove the
 leaf if it was initially absent.
 
 **Startup tests replace the entire startup configuration.** `TestRWCopyConfig`
-copies running to startup. `TestRWDeleteConfig` also deletes startup on Netopeer2.
+copies running to startup. `TestRWDeleteConfig` also deletes startup on Netopeer2 and Clixon.
 Both tests restore the original leaf in running and copy running to startup
 again. Any previous differences between startup and running are lost. To omit
 these two tests, pass `-skip '^TestRW(Copy|Delete)Config$'`.
@@ -274,7 +289,7 @@ go test -tags=inttest -race -count=1 -timeout=20m -v ./inttest -run '^TestRO'
 | `NETCONF_DUT_SSHUSER` | Required username |
 | `NETCONF_DUT_SSHPASS` | Password; supports SSH password and keyboard-interactive authentication |
 | `NETCONF_DUT_SSHKEYFILE` | Unencrypted private key, used when no password is supplied |
-| `NETCONF_DUT_FLAVOR` | `junos` enables native Junos tests for each advertised NETCONF version. `netopeer2`, `srlinux`, `nxos`, `ocnos`, and `eos` select the corresponding datastore fixture |
+| `NETCONF_DUT_FLAVOR` | `junos` enables native Junos tests for each advertised NETCONF version. `netopeer2`, `clixon`, `srlinux`, `nxos`, `ocnos`, and `eos` select the corresponding datastore fixture |
 | `NETCONF_DUT_READY_TIMEOUT` | Positive Go duration; default 5m directly, 10m for lab boot |
 | `NETCONF_DUT_RPC_TIMEOUT` | Positive Go duration; default 30s for connection, RPC, and cleanup |
 | `NETCONF_DUT_DEBUG` | `1` logs NETCONF wire traffic |

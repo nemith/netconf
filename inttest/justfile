@@ -4,10 +4,13 @@ set dotenv-load
 @list:
     just --list
 
-all: netopeer2 srlinux
+all: netopeer2 clixon srlinux
 
 netopeer2 *args:
     bash run.sh netopeer2 {{ args }}
+
+clixon *args:
+    bash run.sh clixon {{ args }}
 
 srlinux *args:
     bash run.sh srlinux {{ args }}

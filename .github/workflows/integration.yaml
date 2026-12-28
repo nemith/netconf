@@ -22,6 +22,9 @@ jobs:
           - target: netopeer2
             image: netconf-netopeer2:2.8.21
             kvm: false
+          - target: clixon
+            image: netconf-clixon:7.9.0
+            kvm: false
           - target: srlinux
             image: ghcr.io/nokia/srlinux:26.7.2-519
             kvm: false

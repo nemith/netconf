@@ -1,0 +1,31 @@
+FROM debian:trixie-slim AS build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bison build-essential ca-certificates curl flex libssl-dev
+
+WORKDIR /tmp/build
+RUN curl -fsSL https://codeload.github.com/clicon/cligen/tar.gz/refs/tags/7.9.0 -o cligen.tar.gz \
+    && echo "ab2c6e0b60db81279bee7e07c9ddbe9e732b246b9691677534fff8dccf16f1f2  cligen.tar.gz" | sha256sum -c - \
+    && tar xf cligen.tar.gz && cd cligen-7.9.0 \
+    && ./configure && make -j4 && make install && ldconfig
+RUN curl -fsSL https://codeload.github.com/clicon/clixon/tar.gz/refs/tags/7.9.0 -o clixon.tar.gz \
+    && echo "547897c60d36890ccc3f5846ceb2b1d010a2b059dc7f4cda00602645925c40a1  clixon.tar.gz" | sha256sum -c - \
+    && tar xf clixon.tar.gz && cd clixon-7.9.0 \
+    && ./configure --without-restconf && make -j4 && make install
+
+COPY clixon/stream.c .
+RUN mkdir -p /usr/local/lib/clixon/backend \
+    && cc -shared -fPIC -o /usr/local/lib/clixon/backend/stream.so stream.c -lclixon
+
+FROM debian:trixie-slim
+COPY --from=build /usr/local /usr/local
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-server \
+    && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
+    && ldconfig && mkdir -p /run/sshd /var/lib/clixon \
+    && echo '<config/>' > /var/lib/clixon/startup_db \
+    && useradd --create-home netconf && echo netconf:netconf | chpasswd \
+    && echo 'Subsystem netconf /usr/local/bin/clixon_netconf -f /etc/clixon.xml' >> /etc/ssh/sshd_config
+COPY netconf-test.yang /usr/local/share/netconf-test.yang
+COPY clixon/clixon.xml /etc/clixon.xml
+EXPOSE 830
+CMD ["sh", "-ec", "ssh-keygen -A && clixon_backend -f /etc/clixon.xml -s startup -l e && exec /usr/sbin/sshd -D -e -p 830"]

@@ -1,0 +1,12 @@
+<clixon-config xmlns="http://clicon.org/config">
+  <CLICON_YANG_DIR>/usr/local/share/clixon</CLICON_YANG_DIR>
+  <CLICON_YANG_MAIN_FILE>/usr/local/share/netconf-test.yang</CLICON_YANG_MAIN_FILE>
+  <CLICON_SOCK>/run/clixon.sock</CLICON_SOCK>
+  <CLICON_SOCK_GROUP>netconf</CLICON_SOCK_GROUP>
+  <CLICON_BACKEND_DIR>/usr/local/lib/clixon/backend</CLICON_BACKEND_DIR>
+  <CLICON_BACKEND_PIDFILE>/run/clixon.pid</CLICON_BACKEND_PIDFILE>
+  <CLICON_XMLDB_DIR>/var/lib/clixon</CLICON_XMLDB_DIR>
+  <CLICON_STREAM_DISCOVERY_RFC5277>true</CLICON_STREAM_DISCOVERY_RFC5277>
+  <CLICON_FEATURE>ietf-netconf:startup</CLICON_FEATURE>
+  <CLICON_FEATURE>ietf-netconf:confirmed-commit</CLICON_FEATURE>
+</clixon-config>

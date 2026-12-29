@@ -51,6 +51,9 @@ const (
 type URL string
 
 func (u URL) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	if u == "" {
+		return fmt.Errorf("empty configuration URL")
+	}
 	v := struct {
 		URL string `xml:"url"`
 	}{string(u)}
@@ -260,21 +263,24 @@ func (rpc EditConfig) Call(ctx context.Context, session netconf.Caller) error {
 //
 // A `<config>` element defining a full config can be used as the source.
 //
-// If a device supports the `:url` capability than a [URL] object can be used
+// If a device supports the `:url` capability then a [URL] object can be used
 // for the source or target datastore.
 //
 // [RFC6241 7.3] https://www.rfc-editor.org/rfc/rfc6241.html#section-7.3
 type CopyConfig struct {
-	Source       any
-	Target       any
+	Source       Source
+	Target       Target
 	WithDefaults WithDefaultsMode
 }
 
 func (rpc CopyConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	if missing(rpc.Source) || missing(rpc.Target) {
+		return fmt.Errorf("CopyConfig: missing source or target")
+	}
 	req := struct {
 		XMLName      xml.Name             `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 copy-config"`
-		Source       any                  `xml:"source"`
-		Target       any                  `xml:"target"`
+		Source       Source               `xml:"source"`
+		Target       Target               `xml:"target"`
 		WithDefaults *withDefaultsElement `xml:",omitempty"`
 	}{
 		Source: rpc.Source,
@@ -531,13 +537,16 @@ func (rpc PartialUnlock) Call(ctx context.Context, session netconf.Caller) error
 }
 
 type Validate struct {
-	Source any
+	Source Source
 }
 
 func (rpc Validate) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	if missing(rpc.Source) {
+		return fmt.Errorf("Validate: missing source")
+	}
 	req := struct {
 		XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 validate"`
-		Source  any      `xml:"source"`
+		Source  Source   `xml:"source"`
 	}{
 		Source: rpc.Source,
 	}

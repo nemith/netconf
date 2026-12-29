@@ -203,3 +203,17 @@ if errors.As(err, &rpcErr) {
 
 A failed or canceled RPC does not prove the device did not execute it. Decide
 whether retrying is appropriate for the operation and its server-side state.
+
+## Configuration sources and targets
+
+Use a datastore or `rpc.URL` for the target of `rpc.CopyConfig`. For the
+source of `rpc.CopyConfig` or `rpc.Validate`, use a datastore, a URL, or
+wrap the children of an inline configuration with `rpc.Config`.
+
+```go
+src := rpc.Config(netconf.RawXML(`<system xmlns="urn:example"/>`))
+err := (rpc.Validate{Source: src}).Call(ctx, s)
+```
+
+When migrating a custom source, remove any existing `<source>` and
+`<config>` wrappers before passing the content to `rpc.Config`.

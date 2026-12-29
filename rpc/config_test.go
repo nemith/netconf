@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/carlmjohnson/be"
+	"nemith.io/netconf"
 )
 
 func TestMarshalDatastore(t *testing.T) {
@@ -543,4 +544,15 @@ func TestDiscardChanges_MarshalXML(t *testing.T) {
 
 func TestDiscardChanges_Call(t *testing.T) {
 	checkOKCall(t, DiscardChanges{})
+}
+
+func TestInlineSource(t *testing.T) {
+	checkOperationXML(t, Validate{Source: Config(netconf.RawXML("<item/>"))}, `<validate xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><config><item/></config></source></validate>`)
+	checkOperationXML(t, CopyConfig{Source: Config(struct {
+		Name string `xml:"name"`
+	}{"a&b"}), Target: URL("file:///cfg")}, `<copy-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><config><name>a&amp;b</name></config></source><target><url>file:///cfg</url></target></copy-config>`)
+	for _, op := range []any{Validate{}, Validate{Source: Config(nil)}, CopyConfig{Source: Running}, CopyConfig{Target: Candidate}, Validate{Source: (*URL)(nil)}, Validate{Source: URL("")}} {
+		_, err := xml.Marshal(op)
+		be.Nonzero(t, err)
+	}
 }

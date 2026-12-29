@@ -95,13 +95,19 @@ func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte
 }
 
 // Call retrieves configuration from the source datastore as XML.
-func (rpc GetConfig) Call(ctx context.Context, session netconf.Caller) ([]byte, error) {
-	var reply GetConfigReply
-	if err := session.Call(ctx, rpc, &reply); err != nil {
+func (op GetConfig) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
+	var raw netconf.RawXML
+	if err := op.Decode(ctx, caller, &raw); err != nil {
 		return nil, err
 	}
+	return raw, nil
+}
 
-	return reply.Config, nil
+// Decode sends the RPC and decodes the <data> element into dst, a non-nil pointer.
+// Its fields describe the children of <data>. Use *netconf.RawXML
+// to capture the inner XML instead.
+func (op GetConfig) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, &DataReply{Data: dst})
 }
 
 // Deprecated: Use [DataReply] with Data set to a *netconf.RawXML or a typed destination.

@@ -21,14 +21,11 @@ func TestROGetData(t *testing.T) {
 			ConfigFilter: new(false),
 			WithOrigin:   true,
 		}
-		data, err := op.Call(rpcContext(t), s)
-		be.NilErr(t, err)
-		var library struct {
-			XMLName   xml.Name `xml:"urn:ietf:params:xml:ns:yang:ietf-yang-library yang-library"`
-			ContentID string   `xml:"content-id"`
+		var data struct {
+			Library rpc.YANGLibrary `xml:"urn:ietf:params:xml:ns:yang:ietf-yang-library yang-library"`
 		}
-		be.NilErr(t, xml.Unmarshal(data, &library))
-		be.Nonzero(t, library.ContentID)
+		be.NilErr(t, op.Decode(rpcContext(t), s, &data))
+		be.Nonzero(t, data.Library.ContentID)
 	})
 }
 

@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"context"
 	"encoding/xml"
 	"testing"
 
@@ -28,4 +29,20 @@ func TestDataReply(t *testing.T) {
 	r.Data = &raw
 	be.NilErr(t, xml.Unmarshal([]byte(open+"<data/></rpc-reply>"), &r))
 	be.Equal(t, 0, len(raw))
+}
+
+func TestDecodeData(t *testing.T) {
+	for _, op := range []interface {
+		Decode(context.Context, netconf.Caller, any) error
+	}{Get{}, GetConfig{Source: Running}} {
+		s, _ := mockSession(t, `<data xmlns:x="urn:example"><x:name>A</x:name></data>`)
+		var dst struct {
+			Name string `xml:"urn:example name"`
+		}
+		be.NilErr(t, op.Decode(t.Context(), s, &dst))
+		be.Equal(t, "A", dst.Name)
+		be.Nonzero(t, op.Decode(t.Context(), s, nil))
+		s, _ = mockSession(t, rpcErrorReply)
+		checkRPCError(t, op.Decode(t.Context(), s, &dst))
+	}
 }

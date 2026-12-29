@@ -20,6 +20,11 @@ func (op GetChassisInventory) Call(ctx context.Context, caller netconf.Caller) (
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetChassisInventory) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetAlarmInformation requests "show chassis alarms".
 type GetAlarmInformation struct {
 	XMLName xml.Name `xml:"get-alarm-information"`
@@ -28,6 +33,11 @@ type GetAlarmInformation struct {
 
 func (op GetAlarmInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetAlarmInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetEnvironmentInformation requests "show chassis environment".
@@ -41,6 +51,11 @@ func (op GetEnvironmentInformation) Call(ctx context.Context, caller netconf.Cal
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetEnvironmentInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetRouteEngineInformation requests "show chassis routing-engine".
 type GetRouteEngineInformation struct {
 	XMLName xml.Name `xml:"get-route-engine-information"`
@@ -50,6 +65,11 @@ type GetRouteEngineInformation struct {
 
 func (op GetRouteEngineInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetRouteEngineInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetFPCInformation requests "show chassis fpc".
@@ -64,6 +84,11 @@ func (op GetFPCInformation) Call(ctx context.Context, caller netconf.Caller) ([]
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetFPCInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetPICDetail requests "show chassis pic".
 type GetPICDetail struct {
 	XMLName xml.Name `xml:"get-pic-detail"`
@@ -74,4 +99,9 @@ type GetPICDetail struct {
 
 func (op GetPICDetail) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetPICDetail) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }

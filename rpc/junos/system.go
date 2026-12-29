@@ -20,6 +20,11 @@ func (op GetSoftwareInformation) Call(ctx context.Context, caller netconf.Caller
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetSoftwareInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetSystemInformation requests "show system information".
 type GetSystemInformation struct {
 	XMLName xml.Name `xml:"get-system-information"`
@@ -28,6 +33,11 @@ type GetSystemInformation struct {
 
 func (op GetSystemInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetSystemInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetSystemUptimeInformation requests "show system uptime".
@@ -40,6 +50,11 @@ func (op GetSystemUptimeInformation) Call(ctx context.Context, caller netconf.Ca
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetSystemUptimeInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetSystemAlarmInformation requests "show system alarms".
 type GetSystemAlarmInformation struct {
 	XMLName xml.Name `xml:"get-system-alarm-information"`
@@ -48,6 +63,11 @@ type GetSystemAlarmInformation struct {
 
 func (op GetSystemAlarmInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetSystemAlarmInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetSystemStorage requests "show system storage".
@@ -61,6 +81,11 @@ func (op GetSystemStorage) Call(ctx context.Context, caller netconf.Caller) ([]b
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetSystemStorage) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetSystemMemoryInformation requests "show system memory".
 type GetSystemMemoryInformation struct {
 	XMLName xml.Name `xml:"get-system-memory-information"`
@@ -69,6 +94,11 @@ type GetSystemMemoryInformation struct {
 
 func (op GetSystemMemoryInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetSystemMemoryInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetSystemUsersInformation requests "show system users".
@@ -80,6 +110,11 @@ type GetSystemUsersInformation struct {
 
 func (op GetSystemUsersInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetSystemUsersInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetSystemProcessInformation requests "show system processes".
@@ -94,6 +129,11 @@ func (op GetSystemProcessInformation) Call(ctx context.Context, caller netconf.C
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetSystemProcessInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetCommitInformation requests "show system commit".
 type GetCommitInformation struct {
 	XMLName                      xml.Name      `xml:"get-commit-information"`
@@ -103,6 +143,11 @@ type GetCommitInformation struct {
 
 func (op GetCommitInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetCommitInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetRollbackInformation requests "show system rollback".
@@ -117,6 +162,11 @@ func (op GetRollbackInformation) Call(ctx context.Context, caller netconf.Caller
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetRollbackInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetNTPAssociationsInformation requests "show ntp associations".
 type GetNTPAssociationsInformation struct {
 	XMLName   xml.Name      `xml:"get-ntp-associations-information"`
@@ -128,6 +178,11 @@ func (op GetNTPAssociationsInformation) Call(ctx context.Context, caller netconf
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetNTPAssociationsInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetNTPStatusInformation requests "show ntp status".
 type GetNTPStatusInformation struct {
 	XMLName   xml.Name      `xml:"get-ntp-status-information"`
@@ -137,4 +192,9 @@ type GetNTPStatusInformation struct {
 
 func (op GetNTPStatusInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetNTPStatusInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }

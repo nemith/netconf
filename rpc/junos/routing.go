@@ -28,6 +28,11 @@ func (op GetRouteInformation) Call(ctx context.Context, caller netconf.Caller) (
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetRouteInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetRouteSummaryInformation requests "show route summary".
 type GetRouteSummaryInformation struct {
 	XMLName       xml.Name `xml:"get-route-summary-information"`
@@ -38,6 +43,11 @@ type GetRouteSummaryInformation struct {
 
 func (op GetRouteSummaryInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetRouteSummaryInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetInstanceInformation requests "show route instance".
@@ -55,6 +65,11 @@ func (op GetInstanceInformation) Call(ctx context.Context, caller netconf.Caller
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetInstanceInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetBGPSummaryInformation requests "show bgp summary".
 type GetBGPSummaryInformation struct {
 	XMLName       xml.Name `xml:"get-bgp-summary-information"`
@@ -69,6 +84,11 @@ func (op GetBGPSummaryInformation) Call(ctx context.Context, caller netconf.Call
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetBGPSummaryInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetBGPNeighborInformation requests "show bgp neighbor".
 type GetBGPNeighborInformation struct {
 	XMLName         xml.Name `xml:"get-bgp-neighbor-information"`
@@ -81,6 +101,11 @@ type GetBGPNeighborInformation struct {
 
 func (op GetBGPNeighborInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetBGPNeighborInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetBGPGroupInformation requests "show bgp group".
@@ -98,6 +123,11 @@ func (op GetBGPGroupInformation) Call(ctx context.Context, caller netconf.Caller
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetBGPGroupInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetOSPFOverviewInformation requests "show ospf overview".
 type GetOSPFOverviewInformation struct {
 	XMLName       xml.Name      `xml:"get-ospf-overview-information"`
@@ -111,6 +141,11 @@ type GetOSPFOverviewInformation struct {
 
 func (op GetOSPFOverviewInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetOSPFOverviewInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetOSPFNeighborInformation requests "show ospf neighbor".
@@ -132,6 +167,11 @@ func (op GetOSPFNeighborInformation) Call(ctx context.Context, caller netconf.Ca
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetOSPFNeighborInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetOSPFInterfaceInformation requests "show ospf interface".
 type GetOSPFInterfaceInformation struct {
 	XMLName       xml.Name      `xml:"get-ospf-interface-information"`
@@ -148,6 +188,11 @@ type GetOSPFInterfaceInformation struct {
 
 func (op GetOSPFInterfaceInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetOSPFInterfaceInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetISISAdjacencyInformation requests "show isis adjacency".
@@ -167,6 +212,11 @@ func (op GetISISAdjacencyInformation) Call(ctx context.Context, caller netconf.C
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetISISAdjacencyInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetISISInterfaceInformation requests "show isis interface".
 type GetISISInterfaceInformation struct {
 	XMLName       xml.Name      `xml:"get-isis-interface-information"`
@@ -182,4 +232,9 @@ type GetISISInterfaceInformation struct {
 
 func (op GetISISInterfaceInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetISISInterfaceInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }

@@ -29,6 +29,11 @@ func (op GetConfiguration) Call(ctx context.Context, caller netconf.Caller) ([]b
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetConfiguration) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // OpenConfiguration selects one private or ephemeral database. Use the same
 // session for all subsequent operations, including [CloseConfiguration].
 type OpenConfiguration struct {

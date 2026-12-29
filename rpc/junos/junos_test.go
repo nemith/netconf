@@ -61,6 +61,7 @@ func session(t *testing.T, body string) (*netconf.Session, *testutil.Transport) 
 
 func TestRead(t *testing.T) {
 	type operation interface {
+		Decode(context.Context, netconf.Caller, any) error
 		Call(context.Context, netconf.Caller) ([]byte, error)
 	}
 	const body = `<information xmlns="http://xml.juniper.net/junos/24.4R2/junos">a &amp; b</information><output>second</output>`
@@ -114,6 +115,11 @@ func TestRead(t *testing.T) {
 			data, err := tc.op.Call(t.Context(), s)
 			be.NilErr(t, err)
 			be.Equal(t, body, string(data))
+			var reply struct {
+				Output string `xml:"output"`
+			}
+			be.NilErr(t, tc.op.Decode(t.Context(), s, &reply))
+			be.Equal(t, "second", reply.Output)
 			requests := tr.Outputs()
 			var rpc struct {
 				Op xml.Name `xml:",any"`

@@ -43,6 +43,7 @@ func (rpc Get) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(&req)
 }
 
+// Deprecated: Use [DataReply] with Data set to a *netconf.RawXML or a typed destination.
 type GetReply struct {
 	netconf.RPCReply
 	Data struct {

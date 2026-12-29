@@ -104,6 +104,7 @@ func (rpc GetConfig) Call(ctx context.Context, session netconf.Caller) ([]byte, 
 	return reply.Config, nil
 }
 
+// Deprecated: Use [DataReply] with Data set to a *netconf.RawXML or a typed destination.
 type GetConfigReply struct {
 	Config []byte
 }

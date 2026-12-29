@@ -107,9 +107,9 @@ func TestWithCapability(t *testing.T) {
 	defer func() { _ = tt.Close() }()
 
 	// Verify custom capabilities were set
-	be.True(t, session.ClientCaps().Has("urn:custom:cap:1.0"))
-	be.True(t, session.ClientCaps().Has("urn:custom:cap:2.0"))
-	be.False(t, session.ClientCaps().Has(CapNetConf10))
+	be.True(t, session.ClientCapabilities().Has("urn:custom:cap:1.0"))
+	be.True(t, session.ClientCapabilities().Has("urn:custom:cap:2.0"))
+	be.False(t, session.ClientCapabilities().Has(CapNetConf10))
 }
 
 func TestWithLogger(t *testing.T) {
@@ -171,7 +171,7 @@ func TestMultipleOptions(t *testing.T) {
 	be.NilErr(t, err)
 	defer func() { _ = tt.Close() }()
 
-	be.True(t, session.ClientCaps().Has("urn:custom:cap:1.0"))
+	be.True(t, session.ClientCapabilities().Has("urn:custom:cap:1.0"))
 	be.Equal(t, logger, session.logger)
 	be.Nonzero(t, session.notifHandler)
 }
@@ -200,7 +200,7 @@ func TestNewSessionSuccess(t *testing.T) {
 
 	be.Equal(t, uint64(42), session.sessionID)
 	be.Nonzero(t, session.serverCaps)
-	be.True(t, session.ServerCaps().Has(CapNetConf10))
+	be.True(t, session.ServerCapabilities().Has(CapNetConf10))
 }
 
 func TestNewSessionHandshakeFailure(t *testing.T) {
@@ -2401,7 +2401,7 @@ func TestClientCaps(t *testing.T) {
 	be.NilErr(t, err)
 	defer func() { _ = tt.Close() }()
 
-	caps := session.ClientCaps()
+	caps := session.ClientCapabilities()
 	be.Nonzero(t, caps)
 	be.True(t, caps.Has(CapNetConf10))
 }
@@ -2413,7 +2413,7 @@ func TestServerCaps(t *testing.T) {
 	be.NilErr(t, err)
 	defer func() { _ = tt.Close() }()
 
-	caps := session.ServerCaps()
+	caps := session.ServerCapabilities()
 	be.Nonzero(t, caps)
 	be.True(t, caps.Has(CapNetConf10))
 	be.True(t, caps.Has(CapNetConf11))

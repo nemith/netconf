@@ -15,7 +15,7 @@ func TestROJunosOperational(t *testing.T) {
 	requireFlavor(t, "junos")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
-		be.True(t, s.ServerCaps().Has(junos.Capability))
+		be.True(t, s.ServerCapabilities().Has(junos.Capability))
 
 		chassis, err := (junos.GetChassisInventory{}).Call(rpcContext(t), s)
 		be.NilErr(t, err)

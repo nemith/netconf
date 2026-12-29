@@ -51,6 +51,18 @@ if err != nil {
 fmt.Printf("%s\n", schema)
 ```
 
+## Capability parameters
+
+Use `s.ServerCapabilities().Has(uri)` for an exact match. For a capability with
+parameters, pass the base URI to `Lookup`. A leading `:` expands to the
+standard NETCONF capability prefix.
+
+```go
+if params, ok := s.ServerCapabilities().Lookup(":with-defaults:1.0"); ok {
+    fmt.Println(params.Get("basic-mode"))
+}
+```
+
 ## Custom operations with Call
 
 Use `Session.Call` for vendor-specific RPCs or your own request and reply types

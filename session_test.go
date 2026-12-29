@@ -2973,3 +2973,58 @@ func TestDoAfterClose(t *testing.T) {
 	be.Zero(t, msg)
 	be.Equal(t, ErrClosed, err)
 }
+
+func BenchmarkBuiltinReplies(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		body string
+		dst  any
+	}{{"ok", "<ok/>", &OKReply{}}, {"envelope", "<ok/>", &RPCReply{}}, {"raw", "<data>" + strings.Repeat("x", 128*1024) + "</data>", new(RawXML)}} {
+		b.Run(tc.name, func(b *testing.B) {
+			payload := []byte(testutil.Reply("1", tc.body))
+			s := benchmarkSession(b, payload, true)
+			b.ReportAllocs()
+			for b.Loop() {
+				s.seq.Store(0)
+				if err := s.Call(b.Context(), "<get/>", tc.dst); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func TestBuiltinReplyDestinations(t *testing.T) {
+	const warning = "<rpc-error><error-severity>warning</error-severity></rpc-error>"
+	const failure = "<rpc-error><error-severity>error</error-severity></rpc-error>"
+	body := "<ok/>" + warning
+	tr := testutil.NewTransport(func(req string) []string {
+		if strings.Contains(req, "<hello") {
+			return []string{helloGood}
+		}
+		return []string{testutil.Reply(testutil.ExtractMessageID(req), body)}
+	})
+	s, err := NewSession(tr, WithLogger(nil))
+	be.NilErr(t, err)
+	defer func() { _ = tr.Close() }()
+	var ok OKReply
+	var envelope RPCReply
+	var raw RawXML
+	for _, dst := range []any{&ok, &envelope, &raw} {
+		be.NilErr(t, s.Call(t.Context(), "<get/>", dst))
+	}
+	be.True(t, bool(ok.OK))
+	be.Equal(t, 1, len(ok.RPCErrors))
+	be.Equal(t, 1, len(envelope.RPCErrors))
+	be.Equal(t, body, string(raw))
+	id := envelope.MessageID
+	body = "<data/>" + failure
+	for _, dst := range []any{&ok, &envelope, &raw} {
+		err = s.Call(t.Context(), "<get/>", dst)
+		_, isRPC := errors.AsType[RPCErrors](err)
+		be.True(t, isRPC)
+	}
+	be.True(t, bool(ok.OK))
+	be.Equal(t, id, envelope.MessageID)
+	be.Equal(t, "<ok/>"+warning, string(raw))
+}

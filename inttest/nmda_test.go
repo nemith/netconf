@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/carlmjohnson/be"
+	"nemith.io/netconf"
 	"nemith.io/netconf/rpc"
 	"nemith.io/netconf/rpc/nmda"
 )
@@ -17,7 +18,7 @@ func TestROGetData(t *testing.T) {
 		s := setupSSH(t, capability)
 		op := nmda.GetData{
 			Datastore:    nmda.Operational,
-			Filter:       rpc.SubtreeFilter(`<yang-library xmlns="urn:ietf:params:xml:ns:yang:ietf-yang-library"><content-id/></yang-library>`),
+			Filter:       rpc.SubtreeFilter(netconf.RawXML(`<yang-library xmlns="urn:ietf:params:xml:ns:yang:ietf-yang-library"><content-id/></yang-library>`)),
 			ConfigFilter: new(false),
 			WithOrigin:   true,
 		}
@@ -33,7 +34,7 @@ func TestRWEditData(t *testing.T) {
 	requireFlavor(t, "netopeer2")
 	forEachVersion(t, func(t *testing.T, capability string) {
 		f := setupCandidate(t, capability)
-		op := nmda.EditData{Datastore: nmda.Candidate, DefaultOperation: rpc.MergeConfig, Config: f.xml(t, f.after)}
+		op := nmda.EditData{Datastore: nmda.Candidate, DefaultOperation: rpc.MergeConfig, Config: netconf.RawXML(f.xml(t, f.after))}
 		be.NilErr(t, op.Call(rpcContext(t), f.session))
 		defer func() { be.NilErr(t, rpc.DiscardChanges{}.Call(rpcContext(t), f.session)) }()
 

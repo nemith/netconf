@@ -217,3 +217,15 @@ err := (rpc.Validate{Source: src}).Call(ctx, s)
 
 When migrating a custom source, remove any existing `<source>` and
 `<config>` wrappers before passing the content to `rpc.Config`.
+
+### Migrating raw XML inputs
+
+For `rpc.EditConfig`, `nmda.EditData`, `rpc.Config` and `rpc.SubtreeFilter`,
+wrap trusted XML strings or byte slices in `netconf.RawXML`. Bare strings
+and byte slices now return an encoding error. Use a struct for values
+that need XML escaping.
+
+```go
+filter := rpc.SubtreeFilter(netconf.RawXML(`<system xmlns="urn:example"/>`))
+edit := rpc.EditConfig{Target: rpc.Candidate, Config: netconf.RawXML(payload)}
+```

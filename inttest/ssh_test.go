@@ -284,7 +284,7 @@ func getConfig(source rpc.Datastore) rpc.GetConfig {
 	op := rpc.GetConfig{Source: source}
 	if os.Getenv("NETCONF_DUT_FLAVOR") == "nxos" {
 		// NX-OS requires a namespaced subtree on configuration reads.
-		op.Filter = rpc.SubtreeFilter(`<System xmlns="` + nxosNamespace + `"><name/></System>`)
+		op.Filter = rpc.SubtreeFilter(netconf.RawXML(`<System xmlns="` + nxosNamespace + `"><name/></System>`))
 	}
 	return op
 }
@@ -365,7 +365,7 @@ func TestROGetEmptySubtree(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
 		// RFC 6241 section 6.4.2: an empty subtree filter selects nothing.
-		filter := rpc.SubtreeFilter("")
+		filter := rpc.SubtreeFilter(netconf.RawXML(""))
 		get := rpc.Get{Filter: filter}.Call
 		switch os.Getenv("NETCONF_DUT_FLAVOR") {
 		case "junos", "clixon":
@@ -524,14 +524,14 @@ func TestRWCreateSubscription(t *testing.T) {
 			return
 		case "nxos":
 			// NX-OS requires a filter. Subscribe to Ethernet1/1 state changes.
-			op.Filter = rpc.SubtreeFilter(`<System xmlns="` + nxosNamespace + `">
+			op.Filter = rpc.SubtreeFilter(netconf.RawXML(`<System xmlns="` + nxosNamespace + `">
 				<intf-items><phys-items><PhysIf-list>
 					<id>eth1/1</id><phys-items><operSt/></phys-items>
 				</PhysIf-list></phys-items></intf-items>
-			</System>`)
+			</System>`))
 		case "netopeer2":
 			// Avoid a second notification during session cleanup.
-			op.Filter = rpc.SubtreeFilter(`<netconf-session-start xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-notifications"/>`)
+			op.Filter = rpc.SubtreeFilter(netconf.RawXML(`<netconf-session-start xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-notifications"/>`))
 		}
 		be.NilErr(t, op.Call(rpcContext(t), s))
 		if flavor != "netopeer2" {
@@ -586,7 +586,7 @@ func TestRWKillSession(t *testing.T) {
 		// cEOS leaves the SSH channel idle until the next request. Verify that
 		// the target no longer serves RPCs and still require session shutdown.
 		if os.Getenv("NETCONF_DUT_FLAVOR") == "eos" {
-			_, err := (rpc.Get{Filter: rpc.SubtreeFilter("")}).Call(ctx, target)
+			_, err := (rpc.Get{Filter: rpc.SubtreeFilter(netconf.RawXML(""))}).Call(ctx, target)
 			if !errors.Is(err, netconf.ErrClosed) {
 				t.Fatalf("expected session %d to be closed after kill-session, got %v", id, err)
 			}
@@ -688,7 +688,7 @@ func (f *configFixture) xml(t *testing.T, value *string) string {
 // A missing leaf and an explicitly configured empty string need different cleanup.
 func (f *configFixture) read(t *testing.T, source rpc.Datastore) *string {
 	t.Helper()
-	filter := rpc.SubtreeFilter(f.xml(t, new("")))
+	filter := rpc.SubtreeFilter(netconf.RawXML(f.xml(t, new(""))))
 	data, err := (rpc.GetConfig{Source: source, Filter: filter}).Call(rpcContext(t), f.session)
 	be.NilErr(t, err)
 	d := xml.NewDecoder(bytes.NewReader(data))
@@ -708,7 +708,7 @@ func (f *configFixture) read(t *testing.T, source rpc.Datastore) *string {
 
 func (f *configFixture) edit(t *testing.T, value *string) {
 	t.Helper()
-	op := rpc.EditConfig{Target: rpc.Candidate, Config: f.xml(t, value)}
+	op := rpc.EditConfig{Target: rpc.Candidate, Config: netconf.RawXML(f.xml(t, value))}
 	be.NilErr(t, op.Call(rpcContext(t), f.session))
 }
 

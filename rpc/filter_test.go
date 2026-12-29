@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/carlmjohnson/be"
+	"nemith.io/netconf"
 )
 
 // Helper struct for testing struct marshaling
@@ -20,14 +21,9 @@ func TestSubtreeFilter_MarshalXML(t *testing.T) {
 		expected string
 	}{
 		{
-			name:     "string",
-			input:    SubtreeFilter(`<users/>`),
+			name:     "rawXML",
+			input:    SubtreeFilter(netconf.RawXML(`<users/>`)),
 			expected: `<root><filter type="subtree"><users/></filter></root>`,
-		},
-		{
-			name:     "bytes",
-			input:    SubtreeFilter([]byte(`<system/>`)),
-			expected: `<root><filter type="subtree"><system/></filter></root>`,
 		},
 		{
 			name:     "struct",

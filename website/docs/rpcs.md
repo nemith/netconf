@@ -36,6 +36,21 @@ Typed operations accept `netconf.Caller`, implemented by `*netconf.Session`,
 `*pool.Session`, and `*pool.Pool`. Use an acquired session for operations that
 depend on session state, such as a lock followed by an edit and unlock.
 
+## Retrieve a schema
+
+Use [RFC 6022](https://www.rfc-editor.org/rfc/rfc6022.html#section-3.1)
+`get-schema` for modules that advertise a `NETCONF` location under
+`/netconf-state/schemas`. Set `Version` to disambiguate revisions. The
+default format is YANG. Use `Format: "yin"` for YIN XML.
+
+```go
+schema, err := (rpc.GetSchema{Identifier: "ietf-interfaces"}).Call(ctx, s)
+if err != nil {
+    return err
+}
+fmt.Printf("%s\n", schema)
+```
+
 ## Custom operations with Call
 
 Use `Session.Call` for vendor-specific RPCs or your own request and reply types

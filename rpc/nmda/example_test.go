@@ -15,10 +15,8 @@ func ExampleGetData() {
 	var s *netconf.Session // An established session with XPath and origin support.
 
 	op := nmda.GetData{
-		Datastore: nmda.Operational,
-		Filter: nmda.XPathFilter("/if:interfaces/if:interface", map[string]string{
-			"if": "urn:ietf:params:xml:ns:yang:ietf-interfaces",
-		}),
+		Datastore:    nmda.Operational,
+		Filter:       rpc.XPathFilter("/if:interfaces/if:interface", map[string]string{"if": "urn:ietf:params:xml:ns:yang:ietf-interfaces"}),
 		ConfigFilter: new(true),
 		WithOrigin:   true,
 	}

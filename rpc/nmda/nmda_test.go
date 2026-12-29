@@ -40,14 +40,14 @@ func checkXML(t *testing.T, op any, want string) {
 func TestGetDataXML(t *testing.T) {
 	checkXML(t, GetData{
 		Datastore: Running,
-		Filter:    XPathFilter(`/users/user[@xml:lang="en"]`, map[string]string{"xml": "http://www.w3.org/XML/1998/namespace"}),
+		Filter:    rpc.XPathFilter(`/users/user[@xml:lang="en"]`, map[string]string{"xml": "http://www.w3.org/XML/1998/namespace"}),
 	}, get+running+`<xpath-filter xmlns:xml="http://www.w3.org/XML/1998/namespace">/users/user[@xml:lang=&#34;en&#34;]</xpath-filter></get-data>`)
 	checkXML(t, GetData{Datastore: Intended}, get+ds+"intended</datastore></get-data>")
-	checkXML(t, GetData{Datastore: Running, Filter: SubtreeFilter(users)},
+	checkXML(t, GetData{Datastore: Running, Filter: rpc.SubtreeFilter(users)},
 		get+running+"<subtree-filter>"+users+"</subtree-filter></get-data>")
 	checkXML(t, GetData{
 		Datastore:    Operational,
-		Filter:       XPathFilter("/u:users/u:user[s:id < 10]", map[string]string{"u": "urn:users", "s": "urn:system"}),
+		Filter:       rpc.XPathFilter("/u:users/u:user[s:id < 10]", map[string]string{"u": "urn:users", "s": "urn:system"}),
 		ConfigFilter: new(false),
 		MaxDepth:     1,
 	}, get+operational+`<xpath-filter xmlns:s="urn:system" xmlns:u="urn:users">/u:users/u:user[s:id &lt; 10]</xpath-filter>`+
@@ -82,7 +82,7 @@ func TestEditDataXML(t *testing.T) {
 	}{"a & b"}
 	checkXML(t, EditData{Datastore: Startup, Config: config},
 		edit+ds+"startup</datastore><config><user><name>a &amp; b</name></user></config></edit-data>")
-	checkXML(t, GetData{Datastore: Running, Filter: SubtreeFilter(config)},
+	checkXML(t, GetData{Datastore: Running, Filter: rpc.SubtreeFilter(config)},
 		get+running+"<subtree-filter><user><name>a &amp; b</name></user></subtree-filter></get-data>")
 }
 
@@ -95,16 +95,16 @@ func TestInvalidOperations(t *testing.T) {
 		GetData{Datastore: Intended, OriginFilter: []Origin{OriginSystem}},
 		GetData{Datastore: Operational, OriginFilter: []Origin{OriginSystem}, NegatedOriginFilter: []Origin{OriginUnknown}},
 		GetData{Datastore: Operational, OriginFilter: []Origin{""}},
-		GetData{Datastore: Running, Filter: SubtreeFilter(nil)},
-		GetData{Datastore: Running, Filter: SubtreeFilter((*struct{})(nil))},
-		GetData{Datastore: Running, Filter: SubtreeFilter([]string{"a", "b"})},
-		GetData{Datastore: Running, Filter: XPathFilter("", nil)},
-		GetData{Datastore: Running, Filter: XPathFilter("/u:users", map[string]string{"bad prefix": "uri"})},
-		GetData{Datastore: Running, Filter: XPathFilter("/u:users", map[string]string{"xmlns": "uri"})},
-		GetData{Datastore: Running, Filter: XPathFilter("/users", map[string]string{"xml": "urn:wrong"})},
-		GetData{Datastore: Running, Filter: XPathFilter("/users", map[string]string{"XML": "http://www.w3.org/XML/1998/namespace"})},
-		GetData{Datastore: Running, Filter: XPathFilter("/users", map[string]string{"u": "http://www.w3.org/XML/1998/namespace"})},
-		GetData{Datastore: Running, Filter: XPathFilter("/users", map[string]string{"u": "http://www.w3.org/2000/xmlns/"})},
+		GetData{Datastore: Running, Filter: rpc.SubtreeFilter(nil)},
+		GetData{Datastore: Running, Filter: rpc.SubtreeFilter((*struct{})(nil))},
+		GetData{Datastore: Running, Filter: rpc.SubtreeFilter([]string{"a", "b"})},
+		GetData{Datastore: Running, Filter: rpc.XPathFilter("", nil)},
+		GetData{Datastore: Running, Filter: rpc.XPathFilter("/u:users", map[string]string{"bad prefix": "uri"})},
+		GetData{Datastore: Running, Filter: rpc.XPathFilter("/u:users", map[string]string{"xmlns": "uri"})},
+		GetData{Datastore: Running, Filter: rpc.XPathFilter("/users", map[string]string{"xml": "urn:wrong"})},
+		GetData{Datastore: Running, Filter: rpc.XPathFilter("/users", map[string]string{"XML": "http://www.w3.org/XML/1998/namespace"})},
+		GetData{Datastore: Running, Filter: rpc.XPathFilter("/users", map[string]string{"u": "http://www.w3.org/XML/1998/namespace"})},
+		GetData{Datastore: Running, Filter: rpc.XPathFilter("/users", map[string]string{"u": "http://www.w3.org/2000/xmlns/"})},
 		EditData{Config: users},
 		EditData{Datastore: Operational, Config: users},
 		EditData{Datastore: Intended, Config: users},

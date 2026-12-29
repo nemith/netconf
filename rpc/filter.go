@@ -2,71 +2,86 @@ package rpc
 
 import (
 	"encoding/xml"
+	"fmt"
 	"maps"
+	"regexp"
 	"slices"
+	"strings"
+
+	"nemith.io/netconf/rpc/internal/data"
 )
 
+const nmdaNamespace = "urn:ietf:params:xml:ns:yang:ietf-netconf-nmda"
+
+// Filter selects a subtree or XPath expression for base NETCONF and NMDA operations.
 type Filter interface {
 	xml.Marshaler
 	filter()
 }
 
-type subtreeFilter struct {
-	f any
-}
+type subtreeFilter struct{ value any }
 
-func (f subtreeFilter) filter() {}
+func (subtreeFilter) filter() {}
+
+// SubtreeFilter selects a subtree. Strings and byte slices contain trusted
+// XML. For structs, the fields describe the children of the filter element.
+func SubtreeFilter(value any) Filter { return subtreeFilter{value} }
 
 func (f subtreeFilter) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
-	start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: "type"}, Value: "subtree"})
-
-	switch v := f.f.(type) {
-	case string:
-		inner := struct {
-			Data string `xml:",innerxml"`
-		}{Data: v}
-		return e.EncodeElement(&inner, start)
-	case []byte:
-		inner := struct {
-			Data []byte `xml:",innerxml"`
-		}{Data: v}
-		return e.EncodeElement(&inner, start)
-	default:
-		return e.EncodeElement(f.f, start)
-
+	if start.Name.Space == nmdaNamespace {
+		start.Name = xml.Name{Local: "subtree-filter"}
+	} else {
+		start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: "type"}, Value: "subtree"})
 	}
-}
-
-// SubtreeFilter creates a filter matching the provided XML structure(s).
-// Multiple arguments are merged into a single filter element as siblings.
-func SubtreeFilter(filter any) Filter {
-	return subtreeFilter{f: filter}
+	return data.Encode(e, start, f.value)
 }
 
 type xpathFilter struct {
-	Select     string
-	Namespaces map[string]string
+	path       string
+	namespaces map[string]string
 }
 
-func (f xpathFilter) filter() {}
+func (xpathFilter) filter() {}
+
+// XPathFilter selects nodes with an XPath expression. namespaces maps the
+// prefixes used in the expression to namespace URIs.
+func XPathFilter(path string, namespaces map[string]string) Filter {
+	return xpathFilter{path, namespaces}
+}
+
+// Prefixes become part of attribute names, which encoding/xml writes verbatim.
+var prefixName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_.-]*$`)
+
+func validBinding(prefix, uri string) bool {
+	// Namespaces in XML allows an explicit declaration of the predefined
+	// xml binding. Neither reserved namespace can have another prefix.
+	switch uri {
+	case "http://www.w3.org/XML/1998/namespace":
+		return prefix == "xml"
+	case "", "http://www.w3.org/2000/xmlns/":
+		return false
+	default:
+		return prefixName.MatchString(prefix) && !strings.HasPrefix(strings.ToLower(prefix), "xml")
+	}
+}
 
 func (f xpathFilter) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
-	start.Attr = append(start.Attr,
-		xml.Attr{Name: xml.Name{Local: "type"}, Value: "xpath"},
-		xml.Attr{Name: xml.Name{Local: "select"}, Value: f.Select},
-	)
-
-	for _, prefix := range slices.Sorted(maps.Keys(f.Namespaces)) {
-		uri := f.Namespaces[prefix]
-		attrName := "xmlns:" + prefix
-		start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: attrName}, Value: uri})
+	if strings.TrimSpace(f.path) == "" {
+		return fmt.Errorf("empty XPath filter")
 	}
-
-	return e.EncodeElement(struct{}{}, start)
-}
-
-// XPathFilter creates a filter using XPath 1.0 expression.
-// namespaces map prefixes used in the path to their URIs.
-func XPathFilter(path string, namespaces map[string]string) Filter {
-	return xpathFilter{Select: path, Namespaces: namespaces}
+	var text string
+	if start.Name.Space == nmdaNamespace {
+		start.Name = xml.Name{Local: "xpath-filter"}
+		text = f.path
+	} else {
+		start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: "type"}, Value: "xpath"}, xml.Attr{Name: xml.Name{Local: "select"}, Value: f.path})
+	}
+	for _, prefix := range slices.Sorted(maps.Keys(f.namespaces)) {
+		uri := f.namespaces[prefix]
+		if !validBinding(prefix, uri) {
+			return fmt.Errorf("invalid namespace binding for prefix %q", prefix)
+		}
+		start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: "xmlns:" + prefix}, Value: uri})
+	}
+	return e.EncodeElement(text, start)
 }

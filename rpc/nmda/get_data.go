@@ -12,7 +12,7 @@ import (
 // GetData retrieves a filtered view of one datastore (RFC 8526 section 3.1.1).
 type GetData struct {
 	Datastore Datastore
-	Filter    Filter
+	Filter    rpc.Filter
 
 	// ConfigFilter selects configuration (true), state (false), or both (nil).
 	ConfigFilter *bool
@@ -45,7 +45,7 @@ func (op GetData) MarshalXML(e *xml.Encoder, _ xml.StartElement) error {
 	return e.Encode(struct {
 		XMLName             xml.Name             `xml:"urn:ietf:params:xml:ns:yang:ietf-netconf-nmda get-data"`
 		Datastore           Datastore            `xml:"datastore"`
-		Filter              Filter               `xml:",omitempty"`
+		Filter              rpc.Filter           `xml:"urn:ietf:params:xml:ns:yang:ietf-netconf-nmda filter,omitempty"`
 		ConfigFilter        *bool                `xml:"config-filter,omitempty"`
 		OriginFilter        []Origin             `xml:"origin-filter"`
 		NegatedOriginFilter []Origin             `xml:"negated-origin-filter"`

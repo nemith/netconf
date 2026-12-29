@@ -62,25 +62,27 @@ func (r *RPC) Clone() *RPC {
 	}
 }
 
-// ExtantBool represents an empty XML element whose presence means true.
-type ExtantBool bool
+// Empty represents the YANG empty type (RFC 7950, Section 9.11).
+// A true value emits an empty XML element. A false value omits it.
+// Decoding a present element sets the value to true.
+type Empty bool
 
-func (b ExtantBool) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+func (b Empty) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	if !b {
 		return nil
 	}
 	return e.EncodeElement(struct{}{}, start)
 }
 
-func (b *ExtantBool) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+func (b *Empty) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	*b = true
 	return d.Skip()
 }
 
-// OkReply is the response to an RPC that signals success with <ok/>.
-type OkReply struct {
+// OKReply is the response to an RPC that signals success with <ok/>.
+type OKReply struct {
 	RPCReply
-	OK ExtantBool `xml:"ok"`
+	OK Empty `xml:"ok"`
 }
 
 // RPCReply maps the xml value of <rpc-reply> in RFC6241.
@@ -377,3 +379,13 @@ func (x RawXML) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	}
 	return e.EncodeElement(&inner, start)
 }
+
+// Deprecated: Use [Empty] instead.
+//
+//go:fix inline
+type ExtantBool = Empty
+
+// Deprecated: Use [OKReply] instead.
+//
+//go:fix inline
+type OkReply = OKReply

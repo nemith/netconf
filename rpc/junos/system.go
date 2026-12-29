@@ -9,11 +9,11 @@ import (
 
 // GetSoftwareInformation requests "show version".
 type GetSoftwareInformation struct {
-	XMLName      xml.Name           `xml:"get-software-information"`
-	Format       Format             `xml:"format,attr,omitempty"`
-	Brief        netconf.ExtantBool `xml:"brief,omitempty"`
-	Detail       netconf.ExtantBool `xml:"detail,omitempty"`
-	NoForwarding netconf.ExtantBool `xml:"no-forwarding,omitempty"`
+	XMLName      xml.Name      `xml:"get-software-information"`
+	Format       Format        `xml:"format,attr,omitempty"`
+	Brief        netconf.Empty `xml:"brief,omitempty"`
+	Detail       netconf.Empty `xml:"detail,omitempty"`
+	NoForwarding netconf.Empty `xml:"no-forwarding,omitempty"`
 }
 
 func (op GetSoftwareInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -52,9 +52,9 @@ func (op GetSystemAlarmInformation) Call(ctx context.Context, caller netconf.Cal
 
 // GetSystemStorage requests "show system storage".
 type GetSystemStorage struct {
-	XMLName xml.Name           `xml:"get-system-storage"`
-	Format  Format             `xml:"format,attr,omitempty"`
-	Detail  netconf.ExtantBool `xml:"detail,omitempty"`
+	XMLName xml.Name      `xml:"get-system-storage"`
+	Format  Format        `xml:"format,attr,omitempty"`
+	Detail  netconf.Empty `xml:"detail,omitempty"`
 }
 
 func (op GetSystemStorage) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -73,9 +73,9 @@ func (op GetSystemMemoryInformation) Call(ctx context.Context, caller netconf.Ca
 
 // GetSystemUsersInformation requests "show system users".
 type GetSystemUsersInformation struct {
-	XMLName   xml.Name           `xml:"get-system-users-information"`
-	Format    Format             `xml:"format,attr,omitempty"`
-	NoResolve netconf.ExtantBool `xml:"no-resolve,omitempty"`
+	XMLName   xml.Name      `xml:"get-system-users-information"`
+	Format    Format        `xml:"format,attr,omitempty"`
+	NoResolve netconf.Empty `xml:"no-resolve,omitempty"`
 }
 
 func (op GetSystemUsersInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -84,10 +84,10 @@ func (op GetSystemUsersInformation) Call(ctx context.Context, caller netconf.Cal
 
 // GetSystemProcessInformation requests "show system processes".
 type GetSystemProcessInformation struct {
-	XMLName xml.Name           `xml:"get-system-process-information"`
-	Format  Format             `xml:"format,attr,omitempty"`
-	Detail  netconf.ExtantBool `xml:"detail,omitempty"`
-	Wide    netconf.ExtantBool `xml:"wide,omitempty"`
+	XMLName xml.Name      `xml:"get-system-process-information"`
+	Format  Format        `xml:"format,attr,omitempty"`
+	Detail  netconf.Empty `xml:"detail,omitempty"`
+	Wide    netconf.Empty `xml:"wide,omitempty"`
 }
 
 func (op GetSystemProcessInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -96,9 +96,9 @@ func (op GetSystemProcessInformation) Call(ctx context.Context, caller netconf.C
 
 // GetCommitInformation requests "show system commit".
 type GetCommitInformation struct {
-	XMLName                      xml.Name           `xml:"get-commit-information"`
-	Format                       Format             `xml:"format,attr,omitempty"`
-	IncludeConfigurationRevision netconf.ExtantBool `xml:"include-configuration-revision,omitempty"`
+	XMLName                      xml.Name      `xml:"get-commit-information"`
+	Format                       Format        `xml:"format,attr,omitempty"`
+	IncludeConfigurationRevision netconf.Empty `xml:"include-configuration-revision,omitempty"`
 }
 
 func (op GetCommitInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -119,9 +119,9 @@ func (op GetRollbackInformation) Call(ctx context.Context, caller netconf.Caller
 
 // GetNTPAssociationsInformation requests "show ntp associations".
 type GetNTPAssociationsInformation struct {
-	XMLName   xml.Name           `xml:"get-ntp-associations-information"`
-	Format    Format             `xml:"format,attr,omitempty"`
-	NoResolve netconf.ExtantBool `xml:"no-resolve,omitempty"`
+	XMLName   xml.Name      `xml:"get-ntp-associations-information"`
+	Format    Format        `xml:"format,attr,omitempty"`
+	NoResolve netconf.Empty `xml:"no-resolve,omitempty"`
 }
 
 func (op GetNTPAssociationsInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -130,9 +130,9 @@ func (op GetNTPAssociationsInformation) Call(ctx context.Context, caller netconf
 
 // GetNTPStatusInformation requests "show ntp status".
 type GetNTPStatusInformation struct {
-	XMLName   xml.Name           `xml:"get-ntp-status-information"`
-	Format    Format             `xml:"format,attr,omitempty"`
-	NoResolve netconf.ExtantBool `xml:"no-resolve,omitempty"`
+	XMLName   xml.Name      `xml:"get-ntp-status-information"`
+	Format    Format        `xml:"format,attr,omitempty"`
+	NoResolve netconf.Empty `xml:"no-resolve,omitempty"`
 }
 
 func (op GetNTPStatusInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {

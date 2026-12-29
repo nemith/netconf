@@ -405,7 +405,7 @@ func TestROValidate(t *testing.T) {
 				XMLName xml.Name      `xml:"validate"`
 				Source  rpc.Datastore `xml:"source"`
 			}{Source: rpc.Candidate}
-			var reply rpc.OkReply
+			var reply netconf.OKReply
 			be.NilErr(t, s.Call(rpcContext(t), op, &reply))
 			be.True(t, bool(reply.OK))
 			return
@@ -531,7 +531,7 @@ func TestRWCreateSubscription(t *testing.T) {
 			subscribe := struct {
 				XMLName xml.Name `xml:"urn:ietf:params:xml:ns:netmod:notification create-subscription"`
 			}{}
-			var reply rpc.OkReply
+			var reply netconf.OKReply
 			be.NilErr(t, s.Call(rpcContext(t), subscribe, &reply))
 			be.True(t, bool(reply.OK))
 			return

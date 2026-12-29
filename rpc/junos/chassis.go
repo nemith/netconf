@@ -9,11 +9,11 @@ import (
 
 // GetChassisInventory requests "show chassis hardware".
 type GetChassisInventory struct {
-	XMLName   xml.Name           `xml:"get-chassis-inventory"`
-	Format    Format             `xml:"format,attr,omitempty"`
-	Detail    netconf.ExtantBool `xml:"detail,omitempty"`
-	Extensive netconf.ExtantBool `xml:"extensive,omitempty"`
-	Models    netconf.ExtantBool `xml:"models,omitempty"`
+	XMLName   xml.Name      `xml:"get-chassis-inventory"`
+	Format    Format        `xml:"format,attr,omitempty"`
+	Detail    netconf.Empty `xml:"detail,omitempty"`
+	Extensive netconf.Empty `xml:"extensive,omitempty"`
+	Models    netconf.Empty `xml:"models,omitempty"`
 }
 
 func (op GetChassisInventory) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -32,9 +32,9 @@ func (op GetAlarmInformation) Call(ctx context.Context, caller netconf.Caller) (
 
 // GetEnvironmentInformation requests "show chassis environment".
 type GetEnvironmentInformation struct {
-	XMLName   xml.Name           `xml:"get-environment-information"`
-	Format    Format             `xml:"format,attr,omitempty"`
-	Monitored netconf.ExtantBool `xml:"monitored,omitempty"`
+	XMLName   xml.Name      `xml:"get-environment-information"`
+	Format    Format        `xml:"format,attr,omitempty"`
+	Monitored netconf.Empty `xml:"monitored,omitempty"`
 }
 
 func (op GetEnvironmentInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -54,10 +54,10 @@ func (op GetRouteEngineInformation) Call(ctx context.Context, caller netconf.Cal
 
 // GetFPCInformation requests "show chassis fpc".
 type GetFPCInformation struct {
-	XMLName xml.Name           `xml:"get-fpc-information"`
-	Format  Format             `xml:"format,attr,omitempty"`
-	Detail  netconf.ExtantBool `xml:"detail,omitempty"`
-	FPCSlot *uint32            `xml:"fpc-slot,omitempty"`
+	XMLName xml.Name      `xml:"get-fpc-information"`
+	Format  Format        `xml:"format,attr,omitempty"`
+	Detail  netconf.Empty `xml:"detail,omitempty"`
+	FPCSlot *uint32       `xml:"fpc-slot,omitempty"`
 }
 
 func (op GetFPCInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {

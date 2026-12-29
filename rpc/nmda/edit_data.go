@@ -56,7 +56,7 @@ func (c editContent) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 
 // Call applies the edit and checks for an <ok/> response.
 func (op EditData) Call(ctx context.Context, caller netconf.Caller) error {
-	var reply netconf.OkReply
+	var reply netconf.OKReply
 	if err := caller.Call(ctx, op, &reply); err != nil {
 		return err
 	}

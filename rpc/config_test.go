@@ -56,7 +56,7 @@ func TestGetConfig_MarshalXML(t *testing.T) {
 			name: "subtreeFilter",
 			op: GetConfig{
 				Source: Running,
-				Filter: SubtreeFilter(`<users/>`),
+				Filter: SubtreeFilter(netconf.RawXML(`<users/>`)),
 			},
 			expected: `<get-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><source><running/></source><filter type="subtree"><users/></filter></get-config>`,
 		},
@@ -140,19 +140,10 @@ func TestEditConfig_MarshalXML(t *testing.T) {
 		expected string
 	}{
 		{
-			name: "stringConfig",
+			name: "rawXML",
 			op: EditConfig{
 				Target: Running,
-				Config: `<interface><name>eth0</name></interface>`,
-			},
-			// Expect: <config>...content...</config>
-			expected: `<edit-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><target><running/></target><config><interface><name>eth0</name></interface></config></edit-config>`,
-		},
-		{
-			name: "byteSliceConfig",
-			op: EditConfig{
-				Target: Running,
-				Config: []byte(`<interface><name>eth0</name></interface>`),
+				Config: netconf.RawXML(`<interface><name>eth0</name></interface>`),
 			},
 			// Expect: <config>...content...</config>
 			expected: `<edit-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><target><running/></target><config><interface><name>eth0</name></interface></config></edit-config>`,
@@ -183,7 +174,7 @@ func TestEditConfig_MarshalXML(t *testing.T) {
 				DefaultOperation: ReplaceConfig,
 				TestOption:       TestThenSet,
 				ErrorOption:      RollbackOnError,
-				Config:           "foo",
+				Config:           netconf.RawXML("foo"),
 			},
 			expected: `<edit-config xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><target><running/></target><default-operation>replace</default-operation><test-option>test-then-set</test-option><error-option>rollback-on-error</error-option><config>foo</config></edit-config>`,
 		},
@@ -197,7 +188,7 @@ func TestEditConfig_MarshalXML(t *testing.T) {
 }
 
 func TestEditConfig_Call(t *testing.T) {
-	checkOKCall(t, EditConfig{Target: Running, Config: `<interface><name>eth0</name></interface>`})
+	checkOKCall(t, EditConfig{Target: Running, Config: netconf.RawXML(`<interface><name>eth0</name></interface>`)})
 }
 
 func TestCopyConfig_MarshalXML(t *testing.T) {
@@ -554,5 +545,15 @@ func TestInlineSource(t *testing.T) {
 	for _, op := range []any{Validate{}, Validate{Source: Config(nil)}, CopyConfig{Source: Running}, CopyConfig{Target: Candidate}, Validate{Source: (*URL)(nil)}, Validate{Source: URL("")}} {
 		_, err := xml.Marshal(op)
 		be.Nonzero(t, err)
+	}
+}
+
+func TestRejectImplicitXML(t *testing.T) {
+	for _, v := range []any{"<x/>", []byte("<x/>")} {
+		for _, op := range []any{EditConfig{Target: Running, Config: v}, Get{Filter: SubtreeFilter(v)}, Validate{Source: Config(v)}} {
+			_, err := xml.Marshal(op)
+			be.Nonzero(t, err)
+			be.In(t, "netconf.RawXML", err.Error())
+		}
 	}
 }

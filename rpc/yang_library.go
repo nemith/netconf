@@ -17,7 +17,7 @@ func (op GetYANGLibrary) MarshalXML(e *xml.Encoder, start xml.StartElement) erro
 	if op.Legacy {
 		filter = `<modules-state xmlns="urn:ietf:params:xml:ns:yang:ietf-yang-library"/>`
 	}
-	return (Get{Filter: SubtreeFilter(filter)}).MarshalXML(e, start)
+	return (Get{Filter: SubtreeFilter(netconf.RawXML(filter))}).MarshalXML(e, start)
 }
 
 // YANGLibrary describes the modules available in each datastore (RFC 8525).

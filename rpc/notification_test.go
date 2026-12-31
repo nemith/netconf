@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/carlmjohnson/be"
+	"nemith.io/netconf"
 )
 
 func TestCreateSubscription_MarshalXML(t *testing.T) {
@@ -28,7 +29,7 @@ func TestCreateSubscription_MarshalXML(t *testing.T) {
 		{
 			name: "withFilter",
 			sub: CreateSubscription{
-				Filter: SubtreeFilter("<interfaces/>"),
+				Filter: SubtreeFilter(netconf.RawXML("<interfaces/>")),
 			},
 			wantXML: `<create-subscription xmlns="urn:ietf:params:xml:ns:netconf:notification:1.0"><filter type="subtree"><interfaces/></filter></create-subscription>`,
 		},
@@ -60,7 +61,7 @@ func TestCreateSubscription_MarshalXML(t *testing.T) {
 				start := time.Date(2024, 1, 5, 12, 0, 0, 0, time.UTC)
 				return CreateSubscription{
 					Stream:    "NETCONF",
-					Filter:    SubtreeFilter("<config/>"),
+					Filter:    SubtreeFilter(netconf.RawXML("<config/>")),
 					StartTime: &start,
 				}
 			}(),

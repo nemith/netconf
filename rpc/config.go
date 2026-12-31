@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"nemith.io/netconf"
+	"nemith.io/netconf/rpc/internal/data"
 )
 
 // Datastore represents a NETCONF configuration datastore as defined in
@@ -198,7 +199,8 @@ type EditConfig struct {
 	DefaultOperation DefaultOperation
 	TestOption       TestOption
 	ErrorOption      ErrorOption
-	Config           any
+	// Config accepts a struct, xml.Marshaler, netconf.RawXML, or URL.
+	Config any
 }
 
 func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
@@ -209,8 +211,8 @@ func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 		TestOption       TestOption       `xml:"test-option,omitempty"`
 		ErrorOption      ErrorOption      `xml:"error-option,omitempty"`
 
-		Config any    `xml:"config,omitempty"`
-		URL    string `xml:"url,omitempty"`
+		Config *data.Content `xml:"config,omitempty"`
+		URL    string        `xml:"url,omitempty"`
 	}{
 		Target:           rpc.Target,
 		DefaultOperation: rpc.DefaultOperation,
@@ -218,21 +220,14 @@ func (rpc EditConfig) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 		ErrorOption:      rpc.ErrorOption,
 	}
 
-	switch v := rpc.Config.(type) {
-	case URL:
-		req.URL = string(v)
-	case string:
-		req.Config = struct {
-			Inner string `xml:",innerxml"`
-		}{Inner: v}
-	case []byte:
-		req.Config = struct {
-			Inner []byte `xml:",innerxml"`
-		}{Inner: v}
-	default:
-		req.Config = rpc.Config
+	if u, ok := rpc.Config.(URL); ok {
+		if u == "" {
+			return fmt.Errorf("edit-config: empty URL")
+		}
+		req.URL = string(u)
+	} else {
+		req.Config = &data.Content{Value: rpc.Config}
 	}
-
 	return e.Encode(&req)
 }
 

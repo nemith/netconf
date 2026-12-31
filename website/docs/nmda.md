@@ -35,7 +35,7 @@ for shared options.
 op := nmda.GetData{
 	Datastore: nmda.Operational,
 	Filter: rpc.SubtreeFilter(
-		`<interfaces xmlns="urn:ietf:params:xml:ns:yang:ietf-interfaces"/>`,
+		netconf.RawXML(`<interfaces xmlns="urn:ietf:params:xml:ns:yang:ietf-interfaces"/>`),
 	),
 	ConfigFilter: new(true),
 	WithOrigin:   true,
@@ -88,7 +88,7 @@ candidate lock and the device supports the IETF system model.
 edit := nmda.EditData{
 	Datastore:        nmda.Candidate,
 	DefaultOperation: rpc.MergeConfig,
-	Config: `<system xmlns="urn:ietf:params:xml:ns:yang:ietf-system"><hostname>edge-01</hostname></system>`,
+	Config: netconf.RawXML(`<system xmlns="urn:ietf:params:xml:ns:yang:ietf-system"><hostname>edge-01</hostname></system>`),
 }
 if err := edit.Call(ctx, s); err != nil {
 	return err
@@ -100,7 +100,7 @@ candidate with `nmda.GetData`, then use `rpc.Commit` or `rpc.DiscardChanges`
 on the same session before releasing the lock. `Intended` and `Operational`
 are read-only. Other write targets depend on the server.
 
-`Config` accepts trusted XML strings and byte slices, a struct whose fields
+`Config` accepts trusted `netconf.RawXML`, a struct whose fields
 describe the children of `<config>`, or an `rpc.URL` on servers with URL
 support. Use struct fields for values that need XML escaping.
 

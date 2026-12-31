@@ -164,7 +164,7 @@ func TestGet_MarshalXML(t *testing.T) {
 		{
 			name: "withFilter",
 			op: Get{
-				Filter: SubtreeFilter(`<interfaces/>`),
+				Filter: SubtreeFilter(netconf.RawXML(`<interfaces/>`)),
 			},
 			expected: `<get xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><filter type="subtree"><interfaces/></filter></get>`,
 		},

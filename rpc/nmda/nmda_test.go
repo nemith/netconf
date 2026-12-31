@@ -43,7 +43,7 @@ func TestGetDataXML(t *testing.T) {
 		Filter:    rpc.XPathFilter(`/users/user[@xml:lang="en"]`, map[string]string{"xml": "http://www.w3.org/XML/1998/namespace"}),
 	}, get+running+`<xpath-filter xmlns:xml="http://www.w3.org/XML/1998/namespace">/users/user[@xml:lang=&#34;en&#34;]</xpath-filter></get-data>`)
 	checkXML(t, GetData{Datastore: Intended}, get+ds+"intended</datastore></get-data>")
-	checkXML(t, GetData{Datastore: Running, Filter: rpc.SubtreeFilter(users)},
+	checkXML(t, GetData{Datastore: Running, Filter: rpc.SubtreeFilter(netconf.RawXML(users))},
 		get+running+"<subtree-filter>"+users+"</subtree-filter></get-data>")
 	checkXML(t, GetData{
 		Datastore:    Operational,
@@ -69,10 +69,8 @@ func TestGetDataXML(t *testing.T) {
 }
 
 func TestEditDataXML(t *testing.T) {
-	for _, config := range []any{users, []byte(users), netconf.RawXML(users)} {
-		checkXML(t, EditData{Datastore: Running, Config: config, DefaultOperation: rpc.MergeConfig},
-			edit+running+"<default-operation>merge</default-operation><config>"+users+"</config></edit-data>")
-	}
+	checkXML(t, EditData{Datastore: Running, Config: netconf.RawXML(users), DefaultOperation: rpc.MergeConfig},
+		edit+running+"<default-operation>merge</default-operation><config>"+users+"</config></edit-data>")
 	checkXML(t, EditData{Datastore: Candidate, DefaultOperation: rpc.ReplaceConfig,
 		Config: rpc.URL("https://example.com/config?a=1&b=2")},
 		edit+ds+"candidate</datastore><default-operation>replace</default-operation>"+
@@ -105,13 +103,15 @@ func TestInvalidOperations(t *testing.T) {
 		GetData{Datastore: Running, Filter: rpc.XPathFilter("/users", map[string]string{"XML": "http://www.w3.org/XML/1998/namespace"})},
 		GetData{Datastore: Running, Filter: rpc.XPathFilter("/users", map[string]string{"u": "http://www.w3.org/XML/1998/namespace"})},
 		GetData{Datastore: Running, Filter: rpc.XPathFilter("/users", map[string]string{"u": "http://www.w3.org/2000/xmlns/"})},
-		EditData{Config: users},
-		EditData{Datastore: Operational, Config: users},
-		EditData{Datastore: Intended, Config: users},
+		EditData{Config: netconf.RawXML(users)},
+		EditData{Datastore: Running, Config: users},
+		GetData{Datastore: Running, Filter: rpc.SubtreeFilter([]byte(users))},
+		EditData{Datastore: Operational, Config: netconf.RawXML(users)},
+		EditData{Datastore: Intended, Config: netconf.RawXML(users)},
 		EditData{Datastore: Running},
 		EditData{Datastore: Running, Config: (*struct{})(nil)},
 		EditData{Datastore: Running, Config: rpc.URL("")},
-		EditData{Datastore: Running, Config: users, DefaultOperation: "bad"},
+		EditData{Datastore: Running, Config: netconf.RawXML(users), DefaultOperation: "bad"},
 	} {
 		if b, err := xml.Marshal(netconf.NewRPC(op)); err == nil {
 			t.Errorf("unexpectedly encoded %#v as %s", op, b)
@@ -160,7 +160,7 @@ func TestCall(t *testing.T) {
 	var rpcErrors netconf.RPCErrors
 	be.True(t, errors.As(err, &rpcErrors))
 
-	write := EditData{Datastore: Candidate, Config: users}
+	write := EditData{Datastore: Candidate, Config: netconf.RawXML(users)}
 	be.NilErr(t, write.Call(ctx, s))
 	err = write.Call(ctx, s)
 	be.Nonzero(t, err)

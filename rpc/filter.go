@@ -23,7 +23,7 @@ type subtreeFilter struct{ value any }
 
 func (subtreeFilter) filter() {}
 
-// SubtreeFilter selects a subtree. Strings and byte slices contain trusted
+// SubtreeFilter selects a subtree. Use netconf.RawXML for trusted
 // XML. For structs, the fields describe the children of the filter element.
 func SubtreeFilter(value any) Filter { return subtreeFilter{value} }
 

@@ -15,7 +15,7 @@ type EditData struct {
 	Datastore Datastore
 	// DefaultOperation defaults to merge.
 	DefaultOperation rpc.DefaultOperation
-	// Config accepts trusted XML as a string or byte slice, a struct whose
+	// Config accepts trusted XML as netconf.RawXML, a struct whose
 	// fields describe the children of <config>, or an [rpc.URL].
 	Config any
 }

@@ -1059,16 +1059,8 @@ func (s *Session) call(ctx context.Context, op, reply any, closing bool) error {
 		return err
 	}
 
-	// Check for errors as the reply arrives, so reply is only decoded, and the
-	// raw XML only kept, when needed.
 	body := &limitReader{r: msg, left: s.maxReplySize}
-	var src io.Reader = body
-	var raw chunkBuffer
-	if reply != nil {
-		src = io.TeeReader(body, &raw)
-	}
-	var rpcReply RPCReply
-	parseErr := decodeMessage(src, &rpcReply)
+	rpcReply, finish, parseErr := readReply(body, reply)
 
 	// The parser stops at the end of the root element or at a syntax error.
 	// Read the rest to find out whether the whole message arrived.
@@ -1106,13 +1098,49 @@ func (s *Session) call(ctx context.Context, op, reply any, closing bool) error {
 		return err
 	}
 
-	if reply != nil {
-		if err := decodeMessage(&raw, reply); err != nil {
+	if finish != nil {
+		if err := finish(); err != nil {
 			return fmt.Errorf("failed to decode response: %w", err)
 		}
 	}
-
 	return nil
+}
+
+// readReply stages built-in replies in a single XML pass. Only publish
+// the result after the entire message and all rpc-errors have been checked.
+// Custom decoders may have side effects, so defer them until then too.
+func readReply(body io.Reader, reply any) (RPCReply, func() error, error) {
+	switch dst := reply.(type) {
+	case nil:
+		var r RPCReply
+		err := decodeMessage(body, &r)
+		return r, nil, err
+	case *RPCReply:
+		if dst != nil {
+			var r RPCReply
+			err := decodeMessage(body, &r)
+			return r, func() error { *dst = r; return nil }, err
+		}
+	case *OKReply:
+		if dst != nil {
+			var r OKReply
+			err := decodeMessage(body, &r)
+			return r.RPCReply, func() error { *dst = r; return nil }, err
+		}
+	case *RawXML:
+		if dst != nil {
+			var r struct {
+				RPCReply
+				XML []byte `xml:",innerxml"`
+			}
+			err := decodeMessage(body, &r)
+			return r.RPCReply, func() error { *dst = r.XML; return nil }, err
+		}
+	}
+	var raw chunkBuffer
+	var r RPCReply
+	err := decodeMessage(io.TeeReader(body, &raw), &r)
+	return r, func() error { return decodeMessage(&raw, reply) }, err
 }
 
 // Close will gracefully close the sessions first by sending a `close-session`

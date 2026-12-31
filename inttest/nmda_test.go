@@ -17,7 +17,7 @@ func TestROGetData(t *testing.T) {
 		s := setupSSH(t, capability)
 		op := nmda.GetData{
 			Datastore:    nmda.Operational,
-			Filter:       nmda.SubtreeFilter(`<yang-library xmlns="urn:ietf:params:xml:ns:yang:ietf-yang-library"><content-id/></yang-library>`),
+			Filter:       rpc.SubtreeFilter(`<yang-library xmlns="urn:ietf:params:xml:ns:yang:ietf-yang-library"><content-id/></yang-library>`),
 			ConfigFilter: new(false),
 			WithOrigin:   true,
 		}
@@ -39,7 +39,7 @@ func TestRWEditData(t *testing.T) {
 
 		read := nmda.GetData{
 			Datastore:    nmda.Candidate,
-			Filter:       nmda.XPathFilter("/test:marker", map[string]string{"test": f.leaf.Space}),
+			Filter:       rpc.XPathFilter("/test:marker", map[string]string{"test": f.leaf.Space}),
 			WithDefaults: rpc.DefaultsExplicit,
 		}
 		data, err := read.Call(rpcContext(t), f.session)

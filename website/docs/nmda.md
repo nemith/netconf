@@ -34,7 +34,7 @@ for shared options.
 ```go
 op := nmda.GetData{
 	Datastore: nmda.Operational,
-	Filter: nmda.SubtreeFilter(
+	Filter: rpc.SubtreeFilter(
 		`<interfaces xmlns="urn:ietf:params:xml:ns:yang:ietf-interfaces"/>`,
 	),
 	ConfigFilter: new(true),
@@ -58,7 +58,7 @@ the operational datastore. For example, exclude default values and select
 a single interface by XPath on servers that support XPath.
 
 ```go
-op.Filter = nmda.XPathFilter(
+op.Filter = rpc.XPathFilter(
 	`/if:interfaces/if:interface[if:name="eth0"]`,
 	map[string]string{"if": "urn:ietf:params:xml:ns:yang:ietf-interfaces"},
 )

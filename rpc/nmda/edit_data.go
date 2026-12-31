@@ -7,6 +7,7 @@ import (
 
 	"nemith.io/netconf"
 	"nemith.io/netconf/rpc"
+	"nemith.io/netconf/rpc/internal/data"
 )
 
 // EditData edits a writable datastore (RFC 8526 section 3.1.2).
@@ -51,7 +52,7 @@ func (c editContent) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 		start.Name = xml.Name{Local: "url"}
 		return e.EncodeElement(string(url), start)
 	}
-	return encodeContent(e, start, c.value)
+	return data.Encode(e, start, c.value)
 }
 
 // Call applies the edit and checks for an <ok/> response.

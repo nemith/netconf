@@ -92,3 +92,10 @@ func TestXPathFilter_MarshalXML(t *testing.T) {
 		})
 	}
 }
+
+func TestInvalidFilter(t *testing.T) {
+	for _, filter := range []Filter{XPathFilter(" ", nil), XPathFilter("/x", map[string]string{"bad prefix": "uri"}), SubtreeFilter((*struct{})(nil))} {
+		_, err := xml.Marshal(Get{Filter: filter})
+		be.Nonzero(t, err)
+	}
+}

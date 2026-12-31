@@ -393,14 +393,13 @@ func (s *Session) SessionID() uint64 {
 	return s.sessionID
 }
 
-// ClientCaps will return the capabilities initialized with the session.
-func (s *Session) ClientCaps() *CapabilitySet {
+// ClientCapabilities returns the capabilities sent in the client hello.
+func (s *Session) ClientCapabilities() *CapabilitySet {
 	return &s.clientCaps
 }
 
-// ServerCaps will return the capabilities returned by the server in
-// it's hello message.
-func (s *Session) ServerCaps() *CapabilitySet {
+// ServerCapabilities returns the capabilities advertised in the server hello.
+func (s *Session) ServerCapabilities() *CapabilitySet {
 	return &s.serverCaps
 }
 
@@ -1175,3 +1174,13 @@ func (s *Session) Close(ctx context.Context) error {
 
 	return closeErr
 }
+
+// Deprecated: Use [Session.ClientCapabilities] instead.
+//
+//go:fix inline
+func (s *Session) ClientCaps() *CapabilitySet { return s.ClientCapabilities() }
+
+// Deprecated: Use [Session.ServerCapabilities] instead.
+//
+//go:fix inline
+func (s *Session) ServerCaps() *CapabilitySet { return s.ServerCapabilities() }

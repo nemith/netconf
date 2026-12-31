@@ -129,7 +129,7 @@ func waitForDUT() error {
 		session, tr, err := connect(attempt, nil, nil)
 		done()
 		if err == nil {
-			dut.caps = session.ServerCaps()
+			dut.caps = session.ServerCapabilities()
 			if session.SessionID() == 0 || dut.caps.Len() == 0 {
 				_ = tr.Close()
 				return errors.New("DUT sent an invalid NETCONF hello")
@@ -182,7 +182,7 @@ func setupSSH(t *testing.T, capability string, opts ...netconf.SessionOption) *n
 		}
 	})
 	be.Nonzero(t, session.SessionID())
-	be.True(t, session.ServerCaps().Has(capability))
+	be.True(t, session.ServerCapabilities().Has(capability))
 	return session
 }
 
@@ -200,9 +200,9 @@ func requireCapability(t *testing.T, capabilities ...string) {
 	}
 }
 
-func requireCapabilityQuery(t *testing.T, capability string) string {
+func requireCapabilityQuery(t *testing.T, capability string) url.Values {
 	t.Helper()
-	query, ok := capabilityQuery(capability)
+	query, ok := dut.caps.Lookup(capability)
 	if !ok {
 		t.Skipf("DUT does not advertise %s", capability)
 	}
@@ -212,22 +212,11 @@ func requireCapabilityQuery(t *testing.T, capability string) string {
 func requireAnyCapability(t *testing.T, capabilities ...string) {
 	t.Helper()
 	for _, capability := range capabilities {
-		if _, ok := capabilityQuery(capability); ok {
+		if _, ok := dut.caps.Lookup(capability); ok {
 			return
 		}
 	}
 	t.Skipf("DUT does not advertise any of %s", strings.Join(capabilities, ", "))
-}
-
-func capabilityQuery(capability string) (string, bool) {
-	want := netconf.ExpandCapability(capability)
-	for value := range dut.caps.All() {
-		base, query, _ := strings.Cut(value, "?")
-		if base == want {
-			return query, true
-		}
-	}
-	return "", false
 }
 
 func checkXML(t *testing.T, data []byte) {
@@ -283,7 +272,7 @@ func forEachVersion(t *testing.T, test func(*testing.T, string)) {
 func TestROHello(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, capability string) {
 		s := setupSSH(t, capability)
-		for capability := range s.ServerCaps().All() {
+		for capability := range s.ServerCapabilities().All() {
 			t.Log(capability)
 		}
 	})
@@ -426,9 +415,7 @@ func TestROXPath(t *testing.T) {
 }
 
 func TestROWithDefaults(t *testing.T) {
-	query := requireCapabilityQuery(t, ":with-defaults:1.0")
-	params, err := url.ParseQuery(query)
-	be.NilErr(t, err)
+	params := requireCapabilityQuery(t, ":with-defaults:1.0")
 	mode := params.Get("basic-mode")
 	be.Nonzero(t, mode)
 

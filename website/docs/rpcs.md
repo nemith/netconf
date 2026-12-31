@@ -36,6 +36,26 @@ Typed operations accept `netconf.Caller`, implemented by `*netconf.Session`,
 `*pool.Session`, and `*pool.Pool`. Use an acquired session for operations that
 depend on session state, such as a lock followed by an edit and unlock.
 
+## Discover YANG modules
+
+Check for `:yang-library:1.1` first. Set `Legacy` for devices that advertise
+only `:yang-library:1.0`. The library exposes implemented modules separately
+from imports. Each datastore references a schema and each schema lists the
+module sets it uses. Legacy devices return one unnamed set.
+
+```go
+_, modern := s.ServerCapabilities().Lookup(":yang-library:1.1")
+lib, err := (rpc.GetYANGLibrary{Legacy: !modern}).Call(ctx, s)
+if err != nil {
+    return err
+}
+for _, set := range lib.ModuleSets {
+    for _, m := range set.Modules {
+        fmt.Println(m.Name, m.Revision, m.Features)
+    }
+}
+```
+
 ## Retrieve a schema
 
 Use [RFC 6022](https://www.rfc-editor.org/rfc/rfc6022.html#section-3.1)

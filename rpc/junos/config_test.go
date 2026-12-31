@@ -22,7 +22,7 @@ func TestConfigurationXML(t *testing.T) {
 		`<open-configuration><ephemeral-instance>one&amp;two</ephemeral-instance></open-configuration>`)
 	checkXML(t, CloseConfiguration{}, `<close-configuration></close-configuration>`)
 	checkXML(t, LoadConfiguration{Rollback: new(uint(0))}, `<load-configuration rollback="0"></load-configuration>`)
-	checkXML(t, LoadConfiguration{Action: "merge", Format: FormatXML, Config: "<system/>"},
+	checkXML(t, LoadConfiguration{Action: "merge", Format: FormatXML, XML: netconf.RawXML("<system/>")},
 		`<load-configuration action="merge" format="xml"><configuration><system/></configuration></load-configuration>`)
 	checkXML(t, LoadConfiguration{Action: "set", Config: "set interfaces ae0 description a&b"},
 		`<load-configuration action="set" format="text"><configuration-set>set interfaces ae0 description a&amp;b</configuration-set></load-configuration>`)
@@ -43,10 +43,13 @@ func TestInvalidConfiguration(t *testing.T) {
 		OpenConfiguration{Private: true, Ephemeral: true},
 		OpenConfiguration{Ephemeral: true, EphemeralInstance: "bad"},
 		LoadConfiguration{},
-		LoadConfiguration{URL: "config", Config: "<system/>"},
+		LoadConfiguration{URL: "config", XML: netconf.RawXML("<system/>")},
 		LoadConfiguration{Rollback: new(uint(50))},
-		LoadConfiguration{Rollback: new(uint(0)), Config: "<system/>"},
-		LoadConfiguration{Action: "set", Format: FormatXML, Config: "<system/>"},
+		LoadConfiguration{Rollback: new(uint(0)), XML: netconf.RawXML("<system/>")},
+		LoadConfiguration{Action: "set", Format: FormatXML, XML: netconf.RawXML("<system/>")},
+		LoadConfiguration{Config: "<system/>"},
+		LoadConfiguration{XML: netconf.RawXML("<system/>"), Format: FormatText},
+		LoadConfiguration{XML: netconf.RawXML("<system/>"), Config: "text"},
 		LoadConfiguration{Format: "unknown", Config: "config"},
 		LoadConfiguration{Action: "unknown", Config: "config"},
 		CommitConfiguration{Confirmed: true, Check: true},

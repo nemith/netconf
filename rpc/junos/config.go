@@ -78,11 +78,12 @@ func (op CloseConfiguration) Call(ctx context.Context, caller netconf.Caller) er
 }
 
 // LoadConfiguration loads one source into the open database without committing.
-// Supply Config, URL or Rollback. By default, Config is trusted XML below
-// <configuration>. Text, set commands and JSON are escaped as character data.
+// Supply one of XML, Config, URL or Rollback. Use XML for trusted children
+// of <configuration> and Config for escaped text, set commands or JSON.
 type LoadConfiguration struct {
 	Action   string // "merge", "replace", "override", "update" or "set"
 	Format   Format
+	XML      netconf.RawXML
 	Config   string
 	URL      string
 	Rollback *uint // zero restores the most recently committed configuration
@@ -102,13 +103,17 @@ func (op LoadConfiguration) MarshalXML(e *xml.Encoder, _ xml.StartElement) error
 	}{Action: op.Action, Format: op.Format, URL: op.URL, Rollback: op.Rollback}
 
 	if op.Rollback != nil {
-		if *op.Rollback > 49 || op.Config != "" || op.URL != "" || op.Action != "" || op.Format != "" {
+		if *op.Rollback > 49 || len(op.XML) > 0 || op.Config != "" || op.URL != "" || op.Action != "" || op.Format != "" {
 			return fmt.Errorf("load-configuration: rollback must be 0..49 and used alone")
 		}
 		return e.Encode(req)
 	}
-	if (op.Config == "") == (op.URL == "") {
-		return fmt.Errorf("load-configuration: supply either config or URL")
+	if len(op.XML) > 0 {
+		if op.Config != "" || op.URL != "" || op.Action == "set" || (op.Format != "" && op.Format != FormatXML) {
+			return fmt.Errorf("load-configuration: XML requires XML format and cannot be combined with another source or set")
+		}
+	} else if (op.Config == "") == (op.URL == "") {
+		return fmt.Errorf("load-configuration: supply one of XML, Config or URL")
 	}
 	switch op.Action {
 	case "set":
@@ -120,7 +125,10 @@ func (op LoadConfiguration) MarshalXML(e *xml.Encoder, _ xml.StartElement) error
 	case "", "merge", "replace", "override", "update":
 		switch op.Format {
 		case "", FormatXML:
-			req.XML = netconf.RawXML(op.Config)
+			if op.Config != "" {
+				return fmt.Errorf("load-configuration: use XML with netconf.RawXML for trusted markup")
+			}
+			req.XML = op.XML
 		case FormatText:
 			req.Text = op.Config
 		case FormatJSON:

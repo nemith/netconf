@@ -61,11 +61,17 @@ func (rpc Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, erro
 }
 
 // Call retrieves device configuration and state as XML.
-func (rpc Get) Call(ctx context.Context, session netconf.Caller) ([]byte, error) {
-	var resp GetReply
-	if err := session.Call(ctx, rpc, &resp); err != nil {
+func (op Get) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
+	var raw netconf.RawXML
+	if err := op.Decode(ctx, caller, &raw); err != nil {
 		return nil, err
 	}
+	return raw, nil
+}
 
-	return resp.Data.XML, nil
+// Decode sends the RPC and decodes the <data> element into dst, a non-nil pointer.
+// Its fields describe the children of <data>. Use *netconf.RawXML
+// to capture the inner XML instead.
+func (op Get) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, &DataReply{Data: dst})
 }

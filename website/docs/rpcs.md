@@ -36,6 +36,26 @@ Typed operations accept `netconf.Caller`, implemented by `*netconf.Session`,
 `*pool.Session`, and `*pool.Pool`. Use an acquired session for operations that
 depend on session state, such as a lock followed by an edit and unlock.
 
+## Decode data into a Go value
+
+Use `Decode` with `rpc.Get`, `rpc.GetConfig`, or `nmda.GetData` to decode
+the children of `<data>` with the original namespace context. The destination
+can also implement `xml.Unmarshaler`.
+
+```go
+var config struct {
+    Hostname string `xml:"urn:example:system hostname"`
+}
+op := rpc.GetConfig{Source: rpc.Running}
+if err := op.Decode(ctx, s, &config); err != nil {
+    return err
+}
+```
+
+For raw inner XML, use `op.Call(ctx, s)`. To inspect envelope attributes and
+warnings, create `reply := rpc.DataReply{Data: &config}` and pass `&reply`
+to `s.Call(ctx, op, &reply)`. Use `nmda.DataReply` for `get-data`.
+
 ## Discover YANG modules
 
 Check for `:yang-library:1.1` first. Set `Legacy` for devices that advertise

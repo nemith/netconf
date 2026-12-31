@@ -68,14 +68,16 @@ func (op GetData) MarshalXML(e *xml.Encoder, _ xml.StartElement) error {
 // For namespace declarations on ancestor elements, decode the full reply
 // with [netconf.Session.Call] or [netconf.Session.Do].
 func (op GetData) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
-	var reply struct {
-		Data *netconf.RawXML `xml:"urn:ietf:params:xml:ns:yang:ietf-netconf-nmda data"`
-	}
-	if err := caller.Call(ctx, op, &reply); err != nil {
+	var raw netconf.RawXML
+	if err := op.Decode(ctx, caller, &raw); err != nil {
 		return nil, err
 	}
-	if reply.Data == nil {
-		return nil, fmt.Errorf("get-data: <data> not received")
-	}
-	return *reply.Data, nil
+	return raw, nil
+}
+
+// Decode sends the RPC and decodes the <data> element into dst, a non-nil pointer.
+// Its fields describe the children of <data>. Use *netconf.RawXML
+// to capture the inner XML instead.
+func (op GetData) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, &DataReply{Data: dst})
 }

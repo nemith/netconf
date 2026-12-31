@@ -7,7 +7,7 @@
 //
 // The Call methods on [Command] and Get operations return the XML inside
 // <rpc-reply>, including multi-routing-engine results and <output> wrappers.
-// To decode directly into a Go struct, pass the operation to [netconf.Session.Call].
+// To decode directly into a Go struct, use Decode with a pointer to the full reply struct.
 //
 // The operations use the traditional Junos XML tags. Support varies by
 // platform and release. Use "show ... | display xml rpc" on the device to
@@ -46,6 +46,11 @@ type Command struct {
 // Call returns the raw reply content, even for text and JSON commands.
 func (op Command) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op Command) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 func read(ctx context.Context, caller netconf.Caller, op any) ([]byte, error) {

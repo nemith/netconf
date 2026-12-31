@@ -26,6 +26,11 @@ func (op GetInterfaceInformation) Call(ctx context.Context, caller netconf.Calle
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetInterfaceInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetInterfaceOpticsDiagnosticsInformation requests "show interfaces diagnostics optics".
 type GetInterfaceOpticsDiagnosticsInformation struct {
 	XMLName       xml.Name `xml:"get-interface-optics-diagnostics-information"`
@@ -35,6 +40,11 @@ type GetInterfaceOpticsDiagnosticsInformation struct {
 
 func (op GetInterfaceOpticsDiagnosticsInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetInterfaceOpticsDiagnosticsInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetARPTableInformation requests "show arp".
@@ -54,6 +64,11 @@ func (op GetARPTableInformation) Call(ctx context.Context, caller netconf.Caller
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetARPTableInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetLLDPNeighborsInformation requests "show lldp neighbors".
 type GetLLDPNeighborsInformation struct {
 	XMLName xml.Name `xml:"get-lldp-neighbors-information"`
@@ -62,6 +77,11 @@ type GetLLDPNeighborsInformation struct {
 
 func (op GetLLDPNeighborsInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetLLDPNeighborsInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetLLDPInterfaceNeighbors requests "show lldp neighbors interface".
@@ -75,6 +95,11 @@ func (op GetLLDPInterfaceNeighbors) Call(ctx context.Context, caller netconf.Cal
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetLLDPInterfaceNeighbors) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetLLDPLocalInfo requests "show lldp local-information".
 type GetLLDPLocalInfo struct {
 	XMLName   xml.Name `xml:"get-lldp-local-info"`
@@ -84,6 +109,11 @@ type GetLLDPLocalInfo struct {
 
 func (op GetLLDPLocalInfo) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetLLDPLocalInfo) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetLACPInterfaceInformation requests "show lacp interfaces".
@@ -96,6 +126,11 @@ type GetLACPInterfaceInformation struct {
 
 func (op GetLACPInterfaceInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetLACPInterfaceInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }
 
 // GetEthernetSwitchingTableInformation requests "show ethernet-switching table".
@@ -118,6 +153,11 @@ func (op GetEthernetSwitchingTableInformation) Call(ctx context.Context, caller 
 	return read(ctx, caller, op)
 }
 
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetEthernetSwitchingTableInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
+}
+
 // GetVLANInformation requests "show vlans".
 type GetVLANInformation struct {
 	XMLName       xml.Name      `xml:"get-vlan-information"`
@@ -133,4 +173,9 @@ type GetVLANInformation struct {
 
 func (op GetVLANInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
 	return read(ctx, caller, op)
+}
+
+// Decode sends the RPC and decodes the full Junos RPC reply into dst.
+func (op GetVLANInformation) Decode(ctx context.Context, caller netconf.Caller, dst any) error {
+	return caller.Call(ctx, op, dst)
 }

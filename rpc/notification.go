@@ -61,7 +61,7 @@ func (rpc CreateSubscription) Exec(ctx context.Context, session *netconf.Session
 }
 
 // Call creates a notification subscription.
-func (rpc CreateSubscription) Call(ctx context.Context, session Caller) error {
+func (rpc CreateSubscription) Call(ctx context.Context, session netconf.Caller) error {
 	if rpc.StopTime != nil {
 		if rpc.StartTime == nil {
 			return fmt.Errorf("create-subscription: StopTime specified without StartTime")
@@ -71,7 +71,7 @@ func (rpc CreateSubscription) Call(ctx context.Context, session Caller) error {
 		}
 	}
 
-	var resp OkReply
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}

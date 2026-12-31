@@ -9,19 +9,19 @@ import (
 
 // GetRouteInformation requests "show route".
 type GetRouteInformation struct {
-	XMLName       xml.Name           `xml:"get-route-information"`
-	Format        Format             `xml:"format,attr,omitempty"`
-	Destination   string             `xml:"destination,omitempty"`
-	Terse         netconf.ExtantBool `xml:"terse,omitempty"`
-	Brief         netconf.ExtantBool `xml:"brief,omitempty"`
-	Detail        netconf.ExtantBool `xml:"detail,omitempty"`
-	Extensive     netconf.ExtantBool `xml:"extensive,omitempty"`
-	Exact         netconf.ExtantBool `xml:"exact,omitempty"`
-	Table         string             `xml:"table,omitempty"`
-	ActivePath    netconf.ExtantBool `xml:"active-path,omitempty"`
-	Protocol      string             `xml:"protocol,omitempty"`
-	Hidden        netconf.ExtantBool `xml:"hidden,omitempty"`
-	LogicalSystem string             `xml:"logical-system,omitempty"`
+	XMLName       xml.Name      `xml:"get-route-information"`
+	Format        Format        `xml:"format,attr,omitempty"`
+	Destination   string        `xml:"destination,omitempty"`
+	Terse         netconf.Empty `xml:"terse,omitempty"`
+	Brief         netconf.Empty `xml:"brief,omitempty"`
+	Detail        netconf.Empty `xml:"detail,omitempty"`
+	Extensive     netconf.Empty `xml:"extensive,omitempty"`
+	Exact         netconf.Empty `xml:"exact,omitempty"`
+	Table         string        `xml:"table,omitempty"`
+	ActivePath    netconf.Empty `xml:"active-path,omitempty"`
+	Protocol      string        `xml:"protocol,omitempty"`
+	Hidden        netconf.Empty `xml:"hidden,omitempty"`
+	LogicalSystem string        `xml:"logical-system,omitempty"`
 }
 
 func (op GetRouteInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -42,13 +42,13 @@ func (op GetRouteSummaryInformation) Call(ctx context.Context, caller netconf.Ca
 
 // GetInstanceInformation requests "show route instance".
 type GetInstanceInformation struct {
-	XMLName       xml.Name           `xml:"get-instance-information"`
-	Format        Format             `xml:"format,attr,omitempty"`
-	Summary       netconf.ExtantBool `xml:"summary,omitempty"`
-	Detail        netconf.ExtantBool `xml:"detail,omitempty"`
-	InstanceName  string             `xml:"instance-name,omitempty"`
-	Table         string             `xml:"table,omitempty"`
-	LogicalSystem string             `xml:"logical-system,omitempty"`
+	XMLName       xml.Name      `xml:"get-instance-information"`
+	Format        Format        `xml:"format,attr,omitempty"`
+	Summary       netconf.Empty `xml:"summary,omitempty"`
+	Detail        netconf.Empty `xml:"detail,omitempty"`
+	InstanceName  string        `xml:"instance-name,omitempty"`
+	Table         string        `xml:"table,omitempty"`
+	LogicalSystem string        `xml:"logical-system,omitempty"`
 }
 
 func (op GetInstanceInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -85,13 +85,13 @@ func (op GetBGPNeighborInformation) Call(ctx context.Context, caller netconf.Cal
 
 // GetBGPGroupInformation requests "show bgp group".
 type GetBGPGroupInformation struct {
-	XMLName       xml.Name           `xml:"get-bgp-group-information"`
-	Format        Format             `xml:"format,attr,omitempty"`
-	LogicalSystem string             `xml:"logical-system,omitempty"`
-	Summary       netconf.ExtantBool `xml:"summary,omitempty"`
-	ExactInstance string             `xml:"exact-instance,omitempty"`
-	Instance      string             `xml:"instance,omitempty"`
-	GroupName     string             `xml:"group-name,omitempty"`
+	XMLName       xml.Name      `xml:"get-bgp-group-information"`
+	Format        Format        `xml:"format,attr,omitempty"`
+	LogicalSystem string        `xml:"logical-system,omitempty"`
+	Summary       netconf.Empty `xml:"summary,omitempty"`
+	ExactInstance string        `xml:"exact-instance,omitempty"`
+	Instance      string        `xml:"instance,omitempty"`
+	GroupName     string        `xml:"group-name,omitempty"`
 }
 
 func (op GetBGPGroupInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -100,13 +100,13 @@ func (op GetBGPGroupInformation) Call(ctx context.Context, caller netconf.Caller
 
 // GetOSPFOverviewInformation requests "show ospf overview".
 type GetOSPFOverviewInformation struct {
-	XMLName       xml.Name           `xml:"get-ospf-overview-information"`
-	Format        Format             `xml:"format,attr,omitempty"`
-	LogicalSystem string             `xml:"logical-system,omitempty"`
-	IGPInstance   string             `xml:"igp-instance,omitempty"`
-	Brief         netconf.ExtantBool `xml:"brief,omitempty"`
-	Extensive     netconf.ExtantBool `xml:"extensive,omitempty"`
-	Instance      string             `xml:"instance,omitempty"`
+	XMLName       xml.Name      `xml:"get-ospf-overview-information"`
+	Format        Format        `xml:"format,attr,omitempty"`
+	LogicalSystem string        `xml:"logical-system,omitempty"`
+	IGPInstance   string        `xml:"igp-instance,omitempty"`
+	Brief         netconf.Empty `xml:"brief,omitempty"`
+	Extensive     netconf.Empty `xml:"extensive,omitempty"`
+	Instance      string        `xml:"instance,omitempty"`
 }
 
 func (op GetOSPFOverviewInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -115,17 +115,17 @@ func (op GetOSPFOverviewInformation) Call(ctx context.Context, caller netconf.Ca
 
 // GetOSPFNeighborInformation requests "show ospf neighbor".
 type GetOSPFNeighborInformation struct {
-	XMLName       xml.Name           `xml:"get-ospf-neighbor-information"`
-	Format        Format             `xml:"format,attr,omitempty"`
-	LogicalSystem string             `xml:"logical-system,omitempty"`
-	IGPInstance   string             `xml:"igp-instance,omitempty"`
-	Brief         netconf.ExtantBool `xml:"brief,omitempty"`
-	Detail        netconf.ExtantBool `xml:"detail,omitempty"`
-	Extensive     netconf.ExtantBool `xml:"extensive,omitempty"`
-	Interface     string             `xml:"interface,omitempty"`
-	Area          string             `xml:"area,omitempty"`
-	Neighbor      string             `xml:"neighbor,omitempty"`
-	Instance      string             `xml:"instance,omitempty"`
+	XMLName       xml.Name      `xml:"get-ospf-neighbor-information"`
+	Format        Format        `xml:"format,attr,omitempty"`
+	LogicalSystem string        `xml:"logical-system,omitempty"`
+	IGPInstance   string        `xml:"igp-instance,omitempty"`
+	Brief         netconf.Empty `xml:"brief,omitempty"`
+	Detail        netconf.Empty `xml:"detail,omitempty"`
+	Extensive     netconf.Empty `xml:"extensive,omitempty"`
+	Interface     string        `xml:"interface,omitempty"`
+	Area          string        `xml:"area,omitempty"`
+	Neighbor      string        `xml:"neighbor,omitempty"`
+	Instance      string        `xml:"instance,omitempty"`
 }
 
 func (op GetOSPFNeighborInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -134,16 +134,16 @@ func (op GetOSPFNeighborInformation) Call(ctx context.Context, caller netconf.Ca
 
 // GetOSPFInterfaceInformation requests "show ospf interface".
 type GetOSPFInterfaceInformation struct {
-	XMLName       xml.Name           `xml:"get-ospf-interface-information"`
-	Format        Format             `xml:"format,attr,omitempty"`
-	LogicalSystem string             `xml:"logical-system,omitempty"`
-	IGPInstance   string             `xml:"igp-instance,omitempty"`
-	Brief         netconf.ExtantBool `xml:"brief,omitempty"`
-	Detail        netconf.ExtantBool `xml:"detail,omitempty"`
-	Extensive     netconf.ExtantBool `xml:"extensive,omitempty"`
-	InterfaceName string             `xml:"interface-name,omitempty"`
-	Area          string             `xml:"area,omitempty"`
-	Instance      string             `xml:"instance,omitempty"`
+	XMLName       xml.Name      `xml:"get-ospf-interface-information"`
+	Format        Format        `xml:"format,attr,omitempty"`
+	LogicalSystem string        `xml:"logical-system,omitempty"`
+	IGPInstance   string        `xml:"igp-instance,omitempty"`
+	Brief         netconf.Empty `xml:"brief,omitempty"`
+	Detail        netconf.Empty `xml:"detail,omitempty"`
+	Extensive     netconf.Empty `xml:"extensive,omitempty"`
+	InterfaceName string        `xml:"interface-name,omitempty"`
+	Area          string        `xml:"area,omitempty"`
+	Instance      string        `xml:"instance,omitempty"`
 }
 
 func (op GetOSPFInterfaceInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -152,15 +152,15 @@ func (op GetOSPFInterfaceInformation) Call(ctx context.Context, caller netconf.C
 
 // GetISISAdjacencyInformation requests "show isis adjacency".
 type GetISISAdjacencyInformation struct {
-	XMLName       xml.Name           `xml:"get-isis-adjacency-information"`
-	Format        Format             `xml:"format,attr,omitempty"`
-	LogicalSystem string             `xml:"logical-system,omitempty"`
-	IGPInstance   string             `xml:"igp-instance,omitempty"`
-	Brief         netconf.ExtantBool `xml:"brief,omitempty"`
-	Detail        netconf.ExtantBool `xml:"detail,omitempty"`
-	Extensive     netconf.ExtantBool `xml:"extensive,omitempty"`
-	Instance      string             `xml:"instance,omitempty"`
-	SystemID      string             `xml:"system-id,omitempty"`
+	XMLName       xml.Name      `xml:"get-isis-adjacency-information"`
+	Format        Format        `xml:"format,attr,omitempty"`
+	LogicalSystem string        `xml:"logical-system,omitempty"`
+	IGPInstance   string        `xml:"igp-instance,omitempty"`
+	Brief         netconf.Empty `xml:"brief,omitempty"`
+	Detail        netconf.Empty `xml:"detail,omitempty"`
+	Extensive     netconf.Empty `xml:"extensive,omitempty"`
+	Instance      string        `xml:"instance,omitempty"`
+	SystemID      string        `xml:"system-id,omitempty"`
 }
 
 func (op GetISISAdjacencyInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {
@@ -169,15 +169,15 @@ func (op GetISISAdjacencyInformation) Call(ctx context.Context, caller netconf.C
 
 // GetISISInterfaceInformation requests "show isis interface".
 type GetISISInterfaceInformation struct {
-	XMLName       xml.Name           `xml:"get-isis-interface-information"`
-	Format        Format             `xml:"format,attr,omitempty"`
-	LogicalSystem string             `xml:"logical-system,omitempty"`
-	IGPInstance   string             `xml:"igp-instance,omitempty"`
-	Brief         netconf.ExtantBool `xml:"brief,omitempty"`
-	Detail        netconf.ExtantBool `xml:"detail,omitempty"`
-	Extensive     netconf.ExtantBool `xml:"extensive,omitempty"`
-	Instance      string             `xml:"instance,omitempty"`
-	InterfaceName string             `xml:"interface-name,omitempty"`
+	XMLName       xml.Name      `xml:"get-isis-interface-information"`
+	Format        Format        `xml:"format,attr,omitempty"`
+	LogicalSystem string        `xml:"logical-system,omitempty"`
+	IGPInstance   string        `xml:"igp-instance,omitempty"`
+	Brief         netconf.Empty `xml:"brief,omitempty"`
+	Detail        netconf.Empty `xml:"detail,omitempty"`
+	Extensive     netconf.Empty `xml:"extensive,omitempty"`
+	Instance      string        `xml:"instance,omitempty"`
+	InterfaceName string        `xml:"interface-name,omitempty"`
 }
 
 func (op GetISISInterfaceInformation) Call(ctx context.Context, caller netconf.Caller) ([]byte, error) {

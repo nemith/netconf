@@ -50,7 +50,7 @@ func (op GetData) MarshalXML(e *xml.Encoder, _ xml.StartElement) error {
 		OriginFilter        []Origin             `xml:"origin-filter"`
 		NegatedOriginFilter []Origin             `xml:"negated-origin-filter"`
 		MaxDepth            uint16               `xml:"max-depth,omitempty"`
-		WithOrigin          netconf.ExtantBool   `xml:"with-origin,omitempty"`
+		WithOrigin          netconf.Empty        `xml:"with-origin,omitempty"`
 		WithDefaults        rpc.WithDefaultsMode `xml:"with-defaults,omitempty"`
 	}{
 		Datastore:           op.Datastore,
@@ -59,7 +59,7 @@ func (op GetData) MarshalXML(e *xml.Encoder, _ xml.StartElement) error {
 		OriginFilter:        op.OriginFilter,
 		NegatedOriginFilter: op.NegatedOriginFilter,
 		MaxDepth:            op.MaxDepth,
-		WithOrigin:          netconf.ExtantBool(op.WithOrigin),
+		WithOrigin:          netconf.Empty(op.WithOrigin),
 		WithDefaults:        op.WithDefaults,
 	})
 }

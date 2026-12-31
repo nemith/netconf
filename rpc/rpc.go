@@ -7,14 +7,20 @@ import (
 	"nemith.io/netconf"
 )
 
-// Caller is an alias for [netconf.Caller].
+// Deprecated: Use [netconf.Caller] instead.
+//
+//go:fix inline
 type Caller = netconf.Caller
 
-// ExtantBool is an alias for [netconf.ExtantBool].
-type ExtantBool = netconf.ExtantBool
+// Deprecated: Use [netconf.Empty] instead.
+//
+//go:fix inline
+type ExtantBool = netconf.Empty
 
-// OkReply is an alias for [netconf.OkReply].
-type OkReply = netconf.OkReply
+// Deprecated: Use [netconf.OKReply] instead.
+//
+//go:fix inline
+type OkReply = netconf.OKReply
 
 type Get struct {
 	Filter       Filter
@@ -54,7 +60,7 @@ func (rpc Get) Exec(ctx context.Context, session *netconf.Session) ([]byte, erro
 }
 
 // Call retrieves device configuration and state as XML.
-func (rpc Get) Call(ctx context.Context, session Caller) ([]byte, error) {
+func (rpc Get) Call(ctx context.Context, session netconf.Caller) ([]byte, error) {
 	var resp GetReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err

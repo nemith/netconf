@@ -95,7 +95,7 @@ func (rpc GetConfig) Exec(ctx context.Context, session *netconf.Session) ([]byte
 }
 
 // Call retrieves configuration from the source datastore as XML.
-func (rpc GetConfig) Call(ctx context.Context, session Caller) ([]byte, error) {
+func (rpc GetConfig) Call(ctx context.Context, session netconf.Caller) ([]byte, error) {
 	var reply GetConfigReply
 	if err := session.Call(ctx, rpc, &reply); err != nil {
 		return nil, err
@@ -236,8 +236,8 @@ func (rpc EditConfig) Exec(ctx context.Context, session *netconf.Session) error 
 }
 
 // Call edits the target datastore configuration.
-func (rpc EditConfig) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc EditConfig) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -291,8 +291,8 @@ func (rpc CopyConfig) Exec(ctx context.Context, session *netconf.Session) error 
 }
 
 // Call replaces the target configuration with the source configuration.
-func (rpc CopyConfig) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc CopyConfig) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -333,8 +333,8 @@ func (rpc DeleteConfig) Exec(ctx context.Context, session *netconf.Session) erro
 }
 
 // Call deletes the target configuration.
-func (rpc DeleteConfig) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc DeleteConfig) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -375,8 +375,8 @@ func (rpc Lock) Exec(ctx context.Context, session *netconf.Session) error {
 }
 
 // Call locks the target datastore.
-func (rpc Lock) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc Lock) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -413,8 +413,8 @@ func (rpc Unlock) Exec(ctx context.Context, session *netconf.Session) error {
 }
 
 // Call unlocks the target datastore.
-func (rpc Unlock) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc Unlock) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -466,7 +466,7 @@ func (rpc PartialLock) Exec(ctx context.Context, session *netconf.Session) (*Par
 }
 
 // Call requests a partial lock and returns the lock details.
-func (rpc PartialLock) Call(ctx context.Context, session Caller) (*PartialLockReply, error) {
+func (rpc PartialLock) Call(ctx context.Context, session netconf.Caller) (*PartialLockReply, error) {
 	var resp PartialLockReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return nil, err
@@ -510,8 +510,8 @@ func (rpc PartialUnlock) Exec(ctx context.Context, session *netconf.Session) err
 }
 
 // Call releases the partial lock.
-func (rpc PartialUnlock) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc PartialUnlock) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -548,8 +548,8 @@ func (rpc Validate) Exec(ctx context.Context, session *netconf.Session) error {
 }
 
 // Call validates the source configuration.
-func (rpc Validate) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc Validate) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -591,13 +591,13 @@ type Commit struct {
 
 func (rpc Commit) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	req := struct {
-		XMLName        xml.Name   `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 commit"`
-		Confirmed      ExtantBool `xml:"confirmed,omitempty"`
-		ConfirmTimeout int64      `xml:"confirm-timeout,omitempty"`
-		Persist        string     `xml:"persist,omitempty"`
-		PersistID      string     `xml:"persist-id,omitempty"`
+		XMLName        xml.Name      `xml:"urn:ietf:params:xml:ns:netconf:base:1.0 commit"`
+		Confirmed      netconf.Empty `xml:"confirmed,omitempty"`
+		ConfirmTimeout int64         `xml:"confirm-timeout,omitempty"`
+		Persist        string        `xml:"persist,omitempty"`
+		PersistID      string        `xml:"persist-id,omitempty"`
 	}{
-		Confirmed:      ExtantBool(rpc.Confirmed),
+		Confirmed:      netconf.Empty(rpc.Confirmed),
 		ConfirmTimeout: rpc.ConfirmTimeout,
 	}
 
@@ -622,8 +622,8 @@ func (rpc Commit) Exec(ctx context.Context, session *netconf.Session) error {
 }
 
 // Call commits the candidate configuration.
-func (rpc Commit) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc Commit) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -658,8 +658,8 @@ func (rpc CancelCommit) Exec(ctx context.Context, session *netconf.Session) erro
 }
 
 // Call cancels a pending confirmed commit.
-func (rpc CancelCommit) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc CancelCommit) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}
@@ -699,8 +699,8 @@ func (rpc DiscardChanges) Exec(ctx context.Context, session *netconf.Session) er
 }
 
 // Call discards uncommitted changes to the candidate configuration.
-func (rpc DiscardChanges) Call(ctx context.Context, session Caller) error {
-	var resp OkReply
+func (rpc DiscardChanges) Call(ctx context.Context, session netconf.Caller) error {
+	var resp netconf.OKReply
 	if err := session.Call(ctx, rpc, &resp); err != nil {
 		return err
 	}

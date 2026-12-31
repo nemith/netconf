@@ -62,7 +62,7 @@ func checkRPCError(t *testing.T, err error) {
 }
 
 func checkOKCall(t *testing.T, op interface {
-	Call(context.Context, Caller) error
+	Call(context.Context, netconf.Caller) error
 }) {
 	t.Helper()
 	t.Run("ok", func(t *testing.T) {
@@ -82,10 +82,10 @@ func checkOKCall(t *testing.T, op interface {
 	})
 }
 
-func TestExtantBool_MarshalXML(t *testing.T) {
+func TestEmpty_MarshalXML(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		ok   ExtantBool
+		ok   netconf.Empty
 		want string
 	}{
 		{"false", false, "<rpc-reply></rpc-reply>"},
@@ -93,8 +93,8 @@ func TestExtantBool_MarshalXML(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reply := struct {
-				XMLName xml.Name   `xml:"rpc-reply"`
-				OK      ExtantBool `xml:"ok"`
+				XMLName xml.Name      `xml:"rpc-reply"`
+				OK      netconf.Empty `xml:"ok"`
 			}{OK: tc.ok}
 			got, err := xml.Marshal(reply)
 			be.NilErr(t, err)
@@ -116,8 +116,8 @@ func TestUnmarshalOk(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			var v struct {
-				XMLName xml.Name   `xml:"foo"`
-				Ok      ExtantBool `xml:"ok"`
+				XMLName xml.Name      `xml:"foo"`
+				Ok      netconf.Empty `xml:"ok"`
 			}
 
 			err := xml.Unmarshal([]byte(tc.input), &v)

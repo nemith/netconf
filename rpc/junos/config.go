@@ -48,13 +48,13 @@ func (op OpenConfiguration) MarshalXML(e *xml.Encoder, _ xml.StartElement) error
 		return fmt.Errorf("open-configuration: select one of private, ephemeral or a named ephemeral instance")
 	}
 	return e.Encode(struct {
-		XMLName   xml.Name           `xml:"open-configuration"`
-		Private   netconf.ExtantBool `xml:"private,omitempty"`
-		Ephemeral netconf.ExtantBool `xml:"ephemeral,omitempty"`
-		Instance  string             `xml:"ephemeral-instance,omitempty"`
+		XMLName   xml.Name      `xml:"open-configuration"`
+		Private   netconf.Empty `xml:"private,omitempty"`
+		Ephemeral netconf.Empty `xml:"ephemeral,omitempty"`
+		Instance  string        `xml:"ephemeral-instance,omitempty"`
 	}{
-		Private:   netconf.ExtantBool(op.Private),
-		Ephemeral: netconf.ExtantBool(op.Ephemeral),
+		Private:   netconf.Empty(op.Private),
+		Ephemeral: netconf.Empty(op.Ephemeral),
 		Instance:  op.EphemeralInstance,
 	})
 }
@@ -131,11 +131,11 @@ func (op LoadConfiguration) MarshalXML(e *xml.Encoder, _ xml.StartElement) error
 
 func (op LoadConfiguration) Call(ctx context.Context, caller netconf.Caller) error {
 	var reply struct {
-		netconf.OkReply
+		netconf.OKReply
 		Results struct {
-			OK         netconf.ExtantBool `xml:"ok"`
-			ErrorCount int                `xml:"load-error-count"`
-			Errors     netconf.RPCErrors  `xml:"rpc-error"`
+			OK         netconf.Empty     `xml:"ok"`
+			ErrorCount int               `xml:"load-error-count"`
+			Errors     netconf.RPCErrors `xml:"rpc-error"`
 		} `xml:"load-configuration-results"`
 	}
 	if err := caller.Call(ctx, op, &reply); err != nil {
@@ -172,17 +172,17 @@ func (op CommitConfiguration) MarshalXML(e *xml.Encoder, _ xml.StartElement) err
 		return fmt.Errorf("commit-configuration: confirm-timeout requires confirmed")
 	}
 	return e.Encode(struct {
-		XMLName        xml.Name           `xml:"commit-configuration"`
-		Check          netconf.ExtantBool `xml:"check,omitempty"`
-		Confirmed      netconf.ExtantBool `xml:"confirmed,omitempty"`
-		ConfirmTimeout uint               `xml:"confirm-timeout,omitempty"`
-		Synchronize    netconf.ExtantBool `xml:"synchronize,omitempty"`
-		Log            string             `xml:"log,omitempty"`
+		XMLName        xml.Name      `xml:"commit-configuration"`
+		Check          netconf.Empty `xml:"check,omitempty"`
+		Confirmed      netconf.Empty `xml:"confirmed,omitempty"`
+		ConfirmTimeout uint          `xml:"confirm-timeout,omitempty"`
+		Synchronize    netconf.Empty `xml:"synchronize,omitempty"`
+		Log            string        `xml:"log,omitempty"`
 	}{
-		Check:          netconf.ExtantBool(op.Check),
-		Confirmed:      netconf.ExtantBool(op.Confirmed),
+		Check:          netconf.Empty(op.Check),
+		Confirmed:      netconf.Empty(op.Confirmed),
 		ConfirmTimeout: op.ConfirmTimeout,
-		Synchronize:    netconf.ExtantBool(op.Synchronize),
+		Synchronize:    netconf.Empty(op.Synchronize),
 		Log:            op.Log,
 	})
 }
@@ -214,14 +214,14 @@ func (e commitErrors) err() error {
 func (op CommitConfiguration) Call(ctx context.Context, caller netconf.Caller) error {
 	var reply struct {
 		commitErrors
-		OK      netconf.ExtantBool `xml:"ok"`
+		OK      netconf.Empty `xml:"ok"`
 		Results struct {
 			commitErrors
 			Engines []struct {
 				commitErrors
-				Name      string             `xml:"name"`
-				Checked   netconf.ExtantBool `xml:"commit-check-success"`
-				Committed netconf.ExtantBool `xml:"commit-success"`
+				Name      string        `xml:"name"`
+				Checked   netconf.Empty `xml:"commit-check-success"`
+				Committed netconf.Empty `xml:"commit-success"`
 			} `xml:"routing-engine"`
 		} `xml:"commit-results"`
 	}
@@ -270,7 +270,7 @@ func (op CommitConfiguration) Call(ctx context.Context, caller netconf.Caller) e
 // with an empty rpc-reply. Reject unexpected payloads in place of <ok/>.
 func expectOKOrEmpty(ctx context.Context, caller netconf.Caller, op any) error {
 	var reply struct {
-		netconf.OkReply
+		netconf.OKReply
 		Body string `xml:",innerxml"`
 	}
 	if err := caller.Call(ctx, op, &reply); err != nil {
